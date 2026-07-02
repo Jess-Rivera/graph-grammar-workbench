@@ -54,7 +54,7 @@ jobs:
         run: pnpm run typecheck
 
       - name: Run tests
-        run: pnpm run testa
+        run: pnpm run test
 
   native:
     name: Native (Rust) conformance
