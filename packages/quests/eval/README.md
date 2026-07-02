@@ -42,7 +42,7 @@ data/quests/<key>.sample.graph.json        (generated quest graph)
 ## Run
 
 ```sh
-npm run eval   
+npm run eval
 npm run view                            # open the results web UI
 ```
 

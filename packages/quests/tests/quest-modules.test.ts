@@ -292,7 +292,9 @@ describe('quest modules: coherence regressions (no self-contradicting branch)', 
           const hitA = [...c.a].find((x) => acts.has(x))
           const hitB = [...c.b].find((x) => acts.has(x))
           if (hitA && hitB)
-            offenders.push(`${q.core} s${q.seed} → ending "${q.g.nodes.find((n) => n.id === end.id)?.props?.outcome ?? 'main'}" (${hitA} + ${hitB})`)
+            offenders.push(
+              `${q.core} s${q.seed} → ending "${q.g.nodes.find((n) => n.id === end.id)?.props?.outcome ?? 'main'}" (${hitA} + ${hitB})`,
+            )
         }
       expect(offenders, `contradictory pair on one path:\n  ${offenders.slice(0, 10).join('\n  ')}`).toHaveLength(0)
     })
@@ -311,7 +313,9 @@ describe('quest modules: coherence regressions (no self-contradicting branch)', 
       const swornFreedAlly = /brought safe out of captivity|owes you their liberty/.test(q.story)
       if (darkCommission && swornFreedAlly) offenders.push(`${q.core} s${q.seed}`)
     }
-    expect(offenders, `dark-rescue contradiction (silence + sworn-ally) in:\n  ${offenders.join('\n  ')}`).toHaveLength(0)
+    expect(offenders, `dark-rescue contradiction (silence + sworn-ally) in:\n  ${offenders.join('\n  ')}`).toHaveLength(
+      0,
+    )
   })
 
   it('never: a settlement asserted as BOTH spared the blight and stricken by it in the cast', () => {
@@ -320,7 +324,8 @@ describe('quest modules: coherence regressions (no self-contradicting branch)', 
     // spare-or-strike stakes; the bare containment line renders only when no harvest option is in play.
     const offenders: string[] = []
     for (const q of corpus)
-      if (/is spared the spread/.test(q.story) && /its folk stricken now/.test(q.story)) offenders.push(`${q.core} s${q.seed}`)
+      if (/is spared the spread/.test(q.story) && /its folk stricken now/.test(q.story))
+        offenders.push(`${q.core} s${q.seed}`)
     expect(offenders, `blight spared+stricken co-asserted in:\n  ${offenders.join('\n  ')}`).toHaveLength(0)
   })
 

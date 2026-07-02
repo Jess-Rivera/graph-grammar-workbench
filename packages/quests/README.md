@@ -91,9 +91,9 @@ The [integration guide](https://gg.kiberonlabs.com/quests/integration/#author-yo
 Modules live in `src/modules/`, grouped by the quest stage they act on (the number prefix is load order):
 
 | Folder                          | Provides                                                              |
-| ------------------------------- | -------------------------------------------------------------------- |
-| `0-core`                        | The seeded quest archetypes (rescue, fetch, slay, escort, heist, …)  |
-| `1-exposition` … `7-denouement` | Per-stage beats that fill out the quest                              |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `0-core`                        | The seeded quest archetypes (rescue, fetch, slay, escort, heist, …)   |
+| `1-exposition` … `7-denouement` | Per-stage beats that fill out the quest                               |
 | `8-structure`                   | Cross-cutting structure: branches, prerequisites, parallel objectives |
 
 A core lays down the spine. The stage and structure beats then compete (weighted-random) to fill it in, so each run produces a different quest, and rare, world-gated beats surface now and then to break the pattern.

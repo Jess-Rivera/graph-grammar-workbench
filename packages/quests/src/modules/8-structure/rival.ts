@@ -49,7 +49,8 @@ export const modules: BeatDescriptor[] = [
       {
         step: {
           action: 'make-common-cause',
-          objective: 'win the rival over to a shared effort — their blade for the hard part, the take and the glory split between you',
+          objective:
+            'win the rival over to a shared effort — their blade for the hard part, the take and the glory split between you',
           completion:
             'you strike a bargain instead of a blow; for this one prize you run together, and two are better than one against what stands in the way',
           interaction: 'skillcheck',
@@ -64,7 +65,8 @@ export const modules: BeatDescriptor[] = [
       {
         step: {
           action: 'sell-the-claim',
-          objective: 'strike a quiet bargain — stand aside, let them carry off the prize, and take a cut of what they are paid for it',
+          objective:
+            'strike a quiet bargain — stand aside, let them carry off the prize, and take a cut of what they are paid for it',
           completion:
             'you shake on it and step back; let them run the road and the risk, and take your share for the claim you sold',
           interaction: 'decision',

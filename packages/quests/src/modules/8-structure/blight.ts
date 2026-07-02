@@ -34,7 +34,8 @@ export const modules: BeatDescriptor[] = [
       {
         step: {
           action: 'purge-the-blight',
-          objective: 'burn out the source at its root — end the beast and the rot together, before either reaches the home',
+          objective:
+            'burn out the source at its root — end the beast and the rot together, before either reaches the home',
           completion:
             'you put the thing down and give its lair to the fire, and the blight dies with it; the settlement that hired you never learns how close the rot came to its wells',
           interaction: 'skillcheck',

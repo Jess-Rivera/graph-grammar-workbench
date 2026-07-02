@@ -1825,7 +1825,11 @@ export function generateWorld(seed: number, opts: WorldOpts = {}): World {
     for (const p of patronList)
       if (chance(r, (p.traits?.greed ?? 50) / 100)) covetings.push({ who: p.id, item: pick(r, relicItems).id })
     // ensure a CONTESTED relic can arise: aim a second patron at an already-coveted relic.
-    if (covetings.length && patronList.length >= 2 && chance(r, dramaP(ctl, ctl.contestedRelicChance, 'twistDilemma'))) {
+    if (
+      covetings.length &&
+      patronList.length >= 2 &&
+      chance(r, dramaP(ctl, ctl.contestedRelicChance, 'twistDilemma'))
+    ) {
       const target = pick(r, covetings).item
       const free = patronList.filter((p) => !covetings.some((c) => c.who === p.id && c.item === target))
       if (free.length) covetings.push({ who: pick(r, free).id, item: target })
@@ -3239,7 +3243,11 @@ export function questWorldStart(
   // some prizes are not safely had — a death-ward set on them, an old curse bound in, or a living thing
   // sealed within that wakes the moment you lift it. Flag the target Item `perilous` + a `perilKind` so
   // the "the prize bites" beat can MATCH it and make the seizure a real, dangerous moment. Probabilistic.
-  if (RETURN_TO_PATRON.has(anchors.pattern ?? '') && anchors.targetId && chance(pr, dramaP(ctl, 0.45, 'twistMonster'))) {
+  if (
+    RETURN_TO_PATRON.has(anchors.pattern ?? '') &&
+    anchors.targetId &&
+    chance(pr, dramaP(ctl, 0.45, 'twistMonster'))
+  ) {
     const prize = byId.get(anchors.targetId) as (GNode & { props: Record<string, unknown> }) | undefined
     if (prize && prize.label === 'Item') {
       const k = pick(pr, PERIL_KINDS)
@@ -3345,7 +3353,11 @@ export function questWorldStart(
     const placeNode = tloc ? (byId.get(tloc) as (GNode & { props: Record<string, unknown> }) | undefined) : undefined
     const ph = [...(anchors.pattern ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0)
     const cz = rng((w.seed * 3636507169 + ph * 211 + 41) >>> 0)
-    if (placeNode && PRIOR_PLACE_KINDS.has(String(placeNode.props.kind)) && chance(cz, dramaP(ctl, 0.15, 'twistPlace'))) {
+    if (
+      placeNode &&
+      PRIOR_PLACE_KINDS.has(String(placeNode.props.kind)) &&
+      chance(cz, dramaP(ctl, 0.15, 'twistPlace'))
+    ) {
       placeNode.props.priorAttempt = true
       placeNode.props.priorName = pick(cz, WORKER_NAMES)
       placeNode.props.priorFate = pick(cz, PRIOR_FATES)

@@ -1082,7 +1082,21 @@ export function branchBeat(
     /** The alternative paths; each is a Step with an optional aux entity. */
     options: Array<{
       step: BeatStep
-      aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+      aux?: {
+        label:
+          | 'SkillCheck'
+          | 'Foe'
+          | 'Location'
+          | 'Item'
+          | 'NPC'
+          | 'Faction'
+          | 'Reward'
+          | 'Prerequisite'
+          | 'Knowledge'
+          | 'Hazard'
+        props: Record<string, PropExpr>
+        edge: string
+      }
     }>
     /** Hang an (optional, probabilistic) ComplicationSlot off the join. */
     complication?: boolean
@@ -1300,7 +1314,21 @@ export function branchModule(d: {
   prompt: string
   options: Array<{
     step: BeatStep
-    aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+    aux?: {
+      label:
+        | 'SkillCheck'
+        | 'Foe'
+        | 'Location'
+        | 'Item'
+        | 'NPC'
+        | 'Faction'
+        | 'Reward'
+        | 'Prerequisite'
+        | 'Knowledge'
+        | 'Hazard'
+      props: Record<string, PropExpr>
+      edge: string
+    }
   }>
   requires?: Capability[]
   weight?: number
@@ -1406,7 +1434,21 @@ export function branchOption(
     step: BeatStep
     /** The branch this option belongs to — it only attaches to that branch's Choice. */
     branch: string
-    aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+    aux?: {
+      label:
+        | 'SkillCheck'
+        | 'Foe'
+        | 'Location'
+        | 'Item'
+        | 'NPC'
+        | 'Faction'
+        | 'Reward'
+        | 'Prerequisite'
+        | 'Knowledge'
+        | 'Hazard'
+      props: Record<string, PropExpr>
+      edge: string
+    }
     /** Only available if a fact with this label+role exists (matched + linked `requires`). */
     require?: { label: 'Item' | 'NPC' | 'Foe' | 'Location' | 'Faction'; role: string }
     /** Suppressed if a fact with this label+role exists (host-wide NAC). */
@@ -1542,7 +1584,21 @@ export function gatedBranchModule(d: {
   fallback: {
     title: string
     step: BeatStep
-    aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+    aux?: {
+      label:
+        | 'SkillCheck'
+        | 'Foe'
+        | 'Location'
+        | 'Item'
+        | 'NPC'
+        | 'Faction'
+        | 'Reward'
+        | 'Prerequisite'
+        | 'Knowledge'
+        | 'Hazard'
+      props: Record<string, PropExpr>
+      edge: string
+    }
   }
   options: Array<{
     key: string
@@ -1550,7 +1606,21 @@ export function gatedBranchModule(d: {
     step: BeatStep
     weight?: number
     requires?: Capability[]
-    aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+    aux?: {
+      label:
+        | 'SkillCheck'
+        | 'Foe'
+        | 'Location'
+        | 'Item'
+        | 'NPC'
+        | 'Faction'
+        | 'Reward'
+        | 'Prerequisite'
+        | 'Knowledge'
+        | 'Hazard'
+      props: Record<string, PropExpr>
+      edge: string
+    }
     require?: { label: 'Item' | 'NPC' | 'Foe' | 'Location' | 'Faction'; role: string }
     forbid?: { label: 'Item' | 'NPC' | 'Foe' | 'Location' | 'Faction'; role: string }
     fail?: { mode: string; reason: string }
@@ -1952,7 +2022,11 @@ export interface MatchNode {
   id: string
   label: 'Foe' | 'NPC' | 'Item' | 'Location' | 'Faction' | 'Consequence' | 'Hazard' | 'Knowledge' | 'Control' | 'Player'
   /** Predicates the EXISTING node must satisfy (e.g. role eq 'giver', revealed absent). */
-  where?: Array<{ key: string; op: 'eq' | 'neq' | 'lte' | 'gte' | 'absent' | 'exists'; value?: PropValue | PropValue[] }>
+  where?: Array<{
+    key: string
+    op: 'eq' | 'neq' | 'lte' | 'gte' | 'absent' | 'exists'
+    value?: PropValue | PropValue[]
+  }>
   /** Props to stamp on the matched node when the beat fires (e.g. revealed: true). */
   set?: Record<string, PropExpr>
 }
@@ -2194,7 +2268,21 @@ export function branchMatchBeat(
      *  carries the main spine on to the axiom's End); the rest may diverge. */
     options: Array<{
       step: BeatStep
-      aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+      aux?: {
+        label:
+          | 'SkillCheck'
+          | 'Foe'
+          | 'Location'
+          | 'Item'
+          | 'NPC'
+          | 'Faction'
+          | 'Reward'
+          | 'Prerequisite'
+          | 'Knowledge'
+          | 'Hazard'
+        props: Record<string, PropExpr>
+        edge: string
+      }
       diverge?: {
         /** Tail steps after the option (the separate little adventure), chained by `then`. */
         steps?: BeatStep[]
@@ -2223,7 +2311,12 @@ export function branchMatchBeat(
     ? [pn('dctl', 'Control', { predicates: [{ key: 'divergeRoom', op: 'gte', value: divergeCount }] })]
     : []
   const budgetRhs = divergeCount
-    ? [rn('dctl', 'Control', { mapFrom: 'dctl', setProps: { divergeRoom: incProp('dctl', 'divergeRoom', -divergeCount) } })]
+    ? [
+        rn('dctl', 'Control', {
+          mapFrom: 'dctl',
+          setProps: { divergeRoom: incProp('dctl', 'divergeRoom', -divergeCount) },
+        }),
+      ]
     : []
   const lhsNodes = [
     opts.uncapped
@@ -2324,7 +2417,21 @@ export function branchMatchModule(d: {
   slotLabel?: string
   options: Array<{
     step: BeatStep
-    aux?: { label: 'SkillCheck' | 'Foe' | 'Location' | 'Item' | 'NPC' | 'Faction' | 'Reward' | 'Prerequisite' | 'Knowledge' | 'Hazard'; props: Record<string, PropExpr>; edge: string }
+    aux?: {
+      label:
+        | 'SkillCheck'
+        | 'Foe'
+        | 'Location'
+        | 'Item'
+        | 'NPC'
+        | 'Faction'
+        | 'Reward'
+        | 'Prerequisite'
+        | 'Knowledge'
+        | 'Hazard'
+      props: Record<string, PropExpr>
+      edge: string
+    }
     diverge?: { steps?: BeatStep[]; ending: { outcome: string; objective: string } }
     motivation?: MotivationSpec
   }>
