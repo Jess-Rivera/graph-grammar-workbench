@@ -173,4 +173,4 @@ jobs:
         shell: bash
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --manifest-path "$CRATE_DIR/Cargo.toml"
+        run: cargo publish --manifest-path "$CRATE_DIR/Cargo.toml" --allow-dirty

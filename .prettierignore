@@ -10,5 +10,9 @@ pnpm-lock.yaml
 .claude
 
 # Generated artifacts (regenerated from source, not hand-edited)
-packages/graph-grammar-learn/data
+packages/quests/data
+# Emitted from the engine's zod schemas by scripts/emit-schema.ts; the emit
+# script's raw JSON.stringify output is the source of truth (the native CI
+# `--check` compares against it), so Prettier must not reformat it.
+packages/graph-grammar-native/schema/graph-grammar.schema.json
 **/CHANGELOG.md

@@ -42,7 +42,7 @@ Not using JavaScript? The engine is also on **crates.io** as `graph-grammar`, wi
 
 ## Working in this repo
 
-This repo uses **pnpm** (run `corepack enable` to get the version pinned in `packageManager`).
+This repo uses **pnpm** (run `corepack enable` to get the version pinned in `packageManager`) and **[Turborepo](https://turbo.build)** to orchestrate tasks across the workspaces. Turbo builds each package's dependencies first, caches task results, and skips work whose inputs haven't changed.
 
 ```sh
 pnpm install                                # install all workspaces
@@ -50,16 +50,16 @@ pnpm install                                # install all workspaces
 pnpm dev                                    # run the workbench (apps/web Vite dev server)
 pnpm dev:docs                               # run the docs site (Astro)
 
-pnpm build                                  # build engine, editor, app, and docs
-pnpm build:lib                              # just the engine (tsup → ESM + d.ts)
-pnpm build:editor                           # just the React editor (tsup → ESM + d.ts + styles.css)
-pnpm --filter @kiberon-labs/quests build    # the quests library (tsup + generated JSON grammars)
+pnpm build                                  # build engine, editor, quests, app, and docs
+pnpm build:lib                              # just the engine
+pnpm build:editor                           # just the React editor
+pnpm --filter @kiberon-labs/quests build    # the quests library (regenerates its JSON grammars, then builds)
 
-pnpm test                                   # run the test suites
-pnpm typecheck                              # type-check the workspaces
+pnpm test                                    # run every package's test suite
+pnpm typecheck                               # type-check the workspaces
 ```
 
-The demo app and the editor consume the engine directly from source (via Vite aliases), so no pre-build is needed to run things during development.
+Every command above runs through Turbo (see `turbo.json`), so tasks execute in dependency order and reuse the cache. The demo app and the editor consume the engine directly from source (via Vite aliases), so no pre-build is needed for `pnpm dev`; the `build`, `test`, and `typecheck` tasks build internal dependencies on demand via Turbo's `^build`.
 
 ## License
 
