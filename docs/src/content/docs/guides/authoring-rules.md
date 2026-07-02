@@ -12,27 +12,27 @@ for the underlying model.
 Match only nodes whose `state` property equals `"I"` (infected):
 
 ```ts
-import { rule, pn, pe, rn, re } from "graph-grammar";
+import { rule, pn, pe, rn, re } from 'graph-grammar'
 
 const infect = rule({
-  name: "infect-neighbour",
+  name: 'infect-neighbour',
   lhs: {
     nodes: [
-      pn("i", "P", { predicates: [{ key: "state", op: "eq", value: "I" }] }),
-      pn("s", "P", { predicates: [{ key: "state", op: "eq", value: "S" }] }),
+      pn('i', 'P', { predicates: [{ key: 'state', op: 'eq', value: 'I' }] }),
+      pn('s', 'P', { predicates: [{ key: 'state', op: 'eq', value: 'S' }] }),
     ],
-    edges: [pe("e", "i", "s")],
+    edges: [pe('e', 'i', 's')],
   },
   rhs: {
     nodes: [
-      rn("i", "P", { mapFrom: "i" }),
+      rn('i', 'P', { mapFrom: 'i' }),
       // preserve s but flip its state to infected
-      rn("s", "P", { mapFrom: "s", setProps: { state: { kind: "literal", value: "I" } } }),
+      rn('s', 'P', { mapFrom: 's', setProps: { state: { kind: 'literal', value: 'I' } } }),
     ],
-    edges: [re("e", "i", "s", { mapFrom: "e" })],
+    edges: [re('e', 'i', 's', { mapFrom: 'e' })],
   },
   probability: 0.3, // each found match fires 30% of the time
-});
+})
 ```
 
 ## Delete a node
@@ -42,17 +42,17 @@ dangling edges are handled by [embedding](/explanation/concepts/#edge-embedding)
 
 ```ts
 const prune = rule({
-  name: "prune-leaf",
+  name: 'prune-leaf',
   lhs: {
-    nodes: [pn("p", "Node"), pn("leaf", "Leaf", { predicates: [{ key: "dead", op: "exists" }] })],
-    edges: [pe("e", "p", "leaf")],
+    nodes: [pn('p', 'Node'), pn('leaf', 'Leaf', { predicates: [{ key: 'dead', op: 'exists' }] })],
+    edges: [pe('e', 'p', 'leaf')],
   },
   rhs: {
-    nodes: [rn("p", "Node", { mapFrom: "p" })], // leaf has no RHS node → deleted
+    nodes: [rn('p', 'Node', { mapFrom: 'p' })], // leaf has no RHS node → deleted
     edges: [],
   },
   // default embedding will `remove` the dangling edge since nothing new is created
-});
+})
 ```
 
 ## Merge two nodes (contraction)
@@ -61,20 +61,20 @@ Delete a neighbour but keep its connections by redirecting its dangling edges to
 the surviving node with `emb(..., "redirectTo")`:
 
 ```ts
-import { emb } from "graph-grammar";
+import { emb } from 'graph-grammar'
 
 const merge = rule({
-  name: "merge",
+  name: 'merge',
   lhs: {
-    nodes: [pn("x", "X"), pn("y", "*", { wildcard: true })],
-    edges: [pe("e", "x", "y")],
+    nodes: [pn('x', 'X'), pn('y', '*', { wildcard: true })],
+    edges: [pe('e', 'x', 'y')],
   },
   rhs: {
-    nodes: [rn("x", "X", { mapFrom: "x" })], // y deleted
+    nodes: [rn('x', 'X', { mapFrom: 'x' })], // y deleted
     edges: [],
   },
-  embedding: [emb("y", "redirectTo", { targetRhsNodeId: "x" })],
-});
+  embedding: [emb('y', 'redirectTo', { targetRhsNodeId: 'x' })],
+})
 ```
 
 ## Compute properties on created nodes
@@ -82,15 +82,15 @@ const merge = rule({
 Give children an incremented depth and a unique id from the global counter:
 
 ```ts
-import { incProp, counter, lit } from "graph-grammar";
+import { incProp, counter, lit } from 'graph-grammar'
 
-rn("child", "Node", {
+rn('child', 'Node', {
   setProps: {
-    depth: incProp("parent", "depth", 1), // parent.depth + 1
+    depth: incProp('parent', 'depth', 1), // parent.depth + 1
     n: counter(),
-    kind: lit("branch"),
+    kind: lit('branch'),
   },
-});
+})
 ```
 
 ## Forbid a match with a NAC
@@ -101,10 +101,10 @@ node ids with the LHS to anchor the forbidden context:
 
 ```ts
 const openOnce = rule({
-  name: "open-room",
-  lhs: { nodes: [pn("r", "Room")], edges: [] },
-  rhs: { nodes: [rn("r", "Open", { mapFrom: "r" })], edges: [] },
+  name: 'open-room',
+  lhs: { nodes: [pn('r', 'Room')], edges: [] },
+  rhs: { nodes: [rn('r', 'Open', { mapFrom: 'r' })], edges: [] },
   // don't open a Room that's already guarded by a Lock
-  nac: [{ nodes: [pn("r", "Room"), pn("l", "Lock")], edges: [pe("g", "l", "r")] }],
-});
+  nac: [{ nodes: [pn('r', 'Room'), pn('l', 'Lock')], edges: [pe('g', 'l', 'r')] }],
+})
 ```

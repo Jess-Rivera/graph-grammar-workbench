@@ -6,7 +6,7 @@ import { pn, pe, rn, emb, rule } from '../builders.ts'
 // cycle's outside edges (via redirectTo embedding); the acyclic backbone never
 // matches, so it is left untouched. `priority` makes triangles contract before
 // mutual pairs under the `priority` strategy.
-export function condensationRules (): { contractLoop: Rule; collapseMutual: Rule } {
+export function condensationRules(): { contractLoop: Rule; collapseMutual: Rule } {
   const collapseMutual = rule({
     name: 'Collapse mutual route (2-cycle)',
     description:
@@ -31,11 +31,7 @@ export function condensationRules (): { contractLoop: Rule; collapseMutual: Rule
     color: '#ff6b6b',
     priority: 2,
     lhs: {
-      nodes: [
-        pn('a', '*', { wildcard: true }),
-        pn('b', '*', { wildcard: true }),
-        pn('c', '*', { wildcard: true }),
-      ],
+      nodes: [pn('a', '*', { wildcard: true }), pn('b', '*', { wildcard: true }), pn('c', '*', { wildcard: true })],
       edges: [
         pe('ab', 'a', 'b', { directed: true }),
         pe('bc', 'b', 'c', { directed: true }),
@@ -46,10 +42,7 @@ export function condensationRules (): { contractLoop: Rule; collapseMutual: Rule
       nodes: [rn('a', 'R', { mapFrom: 'a' })], // b, c deleted
       edges: [],
     },
-    embedding: [
-      emb('b', 'redirectTo', { targetRhsNodeId: 'a' }),
-      emb('c', 'redirectTo', { targetRhsNodeId: 'a' }),
-    ],
+    embedding: [emb('b', 'redirectTo', { targetRhsNodeId: 'a' }), emb('c', 'redirectTo', { targetRhsNodeId: 'a' })],
   })
 
   return { contractLoop, collapseMutual }

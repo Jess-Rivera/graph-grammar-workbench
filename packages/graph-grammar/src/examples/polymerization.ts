@@ -19,7 +19,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 // backbones; tracking which chain a carbon belongs to is just following the
 // edges back to its "R".
 // ---------------------------------------------------------------------------
-export function polymerization (): Grammar {
+export function polymerization(): Grammar {
   const start = buildMonomerBath()
 
   // Propagation: the radical chain end adds a monomer; the radical moves to the
@@ -73,7 +73,7 @@ export function polymerization (): Grammar {
 }
 
 // A few initiator radicals (R–C·) afloat in a bath of ethylene monomers (C=C).
-function buildMonomerBath (): Graph {
+function buildMonomerBath(): Graph {
   const g = emptyGraph()
 
   // initiators: an "R" head bonded to a carbon radical, spaced out

@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+#
+# LLM-as-judge eval for the generated example quests, judged by GPT-OSS.
+#
+# Pipeline: tests.ts reifies each quest sample graph into a linear story (reusing
+# scripts/reify.ts) and passes it as `story` → the built-in `echo` provider returns
+# it verbatim → the GPT-OSS judge (defaultTest.options.provider) scores three
+# weighted rubrics. COHERENCE is weighted highest (2×, = 0.5 of the composite);
+# excitement and player-agency are 1× each (0.25 each). This mirrors the rubric the
+# scripts/judge-quests.ts direct-call path uses — promptfoo is just the harness.
+#
+# Prereqs (see eval/README.md): generate the quests + an OpenRouter API key in .env
+# (promptfoo auto-loads .env from the working dir — no global export needed):
+#   corepack pnpm --filter graph-grammar-quests run generate
+#   cp .env.example .env   # then set OPENROUTER_API_KEY
+# Run (from packages/graph-grammar-learn):
+#   corepack pnpm --filter graph-grammar-quests run eval
+#   pnpm dlx promptfoo@latest view        # results UI
+description: Quest coherence / excitement / player-agency — judged by GPT-OSS
+
+# System under test is NOT an LLM: `echo` returns the reified story (the `story`
+# var) verbatim, and that story is what the judge grades.
+providers:
+  - echo
+
+prompts:
+  - '{{story}}'
+
+# One test per generated example quest (reuses scripts/reify.ts).
+tests: file://tests.ts
+
+defaultTest:
+  # SCORING eval, not a gate. Test success = the coherence-weighted COMPOSITE meeting
+  # this near-zero bar, so a run is never flagged all-FAIL just because the quests score
+  # low. The signal is the numeric score (per metric + composite), sortable in the UI.
+  # Raise this to e.g. 0.6 to turn it into a real quality gate.
+  threshold: 0.001
+  options:
+    # ---- THE JUDGE: GPT-OSS via OpenRouter ----
+    # Model is env-selectable via JUDGE_MODEL (shared with the `judge` script; loaded
+    # from .env), defaulting to gpt-oss-120b — e.g. JUDGE_MODEL=openai/gpt-oss-20b for
+    # a cheaper judge. Needs OPENROUTER_API_KEY. Swap the whole id for another runtime
+    # (Ollama / vLLM / hosted) per eval/README.md.
+    provider:
+      id: "openrouter:{{ env.JUDGE_MODEL | default('openai/gpt-oss-120b', true) }}"
+      config:
+        temperature: 0
+
+    # Shared grading prompt: grade ONE dimension, 1–5 scale normalised to 0–1, JSON out.
+    rubricPrompt: |
+      You are a strict, experienced quest/narrative designer grading a procedurally
+      generated quest reified into a single linear story. In that story:
+      `CHOICE — …:` is a branch point with bulleted options (some marked `→ FAILS`),
+      `MEANWHILE (in parallel):` is a set of concurrent objectives that regroup, and
+      `(scene shifts)` is a filler transition with no real content.
+
+      QUEST UNDER REVIEW:
+      ===
+      {{output}}
+      ===
+
+      Grade ONLY this dimension:
+      {{rubric}}
+
+      Score on a 1–5 scale (1 = poor, 3 = mediocre, 5 = excellent), then convert to a
+      0–1 score: 1→0.0, 2→0.25, 3→0.5, 4→0.75, 5→1.0. Be discerning — do not give 5s by
+      default. Respond with ONLY minified JSON, no prose, no code fences:
+      {"reason":"<=30 words","score":<0.0-1.0>,"pass":true}
+
+  # Three weighted LLM-rubric assertions; COHERENCE dominates (3 of 4.5 = 0.67), then
+  # excitement (0.22), then player-agency (0.11 — a coherent linear quest is fine, so
+  # agency is a minor bonus, not a gate). Per-metric pass dots in the UI use promptfoo's
+  # default 0.5 bar (detail only) — the test verdict comes from the weighted composite.
+  assert:
+    - type: llm-rubric
+      weight: 3
+      metric: coherence
+      value: >
+        COHERENCE (most important). Do the beats form a believable cause-and-effect
+        chain that builds toward the stated GOAL and resolves it at the climax? Reward
+        setups that pay off (a fact, item, ally, or piece of intel obtained earlier is
+        used later) and an ending that follows from the climax. Penalise non-sequiturs,
+        beats unrelated to the goal, payoffs with no setup (or setups never paid off),
+        and a climax stranded among unrelated beats. 5 = one clear causal throughline;
+        1 = an unrelated jumble of steps.
+    - type: llm-rubric
+      weight: 1
+      metric: excitement
+      value: >
+        EXCITEMENT. Would the implied play be interesting and varied? Reward a mix of
+        interaction types (combat, stealth, dialogue, skill checks, decisions,etc), rising
+        stakes toward the climax, and memorable reversals or twists. Penalise HEAVILY
+        any quest that is largely the same beat or interaction repeated — e.g. identical
+        'pursue / regroup' objectives, or repeated near-identical legs. 5 = varied and
+        gripping; 1 = monotonous or repetitive.
+    - type: llm-rubric
+      weight: 0.5
+      metric: player-agency
+      value: >
+        PLAYER AGENCY (minor bonus — a coherent LINEAR quest is NOT a bad quest, so do
+        not punish linearity by itself). Reward genuine decision points (distinct
+        options, real failure states) and multiple viable approaches where they fit. A
+        well-told linear quest should still land around 3/5; only score low when the
+        quest railroads past an obvious decision, or when its "choices" are
+        interchangeable / inconsequential. 5 = several meaningful choices; 3 = solid
+        linear; 1 = railroaded where choice clearly mattered.
+    - type: llm-rubric
+      weight: 0.5
+      metric: impact
+      value: >
+        PLAYER Impact Does it feel that the player has interacted meaningfully in the world? 
+        Does it feel that the world is reacting to them in a way that feels both natural yet engaging? 
+        Reward cases where lasting impact has been made, either to the world directly via the player's actions or to the player's emotional state.
+        Moral decisions, faction shifts, NPC deaths, etc  
+        5 = responsive naturalistic world; 3 = noticeable effects; 1 = unresponsive or inconsequential.

@@ -14,46 +14,46 @@ export abstract class StaticLayout implements GraphLayout {
   protected disposed = false
   private timer = 0
 
-  constructor (protected h: LayoutHandlers) { }
+  constructor(protected h: LayoutHandlers) {}
 
-  setGraph (nodes: LayoutNode[], links: LayoutLink[]) {
+  setGraph(nodes: LayoutNode[], links: LayoutLink[]) {
     this.nodes = nodes
     this.links = links
   }
 
-  run (structural: boolean) {
+  run(structural: boolean) {
     if (structural) this.schedule()
   }
 
-  reheat () {
+  reheat() {
     this.compute()
   }
 
-  wake () {
+  wake() {
     /* static layouts don't animate; nothing to wake */
   }
 
-  stop () {
+  stop() {
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = 0
     }
   }
 
-  dragStart () { }
-  dragMove (n: LayoutNode, x: number, y: number) {
+  dragStart() {}
+  dragMove(n: LayoutNode, x: number, y: number) {
     n.x = x
     n.y = y
     this.h.onTick()
   }
 
-  dragEnd () { }
-  destroy () {
+  dragEnd() {}
+  destroy() {
     this.disposed = true
     this.stop()
   }
 
-  private schedule () {
+  private schedule() {
     if (this.timer) clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.timer = 0
@@ -61,5 +61,5 @@ export abstract class StaticLayout implements GraphLayout {
     }, 120)
   }
 
-  protected abstract compute (): Promise<void> | void
+  protected abstract compute(): Promise<void> | void
 }

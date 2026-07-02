@@ -1,0 +1,72 @@
+{
+  "name": "@kiberon-labs/quests",
+  "version": "1.0.0",
+  "description": "Composable graph-grammar modules for grounded, procedural quest generation — 14 archetypes, branching, and a corpus of world-matched beats.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "graph-grammar",
+    "procedural-generation",
+    "quest-generation",
+    "game-development",
+    "rpg",
+    "narrative"
+  ],
+  "author": {
+    "name": "Kiberon Labs",
+    "email": "info@kiberonlabs.com",
+    "url": "https://kiberonlabs.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kiberon-Labs/graph-grammar",
+    "directory": "packages/quests"
+  },
+  "publishConfig": {
+    "provenance": true,
+    "access": "public"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./grammars/*": "./data/quests/*",
+    "./data/*": "./data/*",
+    "./package.json": "./package.json"
+  },
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "data",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "release": "npm run generate && npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "generate": "tsx scripts/gen-modules.ts",
+    "world": "tsx scripts/gen-world.ts",
+    "world:suite": "tsx scripts/gen-world-suite.ts",
+    "eval:gen": "tsx scripts/gen-eval-set.ts",
+    "reify": "tsx scripts/reify.ts",
+    "judge": "tsx scripts/judge-quests.ts",
+    "eval": "promptfoo eval -c eval/promptfooconfig.yaml",
+    "view": "promptfoo view"
+  },
+  "dependencies": {
+    "graph-grammar": "workspace:*",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.3",
+    "promptfoo": "^0.121.17",
+    "tsx": "^4.22.4",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.9"
+  }
+}

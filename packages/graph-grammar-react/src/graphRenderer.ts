@@ -1,11 +1,21 @@
 import type { GNode, GEdge } from 'graph-grammar'
 import { AppState } from './state.ts'
-import { resolveNodeStyle, traceNodeShape } from './nodePaint.ts'
+import { resolveNodeStyle, traceNodeShape, type ResolvedNodeStyle } from './nodePaint.ts'
+import type { NodeStyleResolver } from './nodeStyle.ts'
 import { makeNode, makeEdge } from 'graph-grammar'
 import { findMatches } from 'graph-grammar'
 import { setClip, getClip } from './clipboard.ts'
 import { flash } from './toast.ts'
-import { createLayout, type GraphLayout, type LayoutKind, type LayoutLink, type LayoutNode } from './layout/index.ts'
+import {
+  createLayout,
+  DEFAULT_FORCE,
+  type ForceParams,
+  type GraphLayout,
+  type LayoutKind,
+  type LayoutLink,
+  type LayoutNode,
+} from './layout/index.ts'
+import { defaultSettings, type WorkbenchSettings } from './settings.ts'
 
 // ============================================================================
 // GraphRenderer — the imperative heart of the host-graph view. This is the one
@@ -30,28 +40,52 @@ type Link = LayoutLink & { off?: number }
 const DIM_NODE = 0.12
 const DIM_EDGE = 0.05
 
+/** Shallow equality for two label→colour maps (cheap: a handful of labels). */
+function sameLabelColors(a: Record<string, string>, b: Record<string, string>): boolean {
+  if (a === b) return true
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return false
+  for (const k of ka) if (a[k] !== b[k]) return false
+  return true
+}
+
+/** Order-insensitive equality of two label lists (the hidden-node/edge sets). */
+function sameLabelList(a: string[], b: string[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  const sb = new Set(b)
+  for (const x of a) if (!sb.has(x)) return false
+  return true
+}
+
 export type GraphMode = 'select' | 'addEdge'
 
 export interface ContextPayload {
-  clientX: number;
-  clientY: number;
-  node: GNode | null;
-  edge: GEdge | null;
-  graphX: number;
-  graphY: number;
+  clientX: number
+  clientY: number
+  node: GNode | null
+  edge: GEdge | null
+  graphX: number
+  graphY: number
 }
 
 export interface RendererHandlers {
-  onSelect: (node: GNode | null) => void;
-  onSelectEdge: (edge: GEdge | null) => void;
-  onContextMenu: (p: ContextPayload) => void;
-  onModeChange: (mode: GraphMode) => void;
+  onSelect: (node: GNode | null) => void
+  onSelectEdge: (edge: GEdge | null) => void
+  onContextMenu: (p: ContextPayload) => void
+  onModeChange: (mode: GraphMode) => void
 }
 
 export class GraphRenderer {
   private ctx: CanvasRenderingContext2D
   private layout: GraphLayout
   private layoutKind: LayoutKind = 'force'
+  /** Live force tuning. Seeded from app.settings and re-applied to whichever
+   *  layout is current (so a layout swap inherits it). */
+  private forceParams: ForceParams = { ...DEFAULT_FORCE }
+  /** Last settings the renderer applied, so `applySettings` can diff and touch
+   *  only what actually changed (e.g. flipping `showLabels` won't reheat the sim). */
+  private appliedSettings: WorkbenchSettings = defaultSettings()
   private nodes: LayoutNode[] = []
   private links: Link[] = []
   /** Every node ever synced (by id), kept across syncs so a node filtered out of
@@ -96,9 +130,23 @@ export class GraphRenderer {
   private highlightTTL = 0
   private matchedNodes = new Set<string>()
   private fitAfterSettle = false
+  /** While true, re-fit on every layout tick (not just at the end) so the view
+   *  stays framed as the graph spreads out — e.g. when flipping between batch
+   *  runs or loading a new graph, the nodes stay centred the whole settle. */
+  private fitDuringSettle = false
   /** edge ids from the previous sync — used to detect when bonds form/break
    *  (a topology change that must reheat the sim even if the node set is fixed). */
   private prevEdgeIds = new Set<string>()
+
+  // Per-node resolved-style cache. resolveNodeStyle() (the resolver call + colour
+  // math) is otherwise recomputed for EVERY node on EVERY animation frame, even
+  // though a node's appearance only changes when its label/props change (a sync)
+  // or the resolver is swapped — never when its x/y animates during a force tick.
+  // We memoise per node id and bump `styleEpoch` on each sync; position-only
+  // redraws (force ticks, pan/zoom, selection) reuse the cache.
+  private styleCache = new Map<string, { epoch: number; style: ResolvedNodeStyle }>()
+  private styleEpoch = 0
+  private lastResolver: NodeStyleResolver | null | undefined = undefined
 
   private scheduled = false
   private raf = 0
@@ -117,7 +165,8 @@ export class GraphRenderer {
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.canvas.offsetParent === null) return // graph tab not visible
     const el = document.activeElement as HTMLElement | null
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable))
+      return
     const mod = e.ctrlKey || e.metaKey
     if (mod && (e.key === 'c' || e.key === 'C')) {
       if (this.copySelection()) e.preventDefault()
@@ -135,36 +184,32 @@ export class GraphRenderer {
     }
   }
 
-  constructor (
+  constructor(
     private canvas: HTMLCanvasElement,
     private app: AppState,
-    private handlers: RendererHandlers
+    private handlers: RendererHandlers,
   ) {
     this.ctx = canvas.getContext('2d')!
     this.bindEvents()
 
-    this.layout = createLayout(this.layoutKind, {
-      onTick: () => this.requestDraw(),
-      onEnd: () => {
-        if (this.fitAfterSettle) {
-          this.fitAfterSettle = false
-          this.fit()
-        }
-      },
-    })
+    this.layout = createLayout(this.layoutKind, this.layoutCallbacks(), this.forceParams)
 
     this.unsubs.push(this.app.on('graph', () => this.syncFromEngine(true)))
     this.unsubs.push(this.app.on('grammar', () => this.syncFromEngine(true)))
     this.unsubs.push(this.app.on('selectRule', () => this.updateMatchPreview()))
     this.unsubs.push(this.app.on('rules', () => this.updateMatchPreview()))
     this.unsubs.push(this.app.on('recenter', () => this.recenter()))
+    this.unsubs.push(this.app.on('settings', () => this.applySettings(this.app.settings)))
     window.addEventListener('resize', this.onResize)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('keydown', this.onKeyDown)
+    // Adopt any persisted/custom settings before the first sync so the graph
+    // settles under the right layout + forces from the start.
+    this.applySettings(this.app.settings)
     this.syncFromEngine(true)
   }
 
-  destroy () {
+  destroy() {
     for (const u of this.unsubs) u()
     this.unsubs = []
     window.removeEventListener('resize', this.onResize)
@@ -175,39 +220,90 @@ export class GraphRenderer {
   }
 
   // ----------------------------------------------------------- layout engine
-  getLayoutKind (): LayoutKind {
+  getLayoutKind(): LayoutKind {
     return this.layoutKind
   }
 
-  setLayout (kind: LayoutKind) {
-    if (kind === this.layoutKind) return
-    this.layout.destroy()
-    this.layoutKind = kind
-    this.layout = createLayout(kind, {
-      onTick: () => this.requestDraw(),
+  /** Layout lifecycle callbacks. `fitDuringSettle` keeps the view framed on
+   *  every tick (so the graph stays centred as it spreads); `fitAfterSettle`
+   *  locks in a final fit once the simulation comes to rest. */
+  private layoutCallbacks() {
+    return {
+      onTick: () => {
+        if (this.fitDuringSettle) this.fit()
+        this.requestDraw()
+      },
       onEnd: () => {
         if (this.fitAfterSettle) {
           this.fitAfterSettle = false
           this.fit()
         }
+        this.fitDuringSettle = false
       },
-    })
+    }
+  }
+
+  setLayout(kind: LayoutKind) {
+    if (kind === this.layoutKind) return
+    this.layout.destroy()
+    this.layoutKind = kind
+    this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams)
     this.layout.setGraph(this.nodes, this.links)
     this.fitAfterSettle = true // re-frame once the new layout settles
     this.layout.run(true)
     this.requestDraw()
   }
 
+  /** Live force tuning (repulsion / link distance / collision). Applied to the
+   *  current layout and remembered so a layout swap inherits it. */
+  setForceParams(p: Partial<ForceParams>) {
+    this.forceParams = { ...this.forceParams, ...p }
+    this.layout.setForceParams?.(this.forceParams)
+  }
+
+  getForceParams(): ForceParams {
+    return { ...this.forceParams }
+  }
+
+  /**
+   * Reconcile the renderer to a settings object, touching only what changed so a
+   * cheap toggle (e.g. labels) never reheats the simulation. Driven by the
+   * `settings` event; also run once at construction to adopt persisted prefs.
+   */
+  private applySettings(s: WorkbenchSettings) {
+    const prev = this.appliedSettings
+    this.appliedSettings = s
+    if (s.layout !== prev.layout) this.setLayout(s.layout)
+    if (s.showLabels !== prev.showLabels) this.setShowLabels(s.showLabels)
+    if (s.preview !== prev.preview) this.setPreview(s.preview)
+    if (s.reflow !== prev.reflow) this.setReheatOnEdgeChange(s.reflow)
+    if (!sameLabelList(prev.hiddenNodes, s.hiddenNodes)) this.setHiddenNodeLabels(s.hiddenNodes)
+    if (!sameLabelList(prev.hiddenEdges, s.hiddenEdges)) this.setHiddenEdgeLabels(s.hiddenEdges)
+    if (s.respread !== prev.respread) this.setRespread(s.respread)
+    const f = s.force
+    const pf = prev.force
+    if (f.charge !== pf.charge || f.linkDistance !== pf.linkDistance || f.collideRadius !== pf.collideRadius) {
+      this.setForceParams(f)
+    }
+    // A per-label colour change doesn't touch topology or positions, but it does
+    // invalidate the resolved-style cache: bump the epoch so the next draw recolours.
+    if (!sameLabelColors(prev.labelColors, s.labelColors)) {
+      this.styleCache.clear()
+      this.styleEpoch++
+      this.requestDraw()
+    }
+  }
+
   // ------------------------------------------------------- public API (React)
-  setBrush (s: string) {
+  setBrush(s: string) {
     this.brush = s
   }
 
-  getBrush () {
+  getBrush() {
     return this.brush
   }
 
-  setMode (m: GraphMode) {
+  setMode(m: GraphMode) {
     if (this.mode === m) return
     this.mode = m
     if (m !== 'addEdge') this.edgeFrom = null
@@ -215,42 +311,42 @@ export class GraphRenderer {
     this.requestDraw()
   }
 
-  getMode () {
+  getMode() {
     return this.mode
   }
 
-  setShowLabels (v: boolean) {
+  setShowLabels(v: boolean) {
     this.showLabels = v
     this.requestDraw()
   }
 
-  getShowLabels () {
+  getShowLabels() {
     return this.showLabels
   }
 
   /** Replace the set of switched-off edge labels. */
-  setHiddenEdgeLabels (labels: Iterable<string>) {
+  setHiddenEdgeLabels(labels: Iterable<string>) {
     this.hiddenEdgeLabels = new Set(labels)
     this.applyFilterChange()
   }
 
   /** Replace the set of switched-off node labels (also hides their edges). */
-  setHiddenNodeLabels (labels: Iterable<string>) {
+  setHiddenNodeLabels(labels: Iterable<string>) {
     this.hiddenNodeLabels = new Set(labels)
     this.applyFilterChange()
   }
 
-  getHiddenEdgeLabels (): Set<string> {
+  getHiddenEdgeLabels(): Set<string> {
     return new Set(this.hiddenEdgeLabels)
   }
 
-  getHiddenNodeLabels (): Set<string> {
+  getHiddenNodeLabels(): Set<string> {
     return new Set(this.hiddenNodeLabels)
   }
 
   /** When on, hidden nodes/edges are removed from the force layout so the graph
    *  re-spreads around what remains. When off, hiding is display-only. */
-  setRespread (v: boolean) {
+  setRespread(v: boolean) {
     if (this.respread === v) return
     this.respread = v
     this.syncFromEngine(false) // rebuild the layout set for the new mode
@@ -258,13 +354,13 @@ export class GraphRenderer {
     this.fitAfterSettle = true
   }
 
-  getRespread () {
+  getRespread() {
     return this.respread
   }
 
   /** Drop any selection that just became hidden, then either re-settle the layout
    *  (respread) or simply repaint (display-only filter). */
-  private applyFilterChange () {
+  private applyFilterChange() {
     this.clearHiddenSelection()
     if (this.respread) {
       this.syncFromEngine(false)
@@ -276,7 +372,7 @@ export class GraphRenderer {
 
   /** Clear the node/edge selection if it points at a now-hidden element, so the
    *  inspector doesn't dangle on something invisible. */
-  private clearHiddenSelection () {
+  private clearHiddenSelection() {
     const idx = this.app.engine.index
     if (this.selectedId) {
       const n = idx.nodes.get(this.selectedId)
@@ -291,12 +387,12 @@ export class GraphRenderer {
     }
   }
 
-  private isNodeLabelHidden (label: string): boolean {
+  private isNodeLabelHidden(label: string): boolean {
     return this.hiddenNodeLabels.has(label)
   }
 
   /** An edge is hidden by its own label or by either endpoint's label. */
-  private isEdgeLabelOrEndpointHidden (e: GEdge): boolean {
+  private isEdgeLabelOrEndpointHidden(e: GEdge): boolean {
     if (this.hiddenEdgeLabels.has(e.label)) return true
     const idx = this.app.engine.index
     const s = idx.nodes.get(e.source)
@@ -304,23 +400,25 @@ export class GraphRenderer {
     return !!((s && this.isNodeLabelHidden(s.label)) || (t && this.isNodeLabelHidden(t.label)))
   }
 
-  private isLinkHidden (l: Link): boolean {
-    return this.hiddenEdgeLabels.has(l.edge.label) ||
+  private isLinkHidden(l: Link): boolean {
+    return (
+      this.hiddenEdgeLabels.has(l.edge.label) ||
       this.isNodeLabelHidden(l.source.label) ||
       this.isNodeLabelHidden(l.target.label)
+    )
   }
 
   /** Distinct node / edge labels in the host graph with counts, for the filter
    *  UI. Sorted by descending count, then label. */
-  nodeLabelCounts (): Array<{ label: string; count: number }> {
+  nodeLabelCounts(): Array<{ label: string; count: number }> {
     return this.labelCounts(this.app.engine.graph.nodes)
   }
 
-  edgeLabelCounts (): Array<{ label: string; count: number }> {
+  edgeLabelCounts(): Array<{ label: string; count: number }> {
     return this.labelCounts(this.app.engine.graph.edges)
   }
 
-  private labelCounts (items: Array<{ label: string }>): Array<{ label: string; count: number }> {
+  private labelCounts(items: Array<{ label: string }>): Array<{ label: string; count: number }> {
     const counts = new Map<string, number>()
     for (const it of items) counts.set(it.label, (counts.get(it.label) ?? 0) + 1)
     return [...counts]
@@ -328,44 +426,44 @@ export class GraphRenderer {
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
   }
 
-  setPreview (v: boolean) {
+  setPreview(v: boolean) {
     this.previewOn = v
     this.updateMatchPreview()
   }
 
-  getPreview () {
+  getPreview() {
     return this.previewOn
   }
 
-  setReheatOnEdgeChange (v: boolean) {
+  setReheatOnEdgeChange(v: boolean) {
     this.reheatOnEdgeChange = v
   }
 
-  getReheatOnEdgeChange () {
+  getReheatOnEdgeChange() {
     return this.reheatOnEdgeChange
   }
 
   /** Re-read the host graph and redraw, without reheating the layout. */
-  refresh () {
+  refresh() {
     this.syncFromEngine(false)
   }
 
-  reheat () {
+  reheat() {
     this.layout.reheat()
   }
 
-  selectNode (node: GNode | null) {
+  selectNode(node: GNode | null) {
     this.selectedId = node?.id ?? null
     this.requestDraw()
   }
 
-  relabelNode (node: GNode, label: string) {
+  relabelNode(node: GNode, label: string) {
     this.app.engine.index.relabelNode(node.id, label)
     this.requestDraw()
     this.app.commitGraph('Rename node')
   }
 
-  deleteNode (node: GNode) {
+  deleteNode(node: GNode) {
     this.app.engine.index.removeNode(node.id)
     this.selectedIds.delete(node.id)
     if (this.selectedId === node.id) this.selectedId = null
@@ -374,26 +472,26 @@ export class GraphRenderer {
   }
 
   // ---- edge editing (called from the React edge inspector / context menu) ----
-  relabelEdge (edge: GEdge, label: string) {
+  relabelEdge(edge: GEdge, label: string) {
     edge.label = label
     this.requestDraw()
     this.app.commitGraph('Set edge label') // labels affect matching → refresh preview/badges
   }
 
-  setEdgeDirected (edge: GEdge, directed: boolean) {
+  setEdgeDirected(edge: GEdge, directed: boolean) {
     edge.directed = directed
     this.requestDraw()
     this.app.commitGraph('Set edge direction')
   }
 
-  deleteEdge (edge: GEdge) {
+  deleteEdge(edge: GEdge) {
     this.app.engine.index.removeEdge(edge.id)
     if (this.selectedEdgeId === edge.id) this.selectedEdgeId = null
     this.handlers.onSelectEdge(null)
     this.app.commitGraph('Delete edge')
   }
 
-  pinToggle (node: LayoutNode) {
+  pinToggle(node: LayoutNode) {
     if (node.fx != null) {
       node.fx = null
       node.fy = null
@@ -404,12 +502,12 @@ export class GraphRenderer {
     this.layout.wake()
   }
 
-  startEdgeFrom (node: GNode) {
+  startEdgeFrom(node: GNode) {
     this.edgeFrom = node
     this.setMode('addEdge')
   }
 
-  addNodeAt (graphX: number, graphY: number, label: string) {
+  addNodeAt(graphX: number, graphY: number, label: string) {
     const wasEmpty = this.nodes.length === 0
     const n = makeNode(label || 'A', {}, graphX, graphY)
     this.app.engine.index.addNode(n)
@@ -418,13 +516,13 @@ export class GraphRenderer {
   }
 
   /** Property edits don't change topology — just redraw and refresh stats. */
-  notifyPropsChanged () {
+  notifyPropsChanged() {
     this.requestDraw()
     this.app.commitGraph('Edit properties')
   }
 
   // ------------------------------------------------------------- sim sync
-  private syncFromEngine (reheat: boolean) {
+  private syncFromEngine(reheat: boolean) {
     const g = this.app.engine.graph
     // `known` persists across syncs and holds *every* node (hidden or not) so a
     // node filtered out of the layout in respread mode keeps its position for when
@@ -447,7 +545,8 @@ export class GraphRenderer {
       }
       fullNodes.push(ln)
     }
-    if (this.known.size !== seen.size) { // some nodes were removed
+    if (this.known.size !== seen.size) {
+      // some nodes were removed
       for (const id of [...this.known.keys()]) if (!seen.has(id)) this.known.delete(id)
       structural = true
     }
@@ -465,9 +564,20 @@ export class GraphRenderer {
     // sim re-settles. We always refresh prevEdgeIds (even with the flag off) so
     // toggling it back on later compares against the latest sync, not a stale set.
     let edgesChanged = g.edges.length !== this.prevEdgeIds.size
-    if (!edgesChanged) for (const e of g.edges) if (!this.prevEdgeIds.has(e.id)) { edgesChanged = true; break }
+    if (!edgesChanged)
+      for (const e of g.edges)
+        if (!this.prevEdgeIds.has(e.id)) {
+          edgesChanged = true
+          break
+        }
     this.prevEdgeIds = new Set(g.edges.map((e) => e.id))
     if (this.reheatOnEdgeChange && edgesChanged) structural = true
+
+    // Node appearance can only have changed at a sync (new nodes, relabels, prop
+    // edits). Bump the style-cache epoch so the next draw recomputes; drop entries
+    // for removed nodes on a structural change. Frame-only redraws never reach here.
+    this.styleEpoch++
+    if (structural) this.styleCache.clear()
 
     // In respread mode the layout only sees the visible subgraph, so hiding a
     // label re-settles the rest. Otherwise hiding is display-only (everything
@@ -500,13 +610,14 @@ export class GraphRenderer {
    * canonical (low-id → high-id) frame so opposite-direction edges still fan to
    * consistent sides. Self-loops (source === target) are left straight.
    */
-  private assignParallelOffsets () {
+  private assignParallelOffsets() {
     const PARALLEL_GAP = 16 // graph-unit spacing between adjacent edges in a bundle
     const groups = new Map<string, Link[]>()
     for (const l of this.links) {
       l.off = 0
       if (l.source.id === l.target.id) continue // self-loop
-      const a = l.source.id; const b = l.target.id
+      const a = l.source.id
+      const b = l.target.id
       const key = a < b ? `${a} ${b}` : `${b} ${a}`
       let arr = groups.get(key)
       if (!arr) groups.set(key, (arr = []))
@@ -525,25 +636,29 @@ export class GraphRenderer {
    * quadratic Bézier whose apex sits `off` units off the straight midpoint along
    * the canonical perpendicular; the control point is at 2× the apex offset.
    */
-  private edgeGeom (l: Link) {
-    const ax = l.source.x!; const ay = l.source.y!
-    const bx = l.target.x!; const by = l.target.y!
+  private edgeGeom(l: Link) {
+    const ax = l.source.x!
+    const ay = l.source.y!
+    const bx = l.target.x!
+    const by = l.target.y!
     const off = l.off ?? 0
-    const mx = (ax + bx) / 2; const my = (ay + by) / 2
+    const mx = (ax + bx) / 2
+    const my = (ay + by) / 2
     if (!off) return { ax, ay, bx, by, cx: mx, cy: my, curved: false as const }
     // Canonical orientation (low id → high id) so direction flips don't mirror
     // the side a parallel edge fans to.
     const lowFirst = l.source.id <= l.target.id
-    const dx = (lowFirst ? bx - ax : ax - bx)
-    const dy = (lowFirst ? by - ay : ay - by)
+    const dx = lowFirst ? bx - ax : ax - bx
+    const dy = lowFirst ? by - ay : ay - by
     const len = Math.hypot(dx, dy) || 1
-    const px = -dy / len; const py = dx / len // unit perpendicular
+    const px = -dy / len
+    const py = dx / len // unit perpendicular
     const cx = mx + px * off * 2
     const cy = my + py * off * 2
     return { ax, ay, bx, by, cx, cy, curved: true as const }
   }
 
-  private updateMatchPreview () {
+  private updateMatchPreview() {
     this.matchedNodes.clear()
     const rule = this.app.activeRule
     if (this.previewOn && rule && rule.enabled && rule.lhs.nodes.length > 0) {
@@ -554,14 +669,14 @@ export class GraphRenderer {
   }
 
   // ------------------------------------------------------------- transform
-  private screenToGraph (sx: number, sy: number) {
+  private screenToGraph(sx: number, sy: number) {
     return {
       x: (sx - this.transform.x) / this.transform.k,
       y: (sy - this.transform.y) / this.transform.k,
     }
   }
 
-  private nodeAt (sx: number, sy: number): GNode | null {
+  private nodeAt(sx: number, sy: number): GNode | null {
     const g = this.screenToGraph(sx, sy)
     const r = 16 / this.transform.k + 6
     let best: GNode | null = null
@@ -580,7 +695,7 @@ export class GraphRenderer {
   }
 
   /** Nearest edge whose segment is within ~6px of the point, or null. */
-  private edgeAt (sx: number, sy: number): GEdge | null {
+  private edgeAt(sx: number, sy: number): GEdge | null {
     const g = this.screenToGraph(sx, sy)
     const tol = 6 / this.transform.k
     const tol2 = tol * tol
@@ -589,9 +704,7 @@ export class GraphRenderer {
     for (const l of this.links) {
       if (this.isLinkHidden(l)) continue // hidden edges aren't selectable
       const gm = this.edgeGeom(l)
-      const d = gm.curved
-        ? this.distToQuad2(g.x, g.y, gm)
-        : this.distToSeg2(g.x, g.y, gm.ax, gm.ay, gm.bx, gm.by)
+      const d = gm.curved ? this.distToQuad2(g.x, g.y, gm) : this.distToSeg2(g.x, g.y, gm.ax, gm.ay, gm.bx, gm.by)
       if (d < bestD) {
         bestD = d
         best = l.edge
@@ -601,7 +714,7 @@ export class GraphRenderer {
   }
 
   /** Squared distance from a point to a line segment. */
-  private distToSeg2 (px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  private distToSeg2(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
     const dx = bx - ax
     const dy = by - ay
     const len2 = dx * dx + dy * dy
@@ -613,14 +726,15 @@ export class GraphRenderer {
   }
 
   /** Squared distance from a point to a quadratic Bézier, by flat sampling. */
-  private distToQuad2 (
+  private distToQuad2(
     px: number,
     py: number,
-    gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number }
+    gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number },
   ): number {
     const N = 16
     let min = Infinity
-    let prevx = gm.ax; let prevy = gm.ay
+    let prevx = gm.ax
+    let prevy = gm.ay
     for (let i = 1; i <= N; i++) {
       const t = i / N
       const mt = 1 - t
@@ -634,9 +748,12 @@ export class GraphRenderer {
     return min
   }
 
-  fit () {
+  fit() {
     if (!this.nodes.length) return
-    let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
     for (const n of this.nodes) {
       minX = Math.min(minX, n.x ?? 0)
       minY = Math.min(minY, n.y ?? 0)
@@ -653,7 +770,7 @@ export class GraphRenderer {
     this.requestDraw()
   }
 
-  recenter () {
+  recenter() {
     if (this.nodes.length) {
       let cx = 0
       let cy = 0
@@ -674,10 +791,13 @@ export class GraphRenderer {
     }
     this.fit()
     this.fitAfterSettle = true
+    // Keep framing the graph while a reheated layout settles, so flipping
+    // between batch runs / loading a graph stays centred the whole time.
+    this.fitDuringSettle = true
   }
 
   // ------------------------------------------------------------- events
-  private bindEvents () {
+  private bindEvents() {
     const c = this.canvas
     c.addEventListener('pointerdown', (e) => this.onDown(e))
     c.addEventListener('pointermove', (e) => this.onMove(e))
@@ -689,6 +809,7 @@ export class GraphRenderer {
       (e) => {
         e.preventDefault()
         this.fitAfterSettle = false
+        this.fitDuringSettle = false
         const rect = c.getBoundingClientRect()
         const sx = e.clientX - rect.left
         const sy = e.clientY - rect.top
@@ -700,44 +821,44 @@ export class GraphRenderer {
         this.transform.y = sy - gy * this.transform.k
         this.requestDraw()
       },
-      { passive: false }
+      { passive: false },
     )
   }
 
-  private localXY (e: PointerEvent | MouseEvent) {
+  private localXY(e: PointerEvent | MouseEvent) {
     const rect = this.canvas.getBoundingClientRect()
     return { sx: e.clientX - rect.left, sy: e.clientY - rect.top }
   }
 
   /** Set the node multi-selection; fires onSelect with the node iff exactly one. */
-  private setSelection (ids: string[]) {
+  private setSelection(ids: string[]) {
     this.selectedIds = new Set(ids)
     this.selectedEdgeId = null
     const one = ids.length === 1 ? ids[0] : null
     this.selectedId = one
-    this.handlers.onSelect(one ? this.app.engine.index.nodes.get(one) ?? null : null)
+    this.handlers.onSelect(one ? (this.app.engine.index.nodes.get(one) ?? null) : null)
     this.handlers.onSelectEdge(null)
     this.requestDraw()
   }
 
   /** Select a single node (or clear). */
-  private select (n: GNode | null) {
+  private select(n: GNode | null) {
     this.setSelection(n ? [n.id] : [])
   }
 
-  private toggleInSelection (n: GNode) {
+  private toggleInSelection(n: GNode) {
     const next = new Set(this.selectedIds)
     if (next.has(n.id)) next.delete(n.id)
     else next.add(n.id)
     this.setSelection([...next])
   }
 
-  selectAll () {
+  selectAll() {
     this.setSelection(this.nodes.map((n) => n.id))
   }
 
   /** Select an edge; clears any node selection. */
-  private selectEdge (edge: GEdge | null) {
+  private selectEdge(edge: GEdge | null) {
     this.selectedIds.clear()
     this.selectedEdgeId = edge?.id ?? null
     this.selectedId = null
@@ -747,16 +868,17 @@ export class GraphRenderer {
   }
 
   // -------- copy / paste / bulk delete (called from keyboard & context menu) --
-  selectionCount (): number {
+  selectionCount(): number {
     return this.selectedIds.size
   }
 
-  copySelection (): boolean {
+  copySelection(): boolean {
     if (this.selectedIds.size === 0) return false
     const idx = this.app.engine.index
     const nodes = [...this.selectedIds].map((id) => idx.nodes.get(id)).filter(Boolean) as GNode[]
     if (!nodes.length) return false
-    let cx = 0; let cy = 0
+    let cx = 0
+    let cy = 0
     for (const n of nodes) {
       cx += n.x ?? 0
       cy += n.y ?? 0
@@ -766,18 +888,25 @@ export class GraphRenderer {
     const sel = new Set(this.selectedIds)
     const edges: { source: string; target: string; label: string; directed: boolean }[] = []
     for (const e of idx.edges.values()) {
-      if (sel.has(e.source) && sel.has(e.target)) edges.push({ source: e.source, target: e.target, label: e.label, directed: e.directed })
+      if (sel.has(e.source) && sel.has(e.target))
+        edges.push({ source: e.source, target: e.target, label: e.label, directed: e.directed })
     }
     setClip({
       kind: 'graph',
-      nodes: nodes.map((n) => ({ id: n.id, label: n.label, props: { ...n.props }, dx: (n.x ?? 0) - cx, dy: (n.y ?? 0) - cy })),
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        label: n.label,
+        props: { ...n.props },
+        dx: (n.x ?? 0) - cx,
+        dy: (n.y ?? 0) - cy,
+      })),
       edges,
     })
     flash(`Copied ${nodes.length} node${nodes.length === 1 ? '' : 's'}`)
     return true
   }
 
-  paste (at?: { x: number; y: number }) {
+  paste(at?: { x: number; y: number }) {
     const c = getClip()
     if (!c || !c.nodes.length) return
     const idx = this.app.engine.index
@@ -811,7 +940,7 @@ export class GraphRenderer {
     flash(`Pasted ${newIds.length} node${newIds.length === 1 ? '' : 's'}`)
   }
 
-  deleteSelection (): boolean {
+  deleteSelection(): boolean {
     const idx = this.app.engine.index
     if (this.selectedIds.size > 0) {
       const n = this.selectedIds.size
@@ -833,18 +962,18 @@ export class GraphRenderer {
   }
 
   // -------- dim / focus (visualisation aid; does not alter the graph) --------
-  dimmedCount (): number {
+  dimmedCount(): number {
     return this.dimmedIds.size
   }
 
-  hasDimmed (): boolean {
+  hasDimmed(): boolean {
     return this.dimmedIds.size > 0
   }
 
   /** Push the current node selection into the background (low opacity). Clears
    *  the selection afterwards so the dimmed nodes lose their selection ring and
    *  fully recede. Returns false if nothing was selected. */
-  dimSelection (): boolean {
+  dimSelection(): boolean {
     if (this.selectedIds.size === 0) return false
     for (const id of this.selectedIds) this.dimmedIds.add(id)
     const n = this.selectedIds.size
@@ -856,7 +985,7 @@ export class GraphRenderer {
 
   /** The inverse: dim everything EXCEPT the current selection, so the selected
    *  nodes stand out. Clears the selection afterwards. */
-  focusSelection (): boolean {
+  focusSelection(): boolean {
     if (this.selectedIds.size === 0) return false
     this.dimmedIds.clear()
     for (const n of this.nodes) if (!this.selectedIds.has(n.id)) this.dimmedIds.add(n.id)
@@ -868,16 +997,17 @@ export class GraphRenderer {
   }
 
   /** Restore every dimmed node to full opacity. */
-  clearDimmed (): boolean {
+  clearDimmed(): boolean {
     if (this.dimmedIds.size === 0) return false
     this.dimmedIds.clear()
     this.requestDraw()
     return true
   }
 
-  private onDown (e: PointerEvent) {
+  private onDown(e: PointerEvent) {
     if (e.button !== 0) return
     this.fitAfterSettle = false
+    this.fitDuringSettle = false
     this.canvas.setPointerCapture(e.pointerId)
     const { sx, sy } = this.localXY(e)
     const node = this.nodeAt(sx, sy)
@@ -907,7 +1037,7 @@ export class GraphRenderer {
     this.panStart = { x: sx, y: sy, tx: this.transform.x, ty: this.transform.y }
   }
 
-  private onMove (e: PointerEvent) {
+  private onMove(e: PointerEvent) {
     const { sx, sy } = this.localXY(e)
     const g = this.screenToGraph(sx, sy)
     this.hoverPoint = { x: sx, y: sy }
@@ -929,7 +1059,7 @@ export class GraphRenderer {
     }
   }
 
-  private onUp (e: PointerEvent) {
+  private onUp(e: PointerEvent) {
     const { sx, sy } = this.localXY(e)
     try {
       this.canvas.releasePointerCapture(e.pointerId)
@@ -969,7 +1099,7 @@ export class GraphRenderer {
     this.panning = false
   }
 
-  private onDblClick (e: MouseEvent) {
+  private onDblClick(e: MouseEvent) {
     e.preventDefault()
     const { sx, sy } = this.localXY(e)
     const existing = this.nodeAt(sx, sy)
@@ -982,7 +1112,7 @@ export class GraphRenderer {
     this.addNodeAt(g.x, g.y, this.brush)
   }
 
-  private onContext (e: MouseEvent) {
+  private onContext(e: MouseEvent) {
     e.preventDefault()
     const { sx, sy } = this.localXY(e)
     const node = this.nodeAt(sx, sy)
@@ -997,13 +1127,32 @@ export class GraphRenderer {
   }
 
   // ------------------------------------------------------------- rendering
-  private requestDraw () {
+  /**
+   * Resolved node style, memoised per node id. Recomputes only when the style
+   * could have changed: a new sync epoch (label/prop/node-set change) or a
+   * swapped resolver. Force-sim ticks (position-only) hit the cache, so the
+   * per-frame draw no longer pays the resolver + colour-math cost per node.
+   * (Safe because resolveNodeStyle / the resolver are pure — see nodePaint.ts.)
+   */
+  private nodeStyleFor(n: LayoutNode, resolve: NodeStyleResolver | null | undefined): ResolvedNodeStyle {
+    if (resolve !== this.lastResolver) {
+      this.styleCache.clear()
+      this.lastResolver = resolve
+    }
+    const hit = this.styleCache.get(n.id)
+    if (hit && hit.epoch === this.styleEpoch) return hit.style
+    const style = resolveNodeStyle(n, resolve, this.app.settings.labelColors)
+    this.styleCache.set(n.id, { epoch: this.styleEpoch, style })
+    return style
+  }
+
+  private requestDraw() {
     if (this.scheduled) return
     this.scheduled = true
     this.raf = requestAnimationFrame(() => this.frame())
   }
 
-  private frame () {
+  private frame() {
     this.scheduled = false
     this.draw()
     if (this.highlightTTL > 0) {
@@ -1012,7 +1161,7 @@ export class GraphRenderer {
     }
   }
 
-  resize () {
+  resize() {
     const w = this.canvas.clientWidth
     const h = this.canvas.clientHeight
     this.canvas.width = Math.max(1, Math.floor(w * this.dpr))
@@ -1020,7 +1169,7 @@ export class GraphRenderer {
     this.draw()
   }
 
-  private draw () {
+  private draw() {
     const ctx = this.ctx
     if (this.canvas.width === 0) this.resize()
     ctx.save()
@@ -1079,13 +1228,14 @@ export class GraphRenderer {
     const resolve = this.app.nodeStyle
     for (const n of this.nodes) {
       if (this.isNodeLabelHidden(n.label)) continue // switched off in the filter
-      const st = resolveNodeStyle(n, resolve)
+      const st = this.nodeStyleFor(n, resolve)
       const radius = st.radius ?? 11
       const created = highlightOn && hl!.created.has(n.id)
       const selected = this.selectedIds.has(n.id)
       const dimmed = anyDimmed && this.dimmedIds.has(n.id)
       const k = this.transform.k
-      const x = n.x!; const y = n.y!
+      const x = n.x!
+      const y = n.y!
 
       // match-preview halo (kept at full opacity so it stays legible) — but not
       // on a dimmed node, which should stay quietly in the background.
@@ -1113,7 +1263,7 @@ export class GraphRenderer {
       traceNodeShape(ctx, st.shape, x, y, radius)
       ctx.fillStyle = st.fill
       ctx.fill()
-      ctx.lineWidth = (selected ? 3 : created ? 3 : st.strokeWidth ?? 1.5) / k
+      ctx.lineWidth = (selected ? 3 : created ? 3 : (st.strokeWidth ?? 1.5)) / k
       ctx.strokeStyle = selected ? '#ffffff' : created ? '#4beb8f' : st.stroke
       ctx.stroke()
 
@@ -1151,9 +1301,9 @@ export class GraphRenderer {
     }
   }
 
-  private drawArrow (
+  private drawArrow(
     ctx: CanvasRenderingContext2D,
-    gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; curved: boolean }
+    gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; curved: boolean },
   ) {
     // Tangent at the target end: for a quadratic that's (end − control), else the
     // straight source→target direction.
@@ -1174,7 +1324,7 @@ export class GraphRenderer {
     ctx.fill()
   }
 
-  mounted () {
+  mounted() {
     this.resize()
     this.recenter()
     this.layout.wake()

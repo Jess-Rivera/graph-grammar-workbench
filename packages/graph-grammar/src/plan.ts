@@ -23,36 +23,36 @@ import { RNG } from './util.ts'
 // ============================================================================
 
 export interface PlanStep {
-  ruleId: string;
-  ruleName: string;
+  ruleId: string
+  ruleName: string
 }
 
 export interface PlanResult {
   /** Whether a goal state was reached. */
-  found: boolean;
+  found: boolean
   /** The action sequence from the start to the goal (empty if not found). */
-  steps: PlanStep[];
+  steps: PlanStep[]
   /** The goal-state graph if found, else the start graph. */
-  graph: Graph;
+  graph: Graph
   /** The graphs along the winning path: `[start, …, goal]` , one more than
    *  `steps`. Lets a UI replay the plan frame by frame. Empty if not found. */
-  frames: Graph[];
+  frames: Graph[]
   /** How many rewrites the search tried (a measure of effort / branching). */
-  statesExplored: number;
+  statesExplored: number
 }
 
 export interface PlanOptions {
   /** Maximum plan length to consider. */
-  maxDepth?: number;
+  maxDepth?: number
   /** Hard cap on rewrites attempted, so an unsolvable problem still terminates. */
-  maxStates?: number;
+  maxStates?: number
 }
 
 /** An id-agnostic key used only to detect cycles on the current search path (so
  *  cyclic rules can't loop forever). Includes node props, because in fact-based
  *  domains the state lives in the props (counts/money), not the labels , so a
  *  rewrite that only changes a number must read as a *different* state. */
-function stateKey (g: Graph): string {
+function stateKey(g: Graph): string {
   const labelOf = new Map(g.nodes.map((n) => [n.id, n.label] as const))
   const propsOf = (p: Record<string, unknown>) =>
     Object.keys(p).length === 0 ? '' : JSON.stringify(Object.entries(p).sort(([a], [b]) => (a < b ? -1 : 1)))
@@ -67,17 +67,11 @@ function stateKey (g: Graph): string {
  * or `found: false` if no plan exists within the bounds. Pure: never mutates
  * `grammar` or its start.
  */
-export function plan (
-  grammar: Grammar,
-  goalReached: (g: Graph) => boolean,
-  opts: PlanOptions = {}
-): PlanResult {
+export function plan(grammar: Grammar, goalReached: (g: Graph) => boolean, opts: PlanOptions = {}): PlanResult {
   const maxDepth = opts.maxDepth ?? 32
   const maxStates = opts.maxStates ?? 20000
   // Higher priority first → the first branch explored matches greedy `priority`.
-  const rules = grammar.rules
-    .filter((r) => r.enabled && r.lhs.nodes.length > 0)
-    .sort((a, b) => b.priority - a.priority)
+  const rules = grammar.rules.filter((r) => r.enabled && r.lhs.nodes.length > 0).sort((a, b) => b.priority - a.priority)
   const ctx: RewriteContext = { rng: new RNG(grammar.config.seed), counter: { value: 0 } }
   let statesExplored = 0
 

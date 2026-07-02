@@ -3,7 +3,7 @@
 
 let flashTimer = 0
 
-export function flash (msg: string) {
+export function flash(msg: string) {
   let n = document.getElementById('gg-toast')
   if (!n) {
     n = document.createElement('div')

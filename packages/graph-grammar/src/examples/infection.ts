@@ -5,14 +5,19 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 // ---------------------------------------------------------------------------
 // 4. Property + stochastic: infection spread on a network (SIR-ish).
 // ---------------------------------------------------------------------------
-export function infection (): Grammar {
+export function infection(): Grammar {
   const start = emptyGraph()
   // a ring of people, one infected
   const N = 24
   const ids: string[] = []
   for (let i = 0; i < N; i++) {
     const angle = (i / N) * Math.PI * 2
-    const n = makeNode('person', { state: i === 0 ? 'I' : 'S', days: 0 }, 400 + Math.cos(angle) * 220, 320 + Math.sin(angle) * 220)
+    const n = makeNode(
+      'person',
+      { state: i === 0 ? 'I' : 'S', days: 0 },
+      400 + Math.cos(angle) * 220,
+      320 + Math.sin(angle) * 220,
+    )
     start.nodes.push(n)
     ids.push(n.id)
   }
@@ -34,10 +39,7 @@ export function infection (): Grammar {
       edges: [pe('e', 'i', 's')],
     },
     rhs: {
-      nodes: [
-        rn('i', 'person', { mapFrom: 'i' }),
-        rn('s', 'person', { mapFrom: 's', setProps: { state: lit('I') } }),
-      ],
+      nodes: [rn('i', 'person', { mapFrom: 'i' }), rn('s', 'person', { mapFrom: 's', setProps: { state: lit('I') } })],
       edges: [re('e', 'i', 's', { mapFrom: 'e' })],
     },
   })

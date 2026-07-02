@@ -30,7 +30,7 @@ export class Engine {
   private appCount = new Map<string, number>()
   private seqPtr = 0
 
-  constructor (grammar: Grammar, start?: Graph) {
+  constructor(grammar: Grammar, start?: Graph) {
     this.grammar = grammar
     // Clone so the engine never mutates the grammar's start/axiom in place ,
     // rewrites relabel and delete nodes, and the start must survive a reset.
@@ -38,7 +38,7 @@ export class Engine {
     this.ctx = { rng: new RNG(grammar.config.seed), counter: { value: 0 } }
   }
 
-  reset (start?: Graph) {
+  reset(start?: Graph) {
     this.index = new GraphIndex(cloneGraph(start ?? this.grammar.start))
     this.ctx = { rng: new RNG(this.grammar.config.seed), counter: { value: 0 } }
     this.steps = 0
@@ -46,22 +46,22 @@ export class Engine {
     this.seqPtr = 0
   }
 
-  get graph (): Graph {
+  get graph(): Graph {
     return this.index.toGraph()
   }
 
-  private enabledRules (): Rule[] {
+  private enabledRules(): Rule[] {
     return this.grammar.rules.filter(
       (r) =>
         r.enabled &&
         r.lhs.nodes.length > 0 &&
         (r.maxApplications === 0 || (this.appCount.get(r.id) ?? 0) < r.maxApplications) &&
-        this.fitsNodeBudget(r)
+        this.fitsNodeBudget(r),
     )
   }
 
   /** Net change in node count if this rule fires once: created − deleted. */
-  nodeDelta (rule: Rule): number {
+  nodeDelta(rule: Rule): number {
     const preserved = new Set(rule.rhs.nodes.map((n) => n.mapFrom).filter(Boolean) as string[])
     const created = rule.rhs.nodes.filter((n) => !n.mapFrom).length
     const deleted = rule.lhs.nodes.filter((n) => !preserved.has(n.id)).length
@@ -70,32 +70,32 @@ export class Engine {
 
   /** Would applying this rule keep the graph within maxNodes? Net-zero and
    *  shrinking rules always fit, so generation can still resolve at the cap. */
-  fitsNodeBudget (rule: Rule): boolean {
+  fitsNodeBudget(rule: Rule): boolean {
     const cap = this.grammar.config.maxNodes
     return cap <= 0 || this.index.nodes.size + this.nodeDelta(rule) <= cap
   }
 
   /** True if the rule would grow past maxNodes (used by the UI to show why a
    *  matching rule can't currently fire). */
-  isBlockedByNodeCap (rule: Rule): boolean {
+  isBlockedByNodeCap(rule: Rule): boolean {
     const cap = this.grammar.config.maxNodes
     return cap > 0 && this.index.nodes.size + this.nodeDelta(rule) > cap
   }
 
   /** Global-form NAC: block the rule if any NAC pattern exists in the host. */
-  private nacBlocked (rule: Rule): boolean {
+  private nacBlocked(rule: Rule): boolean {
     if (!rule.nac || rule.nac.length === 0) return false
     for (const nac of rule.nac) if (nac.nodes.length && hasMatch(nac, this.index)) return true
     return false
   }
 
   /** A single random match for a rule (NAC-aware), or null. */
-  private oneMatch (rule: Rule): Match | null {
+  private oneMatch(rule: Rule): Match | null {
     if (this.nacBlocked(rule)) return null
     return findOneMatch(rule.id, rule.lhs, this.index, this.ctx.rng)
   }
 
-  step (): RewriteResult {
+  step(): RewriteResult {
     const cfg = this.grammar.config
     // No blanket node-cap gate here: rules that would grow past maxNodes are
     // excluded by enabledRules()/fitsNodeBudget(), while net-zero / shrinking
@@ -128,16 +128,42 @@ export class Engine {
    * Select a rule AND one of its matches together, so we pay for at most one
    * match search per rule tried (and usually exactly one for the whole step).
    */
-  private pickRuleAndMatch (): { rule: Rule; match: Match } | null {
+  private pickRuleAndMatch(): { rule: Rule; match: Match } | null {
     const rules = this.enabledRules()
     if (rules.length === 0) return null
     const cfg = this.grammar.config
 
     if (cfg.strategy === 'priority') {
+      // Priority wins ACROSS tiers — a higher-priority tier is always exhausted
+      // before any lower one is considered. But within a tier of equal-priority
+      // PEERS we must not let array order decide: an always-matching peer listed
+      // first would starve its equals forever (a linear dungeon when `fork` and
+      // `hollow-out` share a priority). So among the peers of the highest tier
+      // that has a match we draw WEIGHT-BIASED (reproducibly, via the seeded rng),
+      // exactly as the `random` strategy does — just confined to one tier.
       const sorted = [...rules].sort((a, b) => b.priority - a.priority)
-      for (const r of sorted) {
-        const m = this.oneMatch(r)
-        if (m) return { rule: r, match: m }
+      let i = 0
+      while (i < sorted.length) {
+        const p = sorted[i].priority
+        const tier: Rule[] = []
+        while (i < sorted.length && sorted[i].priority === p) tier.push(sorted[i++])
+        if (tier.length === 1) {
+          // Single rule in this tier: no peer draw, so the rng sequence (and thus
+          // every grammar with all-distinct priorities) is unchanged.
+          const m = this.oneMatch(tier[0])
+          if (m) return { rule: tier[0], match: m }
+          continue
+        }
+        const weights = tier.map((r) => r.weight)
+        while (tier.length) {
+          const idx = this.ctx.rng.weightedIndex(weights)
+          const r = tier[idx]
+          const m = this.oneMatch(r)
+          if (m) return { rule: r, match: m }
+          tier.splice(idx, 1)
+          weights.splice(idx, 1)
+        }
+        // No peer in this tier matched — descend to the next lower tier.
       }
       return null
     }
@@ -169,9 +195,9 @@ export class Engine {
   }
 
   /** For the maximal strategy: weighted pick among rules that currently match. */
-  private pickMaximalRule (): Rule | null {
+  private pickMaximalRule(): Rule | null {
     const rules = this.enabledRules().filter(
-      (r) => !this.nacBlocked(r) && findMatches(r.id, r.lhs, this.index, { limit: 1 }).length > 0
+      (r) => !this.nacBlocked(r) && findMatches(r.id, r.lhs, this.index, { limit: 1 }).length > 0,
     )
     if (!rules.length) return null
     const idx = this.ctx.rng.weightedIndex(rules.map((r) => r.weight))
@@ -179,7 +205,7 @@ export class Engine {
   }
 
   /** Apply as many non-overlapping matches of one rule as possible this step. */
-  private applyMaximal (rule: Rule): RewriteResult {
+  private applyMaximal(rule: Rule): RewriteResult {
     const matches = findMatches(rule.id, rule.lhs, this.index)
     if (!matches.length) return EMPTY_RESULT()
     this.ctx.rng.shuffle(matches)
@@ -215,7 +241,7 @@ export class Engine {
    * of applied steps. The optional callback observes progress (don't pass one
    * for max throughput , it forces work per step).
    */
-  run (maxSteps?: number, onStep?: (r: RewriteResult, i: number) => void): number {
+  run(maxSteps?: number, onStep?: (r: RewriteResult, i: number) => void): number {
     const cfg = this.grammar.config
     const requested = maxSteps ?? cfg.maxSteps
     // maxSteps <= 0 means "no step cap". For this synchronous path we still keep
@@ -249,7 +275,7 @@ export class Engine {
    * Match counts for the UI badges, each capped so a huge graph can't stall the
    * render loop. Returns the count or `cap` (caller renders "cap+").
    */
-  matchCounts (cap = 200): Record<string, number> {
+  matchCounts(cap = 200): Record<string, number> {
     const out: Record<string, number> = {}
     for (const r of this.grammar.rules) {
       if (!r.enabled || r.lhs.nodes.length === 0 || this.nacBlocked(r)) {

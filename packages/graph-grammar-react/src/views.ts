@@ -12,28 +12,27 @@ import { persist } from 'zustand/middleware'
 // ============================================================================
 
 export interface FilterState {
-  hiddenNodes: string[];
-  hiddenEdges: string[];
-  respread: boolean;
+  hiddenNodes: string[]
+  hiddenEdges: string[]
+  respread: boolean
 }
 
 export interface SavedView extends FilterState {
-  id: string;
-  name: string;
+  id: string
+  name: string
 }
 
 interface ViewsState {
-  views: SavedView[];
+  views: SavedView[]
   /** Save the given filter under `name`; returns the new view's id. */
-  save: (name: string, filter: FilterState) => string;
+  save: (name: string, filter: FilterState) => string
   /** Overwrite an existing view's captured filter. */
-  update: (id: string, filter: FilterState) => void;
-  rename: (id: string, name: string) => void;
-  remove: (id: string) => void;
+  update: (id: string, filter: FilterState) => void
+  rename: (id: string, name: string) => void
+  remove: (id: string) => void
 }
 
-const newId = (): string =>
-  (globalThis.crypto?.randomUUID?.() ?? `v_${Math.random().toString(36).slice(2)}`)
+const newId = (): string => globalThis.crypto?.randomUUID?.() ?? `v_${Math.random().toString(36).slice(2)}`
 
 export const useViews = create<ViewsState>()(
   persist(
@@ -47,14 +46,12 @@ export const useViews = create<ViewsState>()(
         return id
       },
 
-      update: (id, filter) =>
-        set((s) => ({ views: s.views.map((v) => (v.id === id ? { ...v, ...filter } : v)) })),
+      update: (id, filter) => set((s) => ({ views: s.views.map((v) => (v.id === id ? { ...v, ...filter } : v)) })),
 
-      rename: (id, name) =>
-        set((s) => ({ views: s.views.map((v) => (v.id === id ? { ...v, name } : v)) })),
+      rename: (id, name) => set((s) => ({ views: s.views.map((v) => (v.id === id ? { ...v, name } : v)) })),
 
       remove: (id) => set((s) => ({ views: s.views.filter((v) => v.id !== id) })),
     }),
-    { name: 'gg-graph-views', version: 1 }
-  )
+    { name: 'gg-graph-views', version: 1 },
+  ),
 )

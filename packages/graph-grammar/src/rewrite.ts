@@ -1,12 +1,4 @@
-import type {
-  Rule,
-  Match,
-  PropExpr,
-  PropValue,
-  Props,
-  GEdge,
-  EmbeddingRule,
-} from './types.ts'
+import type { Rule, Match, PropExpr, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
 
@@ -26,17 +18,12 @@ import { RNG } from './util.ts'
 // ============================================================================
 
 export interface RewriteContext {
-  rng: RNG;
+  rng: RNG
   /** global counter for the `counter` PropExpr. */
-  counter: { value: number };
+  counter: { value: number }
 }
 
-function evalExpr (
-  expr: PropExpr,
-  ctx: RewriteContext,
-  host: GraphIndex,
-  nodeMap: Record<string, string>
-): PropValue {
+function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap: Record<string, string>): PropValue {
   switch (expr.kind) {
     case 'literal':
       return expr.value
@@ -62,12 +49,12 @@ function evalExpr (
   }
 }
 
-function applySetProps (
+function applySetProps(
   base: Props,
   setProps: Record<string, PropExpr> | undefined,
   ctx: RewriteContext,
   host: GraphIndex,
-  nodeMap: Record<string, string>
+  nodeMap: Record<string, string>,
 ): Props {
   if (!setProps) return base
   const out: Props = { ...base }
@@ -78,22 +65,17 @@ function applySetProps (
 }
 
 export interface ApplyResult {
-  createdNodes: string[];
-  createdEdges: string[];
-  deletedNodes: string[];
-  deletedEdges: string[];
+  createdNodes: string[]
+  createdEdges: string[]
+  deletedNodes: string[]
+  deletedEdges: string[]
 }
 
 /**
  * Apply `rule` at `match` to `host` (mutating the index). Returns the set of
  * changed element ids for highlighting/animation.
  */
-export function applyRule (
-  host: GraphIndex,
-  rule: Rule,
-  match: Match,
-  ctx: RewriteContext
-): ApplyResult {
+export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: RewriteContext): ApplyResult {
   const nodeMap = match.nodeMap // LHS node id -> host node id
   const created: string[] = []
   const createdEdges: string[] = []
@@ -141,10 +123,10 @@ export function applyRule (
 
   // Collect dangling edges grouped by which LHS node caused them.
   interface Dangling {
-    edge: GEdge;
-    lhsNodeId: string;
-    externalNodeId: string;
-    danglingIsSource: boolean; // is the deleted node the source side?
+    edge: GEdge
+    lhsNodeId: string
+    externalNodeId: string
+    danglingIsSource: boolean // is the deleted node the source side?
   }
   const danglings: Dangling[] = []
   const lhsByHost = new Map<string, string>()
@@ -196,7 +178,7 @@ export function applyRule (
       rn.label && rn.label !== '*' ? rn.label : 'node',
       props,
       cn ? cx + jitter() : (rn.x ?? jitter()),
-      cn ? cy + jitter() : (rn.y ?? jitter())
+      cn ? cy + jitter() : (rn.y ?? jitter()),
     )
     host.addNode(node)
     rhsToHost.set(rn.id, node.id)
@@ -220,17 +202,31 @@ export function applyRule (
   }
 
   // 5/3. Apply embedding for dangling edges, then delete the LHS-deleted nodes.
-  const embByLhs = new Map<string, EmbeddingRule>()
-  for (const er of rule.embedding) embByLhs.set(er.lhsNodeId, er)
+  // A deleted node may have SEVERAL embedding rules: a label-filtered rule
+  // governs its own edge-label class, while an unfiltered rule is the catch-all.
+  // Per dangling edge we pick the first label-filtered rule that matches, else
+  // the catch-all. This lets one deleted node route different boundary-edge
+  // labels to different RHS targets (e.g. CNRG per-label boundary re-embedding).
+  // Backward compatible: a single rule behaves exactly as before.
+  const embByLhs = new Map<string, EmbeddingRule[]>()
+  for (const er of rule.embedding) {
+    const list = embByLhs.get(er.lhsNodeId)
+    if (list) list.push(er)
+    else embByLhs.set(er.lhsNodeId, [er])
+  }
 
   for (const d of danglings) {
-    const er = embByLhs.get(d.lhsNodeId)
+    const rules = embByLhs.get(d.lhsNodeId)
+    // First rule (in declaration order) whose label AND direction filters both
+    // admit this dangling edge; an absent filter is a wildcard, so a fully
+    // unfiltered rule is the catch-all. Place specific rules before the catch-all.
+    const er = rules?.find(
+      (r) =>
+        (!r.edgeLabelFilter || r.edgeLabelFilter === d.edge.label) &&
+        (!r.directionFilter || (r.directionFilter === 'outgoing') === d.danglingIsSource),
+    )
     const strategy = er?.strategy ?? 'remove'
-    if (er?.edgeLabelFilter && d.edge.label !== er.edgeLabelFilter) {
-      // not governed: default remove
-      continue
-    }
-    if (strategy === 'remove') continue
+    if (!er || strategy === 'remove') continue
     const newLabel = er?.newEdgeLabel || d.edge.label
     const targets: string[] = []
     if (strategy === 'redirectTo' && er?.targetRhsNodeId) {

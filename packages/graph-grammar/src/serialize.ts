@@ -8,7 +8,7 @@ import { makeNode, makeEdge, emptyGraph } from './graph.ts'
 // textual graph formats so a user can paste a graph quickly while testing.
 // ============================================================================
 
-export function exportGrammar (g: Grammar): string {
+export function exportGrammar(g: Grammar): string {
   return JSON.stringify(g, null, 2)
 }
 
@@ -18,7 +18,7 @@ export function exportGrammar (g: Grammar): string {
  * then validating the result against the schema. Throws a descriptive error
  * (see {@link formatError}) when the input cannot be made valid.
  */
-export function importGrammar (text: string): Grammar {
+export function importGrammar(text: string): Grammar {
   const raw = JSON.parse(text)
   // back-fill the fields that have always been optional in the on-disk format
   if (raw && typeof raw === 'object') {
@@ -36,9 +36,7 @@ export function importGrammar (text: string): Grammar {
  * so callers (e.g. the UI import flow) can surface a precise message instead of
  * a generic "import failed".
  */
-export function safeImportGrammar (
-  text: string
-): { ok: true; grammar: Grammar } | { ok: false; error: string } {
+export function safeImportGrammar(text: string): { ok: true; grammar: Grammar } | { ok: false; error: string } {
   try {
     return { ok: true, grammar: importGrammar(text) }
   } catch (e) {
@@ -47,13 +45,11 @@ export function safeImportGrammar (
 }
 
 /** Render a zod error as a compact `path: message; …` string. */
-function formatError (err: z.ZodError): string {
-  return err.issues
-    .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
-    .join('; ')
+function formatError(err: z.ZodError): string {
+  return err.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')
 }
 
-export function exportGraph (g: Graph): string {
+export function exportGraph(g: Graph): string {
   return JSON.stringify(g, null, 2)
 }
 
@@ -65,7 +61,7 @@ export function exportGraph (g: Graph): string {
  * Node labels are taken from the token; ids are generated. Repeated tokens map
  * to the same node.
  */
-export function parseGraph (text: string): Graph {
+export function parseGraph(text: string): Graph {
   const trimmed = text.trim()
   if (!trimmed) return emptyGraph()
   if (trimmed.startsWith('{')) {
@@ -87,7 +83,7 @@ export function parseGraph (text: string): Graph {
   return parseEdgeList(trimmed)
 }
 
-function normalizeGraph (obj: any): Graph {
+function normalizeGraph(obj: any): Graph {
   const nodes: GNode[] = (obj.nodes ?? []).map((n: any) => ({
     id: String(n.id),
     label: String(n.label ?? n.type ?? 'node'),
@@ -109,7 +105,7 @@ function normalizeGraph (obj: any): Graph {
   return { nodes, edges }
 }
 
-function parseEdgeList (text: string): Graph {
+function parseEdgeList(text: string): Graph {
   const g = emptyGraph()
   const idByName = new Map<string, string>()
   const ensure = (name: string): string => {
@@ -146,7 +142,10 @@ function parseEdgeList (text: string): Graph {
       line = line.replace(/\[.*?\]/, '').trim()
     }
     const directed = line.includes('->')
-    const parts = line.split(/->|--|\s+/).map((s) => s.trim()).filter(Boolean)
+    const parts = line
+      .split(/->|--|\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
     if (parts.length === 1) {
       ensure(parts[0]) // isolated node
     } else {
@@ -161,7 +160,7 @@ function parseEdgeList (text: string): Graph {
 }
 
 /** Build a random graph for quick testing. */
-export function randomGraph (nodeCount: number, edgeFactor: number, labels: string[]): Graph {
+export function randomGraph(nodeCount: number, edgeFactor: number, labels: string[]): Graph {
   const g = emptyGraph()
   for (let i = 0; i < nodeCount; i++) {
     g.nodes.push(makeNode(labels[i % labels.length], {}, Math.random() * 800, Math.random() * 600))
@@ -176,7 +175,7 @@ export function randomGraph (nodeCount: number, edgeFactor: number, labels: stri
 }
 
 /** A grid graph , handy for testing maximal/parallel rewriting. */
-export function gridGraph (cols: number, rows: number, label = 'A'): Graph {
+export function gridGraph(cols: number, rows: number, label = 'A'): Graph {
   const g = emptyGraph()
   const id: string[][] = []
   for (let r = 0; r < rows; r++) {

@@ -10,19 +10,19 @@ import { AppState, type AppEvent } from './state.ts'
 
 const Ctx = createContext<AppState | null>(null)
 
-export function AppProvider ({ app, children }: { app: AppState; children: ReactNode }) {
+export function AppProvider({ app, children }: { app: AppState; children: ReactNode }) {
   // `.gg-root` is the styling scope for the whole editor: every rule in
   // styles.css is prefixed with it, so nothing leaks onto the host page. It is
   // `display: contents`, so it adds no box and cannot affect layout , it exists
   // only to scope selectors and host the CSS variables.
   return (
     <Ctx.Provider value={app}>
-      <div className='gg-root'>{children}</div>
+      <div className="gg-root">{children}</div>
     </Ctx.Provider>
   )
 }
 
-export function useApp (): AppState {
+export function useApp(): AppState {
   const app = useContext(Ctx)
   if (!app) throw new Error('useApp must be used within <AppProvider>')
   return app
@@ -32,7 +32,7 @@ export function useApp (): AppState {
  * Re-render the calling component whenever any of the given AppState events
  * fire. Returns the AppState for convenience.
  */
-export function useAppEvent (...events: AppEvent[]): AppState {
+export function useAppEvent(...events: AppEvent[]): AppState {
   const app = useApp()
   const [, force] = useReducer((x: number) => x + 1, 0)
   // events are passed as varargs; join for a stable dependency key

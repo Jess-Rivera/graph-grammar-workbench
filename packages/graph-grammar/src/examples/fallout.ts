@@ -28,8 +28,7 @@ import { FALLOUT_QUESTS, type QuestData, type QuestStageData } from './fallout-q
 // Re-derive the structural role of a stage from the scraped flags + text, so
 // the model is robust even where the scraper's own flagging is conservative
 // (e.g. it tags "(Optional)" but not the rarer "[Optional]" bracket form).
-const isOptional = (s: QuestStageData): boolean =>
-  s.optional || /^\s*[([]\s*optional\s*[)\]]/i.test(s.description)
+const isOptional = (s: QuestStageData): boolean => s.optional || /^\s*[([]\s*optional\s*[)\]]/i.test(s.description)
 const isFail = (s: QuestStageData): boolean =>
   !s.finished && /\bquest failed\b|^\s*failed\b|\bfailed\.?$/i.test(s.description)
 const stageRole = (s: QuestStageData): 'End' | 'Fail' | 'Optional' | 'Stage' =>
@@ -44,7 +43,7 @@ const TERM_DY = 82 // terminals fan out below the spine
  * (x0, y0). Returns nothing; mutates `g`. Optional stages branch above the
  * spine and rejoin; finished/failed stages become terminals fanning out below.
  */
-export function appendQuestChain (g: Graph, quest: QuestData, x0: number, y0: number): void {
+export function appendQuestChain(g: Graph, quest: QuestData, x0: number, y0: number): void {
   const props = (s: QuestStageData) => ({ n: s.stage, text: s.description, status: s.status })
   const stages = [...quest.stages].sort((a, b) => a.stage - b.stage)
 
@@ -89,13 +88,13 @@ export function appendQuestChain (g: Graph, quest: QuestData, x0: number, y0: nu
 }
 
 /** Build the standalone chain graph for a single quest (giver at the origin). */
-export function questToGraph (quest: QuestData): Graph {
+export function questToGraph(quest: QuestData): Graph {
   const g = emptyGraph()
   appendQuestChain(g, quest, 60, 160)
   return g
 }
 
-export function falloutQuests (): Grammar {
+export function falloutQuests(): Grammar {
   const start = emptyGraph()
   // Stack the bundled quests as independent chains (switch to the Dagre / ELK
   // layout in the canvas for clean left-to-right layering).
@@ -120,7 +119,8 @@ export function falloutQuests (): Grammar {
   //    `optional` edge) the engine picks one , that's the branch choice.
   const advance = rule({
     name: '▶ Advance along the chain',
-    description: 'Move the Token along one outgoing edge to the next step, marking the current step visited. At a fork it takes either the main line or the optional branch.',
+    description:
+      'Move the Token along one outgoing edge to the next step, marking the current step visited. At a fork it takes either the main line or the optional branch.',
     color: '#4dabf7',
     lhs: {
       nodes: [pn('t', 'Token'), pn('x', '*', { wildcard: true }), pn('y', '*', { wildcard: true })],
@@ -132,7 +132,10 @@ export function falloutQuests (): Grammar {
         rn('x', '*', { mapFrom: 'x', setProps: { visited: lit(true) } }),
         rn('y', '*', { mapFrom: 'y' }),
       ],
-      edges: [re('e', 'x', 'y', { directed: true, mapFrom: 'e' }), re('at2', 't', 'y', { label: 'at', directed: true })],
+      edges: [
+        re('e', 'x', 'y', { directed: true, mapFrom: 'e' }),
+        re('at2', 't', 'y', { label: 'at', directed: true }),
+      ],
     },
   })
 
@@ -155,10 +158,10 @@ export function falloutQuests (): Grammar {
     embedding: [emb('t', 'remove')],
   })
 
-  return grammar(
-    '★ Fallout: Quest Chains (scraped)',
-    [begin, advance, reachEnd, reachFail],
-    start,
-    { strategy: 'random', maxSteps: -1, maxNodes: 200, seed: 4 }
-  )
+  return grammar('★ Fallout: Quest Chains (scraped)', [begin, advance, reachEnd, reachFail], start, {
+    strategy: 'random',
+    maxSteps: -1,
+    maxNodes: 200,
+    seed: 4,
+  })
 }

@@ -7,16 +7,16 @@ A grammar's `config.strategy` controls how the engine selects a rule and a match
 on each step. Set it when building the grammar:
 
 ```ts
-const g = grammar("demo", rules, start, { strategy: "priority", seed: 42 });
+const g = grammar('demo', rules, start, { strategy: 'priority', seed: 42 })
 ```
 
 ## The four strategies
 
-| Strategy     | Behaviour                                                                          |
-| ------------ | --------------------------------------------------------------------------------- |
-| `random`     | Weighted-random pick among rules that currently match; **one** match per step.    |
-| `priority`   | The highest-`priority` applicable rule fires first , good for phased grammars.     |
-| `sequential` | Round-robin through the rule list, one rule per step.                              |
+| Strategy     | Behaviour                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `random`     | Weighted-random pick among rules that currently match; **one** match per step.                   |
+| `priority`   | The highest-`priority` applicable rule fires first , good for phased grammars.                   |
+| `sequential` | Round-robin through the rule list, one rule per step.                                            |
 | `maximal`    | Apply as many **non-overlapping** matches of one rule as possible per step (parallel rewriting). |
 
 ### `random`
@@ -47,18 +47,18 @@ overlap (e.g. match `X,X` edges) to guarantee termination.
 ## Running
 
 ```ts
-const engine = new Engine(g);
+const engine = new Engine(g)
 
 // run to completion (honours maxSteps / maxNodes)
-const stepsTaken = engine.run();
+const stepsTaken = engine.run()
 
 // ...or run a bounded burst with a per-step callback
 engine.run(25, (result, i) => {
-  if (result.applied) console.log(`step ${i}: ${result.ruleId}`);
-});
+  if (result.applied) console.log(`step ${i}: ${result.ruleId}`)
+})
 
 // ...or step manually
-const r = engine.step(); // RewriteResult: applied? createdNodes, deletedNodes, ...
+const r = engine.step() // RewriteResult: applied? createdNodes, deletedNodes, ...
 ```
 
 ## Bounds and determinism

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { useApp } from '../../AppContext.tsx'
+import { useAppEvent } from '../../AppContext.tsx'
 import { EXAMPLES, type ExampleEntry } from 'graph-grammar/examples'
 import { CollapsibleGroup } from '../Collapsible.tsx'
 
 /** Group example entries by category, preserving first-seen order. */
-function groupExamples (list: ExampleEntry[]): Array<[string, ExampleEntry[]]> {
+function groupExamples(list: ExampleEntry[]): Array<[string, ExampleEntry[]]> {
   const order: string[] = []
   const byGroup = new Map<string, ExampleEntry[]>()
   for (const ex of list) {
@@ -20,11 +20,16 @@ function groupExamples (list: ExampleEntry[]): Array<[string, ExampleEntry[]]> {
 export interface ExampleGalleryProps {
   /** Examples to show, grouped by category. Omit for the built-in library;
    *  pass `[]` to render nothing. */
-  examples?: ExampleEntry[];
+  examples?: ExampleEntry[]
 }
 
-export function ExampleGallery ({ examples }: ExampleGalleryProps = {}) {
-  const app = useApp()
+/**
+ * Gallery of example grammars. Clicking a card LOADS that grammar, REPLACING the
+ * active grammar (the classic single-select behaviour). To compose several
+ * grammars as modules, use File ▸ "Add grammars…" and the modules sidebar.
+ */
+export function ExampleGallery({ examples }: ExampleGalleryProps = {}) {
+  const app = useAppEvent('grammar')
   const list = examples ?? EXAMPLES
   const groups = useMemo(() => groupExamples(list), [list])
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
@@ -39,22 +44,28 @@ export function ExampleGallery ({ examples }: ExampleGalleryProps = {}) {
     })
 
   return (
-    <section className='panel-section'>
+    <section className="panel-section">
       <h3>Examples</h3>
-      <div className='example-groups'>
+      <p className="section-hint">Click to load a grammar (replaces the current one).</p>
+      <div className="example-groups">
         {groups.map(([group, items]) => (
           <CollapsibleGroup
             key={group}
             title={group}
             collapsed={collapsed.has(group)}
             onToggle={() => toggle(group)}
-            right={<span className='group-count'>{items.length}</span>}
+            right={<span className="group-count">{items.length}</span>}
           >
-            <div className='example-grid'>
+            <div className="example-grid">
               {items.map((ex) => (
-                <button key={ex.key} className='example-card' onClick={() => app.loadGrammar(ex.build())}>
-                  <div className='ex-title'>{ex.title}</div>
-                  <div className='ex-blurb'>{ex.blurb}</div>
+                <button
+                  key={ex.key}
+                  className="example-card"
+                  title="Load this grammar (replaces the current one)"
+                  onClick={() => app.loadGrammar(ex.build(), `Load “${ex.title}”`)}
+                >
+                  <div className="ex-title">{ex.title}</div>
+                  <div className="ex-blurb">{ex.blurb}</div>
                 </button>
               ))}
             </div>

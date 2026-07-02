@@ -8,7 +8,7 @@ import { makeNode, emptyGraph } from '../graph.ts'
 //    decorate. Uses labels, properties, stochastic weights, priorities, and
 //    edge embedding. Designed to be stepped through to show progressive detail.
 // ---------------------------------------------------------------------------
-export function dungeon (): Grammar {
+export function dungeon(): Grammar {
   const start = emptyGraph()
   start.nodes.push(makeNode('Start', { tier: 0 }, 400, 320))
 
@@ -22,10 +22,7 @@ export function dungeon (): Grammar {
     maxApplications: 7,
     lhs: { nodes: [pn('p', 'Path')], edges: [] },
     rhs: {
-      nodes: [
-        rn('r', 'Room', { mapFrom: 'p', setProps: { tier: counter() } }),
-        rn('p2', 'Path', {}),
-      ],
+      nodes: [rn('r', 'Room', { mapFrom: 'p', setProps: { tier: counter() } }), rn('p2', 'Path', {})],
       edges: [re('c', 'r', 'p2', { label: 'corridor', directed: true })],
     },
   })
@@ -57,7 +54,8 @@ export function dungeon (): Grammar {
   // the breadth-building phase terminates and lower-priority phases get a turn.
   const branch = rule({
     name: 'B1 · Branch a side room',
-    description: "A Room sprouts a side Room via a corridor (probabilistic). Builds the dungeon's breadth. Capped at 8 applications so later phases can run.",
+    description:
+      "A Room sprouts a side Room via a corridor (probabilistic). Builds the dungeon's breadth. Capped at 8 applications so later phases can run.",
     color: '#94d82d',
     priority: 5,
     probability: 0.6,
@@ -73,7 +71,8 @@ export function dungeon (): Grammar {
   // Phase C: convert leaf side-rooms (true dead ends, degree 1) into treasure.
   const treasure = rule({
     name: 'C1 · Treasure in a dead end',
-    description: 'A branch Room that is a dead end (exactly one connection) becomes a Treasure room. Uses an exact-degree context condition.',
+    description:
+      'A branch Room that is a dead end (exactly one connection) becomes a Treasure room. Uses an exact-degree context condition.',
     color: '#ffd43b',
     priority: 3,
     probability: 0.7,
@@ -92,7 +91,8 @@ export function dungeon (): Grammar {
   // Phase D: place a lock on a corridor and a key in another room (gameplay gating).
   const lockKey = rule({
     name: 'D1 · Add lock & key',
-    description: 'A corridor between two Rooms becomes Locked, and a Key node is placed on one side. Demonstrates two-context rewriting.',
+    description:
+      'A corridor between two Rooms becomes Locked, and a Key node is placed on one side. Demonstrates two-context rewriting.',
     color: '#e8590c',
     priority: 2,
     probability: 0.5,
@@ -117,7 +117,8 @@ export function dungeon (): Grammar {
   // Phase E: decorate rooms with monsters (parallel/maximal-friendly).
   const monster = rule({
     name: 'E1 · Spawn monster',
-    description: 'A Room gains a Monster (with random difficulty). Lowest-priority decoration step, capped so it terminates.',
+    description:
+      'A Room gains a Monster (with random difficulty). Lowest-priority decoration step, capped so it terminates.',
     color: '#ff8787',
     priority: 1,
     probability: 0.6,
@@ -136,7 +137,7 @@ export function dungeon (): Grammar {
     '★ Showcase · Dungeon Generator',
     [seedPath, grow, branch, cap, treasure, lockKey, monster],
     start,
-    { strategy: 'priority', maxSteps: -1, maxNodes: 90, seed: 1337 }
+    { strategy: 'priority', maxSteps: -1, maxNodes: 90, seed: 1337 },
   )
   return g
 }

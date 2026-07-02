@@ -6,7 +6,7 @@ import { flash } from '../../toast.ts'
 
 /** Play / pause / step / burst / reset + speed, the Turbo benchmark, and the
  *  backtracking planner (for grammars with a Goal node carrying a `want`). */
-export function RunControls () {
+export function RunControls() {
   const app = useAppEvent('running', 'grammar')
   const timer = useRef(0)
   const planTimer = useRef(0)
@@ -77,7 +77,9 @@ export function RunControls () {
     const dt = performance.now() - t0
     app.lastHighlight = null
     app.emit('graph')
-    flash(`⚡ ${steps.toLocaleString()} steps in ${dt.toFixed(0)} ms → ${Math.round(steps / (dt / 1000)).toLocaleString()} steps/s · ${eng.index.nodes.size.toLocaleString()} nodes`)
+    flash(
+      `⚡ ${steps.toLocaleString()} steps in ${dt.toFixed(0)} ms → ${Math.round(steps / (dt / 1000)).toLocaleString()} steps/s · ${eng.index.nodes.size.toLocaleString()} nodes`,
+    )
   }
 
   // The goal lives on a Goal node carrying a `want` (and optionally a comma-list
@@ -86,7 +88,10 @@ export function RunControls () {
   const defaultWant = goalNode ? String(goalNode.props.want) : null
   const goalOptions =
     goalNode && typeof goalNode.props.options === 'string'
-      ? goalNode.props.options.split(',').map((s) => s.trim()).filter(Boolean)
+      ? goalNode.props.options
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
       : null
   const [target, setTarget] = useState<string | null>(defaultWant)
   // re-init the chosen dish when a different example is loaded
@@ -101,10 +106,14 @@ export function RunControls () {
     app.resetGraph()
     const result = plan(app.grammar, hasNodeLabeled(effTarget), { maxStates: 80000 })
     if (!result.found) {
-      flash(`No plan found for “${effTarget}” , unreachable from these ingredients (explored ${result.statesExplored} states)`)
+      flash(
+        `No plan found for “${effTarget}” , unreachable from these ingredients (explored ${result.statesExplored} states)`,
+      )
       return
     }
-    flash(`Found a ${result.steps.length}-step plan for “${effTarget}” (explored ${result.statesExplored} states) , replaying`)
+    flash(
+      `Found a ${result.steps.length}-step plan for “${effTarget}” (explored ${result.statesExplored} states) , replaying`,
+    )
     const frames = result.frames
     let i = 1 // frame 0 is the start (already shown after reset)
     planTimer.current = window.setInterval(() => {
@@ -128,20 +137,40 @@ export function RunControls () {
   }
 
   return (
-    <section className='panel-section'>
+    <section className="panel-section">
       <h3>Run</h3>
-      <div className='btn-row'>
-        <button className='primary' onClick={() => (app.running ? stopPlay() : startPlay())}>
-          {app.running ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Play</>}
+      <div className="btn-row">
+        <button className="primary" onClick={() => (app.running ? stopPlay() : startPlay())}>
+          {app.running ? (
+            <>
+              <Pause size={14} /> Pause
+            </>
+          ) : (
+            <>
+              <Play size={14} /> Play
+            </>
+          )}
         </button>
-        <button className='ghost' onClick={() => app.step()}><StepForward size={14} /> Step</button>
-        <button className='ghost' onClick={() => burst(25)}><FastForward size={14} /> ×25</button>
-        <button className='ghost' onClick={() => { stopPlay(); app.resetGraph() }}><RotateCcw size={14} /> Reset</button>
+        <button className="ghost" onClick={() => app.step()}>
+          <StepForward size={14} /> Step
+        </button>
+        <button className="ghost" onClick={() => burst(25)}>
+          <FastForward size={14} /> ×25
+        </button>
+        <button
+          className="ghost"
+          onClick={() => {
+            stopPlay()
+            app.resetGraph()
+          }}
+        >
+          <RotateCcw size={14} /> Reset
+        </button>
       </div>
-      <label className='field inline'>
-        <span className='field-label'>Speed</span>
+      <label className="field inline">
+        <span className="field-label">Speed</span>
         <input
-          type='range'
+          type="range"
           min={1}
           max={60}
           defaultValue={app.speed}
@@ -151,25 +180,37 @@ export function RunControls () {
           }}
         />
       </label>
-      <div className='btn-row'>
-        <button className='ghost small' onClick={runToEnd}>Run to end</button>
-        <button className='ghost small' title='Run the current grammar flat-out and report steps/sec' onClick={turbo}><Zap size={13} /> Turbo bench</button>
-        <button className='ghost small' title='Use the current graph as the new starting axiom' onClick={() => app.pinCurrentAsStart()}>Pin as start</button>
+      <div className="btn-row">
+        <button className="ghost small" onClick={runToEnd}>
+          Run to end
+        </button>
+        <button className="ghost small" title="Run the current grammar flat-out and report steps/sec" onClick={turbo}>
+          <Zap size={13} /> Turbo bench
+        </button>
+        <button
+          className="ghost small"
+          title="Use the current graph as the new starting axiom"
+          onClick={() => app.pinCurrentAsStart()}
+        >
+          Pin as start
+        </button>
       </div>
       {effTarget && (
-        <div className='btn-row plan-row'>
+        <div className="btn-row plan-row">
           {goalOptions && (
-            <label className='field inline goal-pick' title='Choose the dish to plan for'>
-              <span className='field-label'>Goal</span>
+            <label className="field inline goal-pick" title="Choose the dish to plan for">
+              <span className="field-label">Goal</span>
               <select value={effTarget} onChange={(e) => setTarget(e.target.value)}>
                 {(goalOptions.includes(effTarget) ? goalOptions : [effTarget, ...goalOptions]).map((o) => (
-                  <option key={o} value={o}>{o}</option>
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
                 ))}
               </select>
             </label>
           )}
           <button
-            className='primary small plan-btn'
+            className="primary small plan-btn"
             title={`Backtracking search for a plan that makes “${effTarget}”, then replay it , compare with the greedy “Run to end”.`}
             onClick={findPlan}
           >

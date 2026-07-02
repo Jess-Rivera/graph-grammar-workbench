@@ -7,13 +7,12 @@ import { getCollection } from 'astro:content'
 export const prerender = true
 
 const TITLE = 'Graph Grammar'
-const SUMMARY =
-  'A fast, framework-agnostic graph rewriting / graph grammar engine for TypeScript.'
+const SUMMARY = 'A fast, framework-agnostic graph rewriting / graph grammar engine for TypeScript.'
 const AUTHOR = { name: 'Kiberon Labs', url: 'https://kiberonlabs.com' }
 
 // Section grouping + ordering, mirroring the Starlight sidebar. Pages not listed
 // here still appear (sorted after known ones) so new docs are never dropped.
-const SECTIONS: Array<{ title: string, match: (id: string) => boolean }> = [
+const SECTIONS: Array<{ title: string; match: (id: string) => boolean }> = [
   { title: 'Start here', match: (id) => id === 'introduction' || id === 'getting-started' },
   { title: 'Explanation', match: (id) => id.startsWith('explanation/') },
   { title: 'Guides', match: (id) => id.startsWith('guides/') },
@@ -49,7 +48,10 @@ export const GET: APIRoute = async ({ site }) => {
     .sort((a, b) => weight(a.id) - weight(b.id) || a.data.title.localeCompare(b.data.title))
 
   const lines = [`# ${TITLE}`, '', `> ${SUMMARY}`, '']
-  lines.push(`Documentation for the graph-grammar engine, authored and maintained by [${AUTHOR.name}](${AUTHOR.url}).`, '')
+  lines.push(
+    `Documentation for the graph-grammar engine, authored and maintained by [${AUTHOR.name}](${AUTHOR.url}).`,
+    '',
+  )
 
   const used = new Set<string>()
   const renderItem = (entry: (typeof docs)[number]) => {

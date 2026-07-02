@@ -30,11 +30,17 @@ const here = dirname(fileURLToPath(import.meta.url))
 const outDir = join(here, 'fixtures')
 mkdirSync(outDir, { recursive: true })
 
-type Fixture = { name: string, rule: any, graph: any, seed?: number }
+type Fixture = { name: string; rule: any; graph: any; seed?: number }
 
 const N = (id: string, label: string, props: any = {}) => ({ id, label, props })
-const E = (id: string, source: string, target: string, label = '', directed = true) =>
-  ({ id, source, target, label, props: {}, directed })
+const E = (id: string, source: string, target: string, label = '', directed = true) => ({
+  id,
+  source,
+  target,
+  label,
+  props: {},
+  directed,
+})
 
 const baseRule = (over: any) => ({
   id: over.id ?? 'r',
@@ -51,17 +57,17 @@ const baseRule = (over: any) => ({
 
 // A relabel rule (preserve the matched node, change its label) ,keeps engine
 // runs creation-free so the final graph is exactly comparable (stable ids).
-const relabelRule = (id: string, from: string, to: string, over: any = {}) => baseRule({
-  id,
-  lhs: { nodes: [N('L0', from)], edges: [] },
-  rhs: { nodes: [{ ...N('R0', to), mapFrom: 'L0' }], edges: [] },
-  ...over,
-})
+const relabelRule = (id: string, from: string, to: string, over: any = {}) =>
+  baseRule({
+    id,
+    lhs: { nodes: [N('L0', from)], edges: [] },
+    rhs: { nodes: [{ ...N('R0', to), mapFrom: 'L0' }], edges: [] },
+    ...over,
+  })
 
-const cfg = (strategy: string, seed: number, maxSteps: number) =>
-  ({ strategy, seed, maxSteps, maxNodes: 0 })
+const cfg = (strategy: string, seed: number, maxSteps: number) => ({ strategy, seed, maxSteps, maxNodes: 0 })
 
-type EngineFixture = { name: string, grammar: any }
+type EngineFixture = { name: string; grammar: any }
 
 const fixtures: Fixture[] = [
   // 1. Unambiguous single-node relabel A → B.
@@ -105,7 +111,10 @@ const fixtures: Fixture[] = [
         edges: [E('LE', 'L0', 'L1', 'r', true)],
       },
       rhs: {
-        nodes: [{ ...N('R0', 'HIT'), mapFrom: 'L0' }, { ...N('R1', 'B'), mapFrom: 'L1' }],
+        nodes: [
+          { ...N('R0', 'HIT'), mapFrom: 'L0' },
+          { ...N('R1', 'B'), mapFrom: 'L1' },
+        ],
         edges: [], // the matched edge is deleted (stable id → still comparable)
       },
     }),
@@ -113,7 +122,7 @@ const fixtures: Fixture[] = [
       nodes: [N('a1', 'A'), N('a2', 'A'), N('a3', 'A'), N('a4', 'A'), N('b1', 'B')],
       edges: [
         E('e_rev', 'b1', 'a4', 'r'), // first incident on b1, but wrong orientation → skipped
-        E('e_a2', 'a2', 'b1', 'r'),  // first VALID neighbour → selected
+        E('e_a2', 'a2', 'b1', 'r'), // first VALID neighbour → selected
         E('e_a3', 'a3', 'b1', 'r'),
         E('e_a1', 'a1', 'b1', 'r'),
       ],
@@ -164,7 +173,10 @@ const fixtures: Fixture[] = [
       id: 'r_ab_rng',
       lhs: { nodes: [N('L0', 'A'), N('L1', 'B')], edges: [E('LE', 'L0', 'L1', 'r', true)] },
       rhs: {
-        nodes: [{ ...N('R0', 'HIT'), mapFrom: 'L0' }, { ...N('R1', 'B'), mapFrom: 'L1' }],
+        nodes: [
+          { ...N('R0', 'HIT'), mapFrom: 'L0' },
+          { ...N('R1', 'B'), mapFrom: 'L1' },
+        ],
         edges: [],
       },
     }),
@@ -183,15 +195,17 @@ const fixtures: Fixture[] = [
       id: 'r_rand',
       lhs: { nodes: [N('L0', 'A')], edges: [] },
       rhs: {
-        nodes: [{
-          ...N('R0', 'A'),
-          mapFrom: 'L0',
-          setProps: {
-            a: { kind: 'randInt', min: 10, max: 99 },
-            b: { kind: 'randInt', min: 100, max: 999 },
-            f: { kind: 'randFloat', min: 0, max: 1 },
+        nodes: [
+          {
+            ...N('R0', 'A'),
+            mapFrom: 'L0',
+            setProps: {
+              a: { kind: 'randInt', min: 10, max: 99 },
+              b: { kind: 'randInt', min: 100, max: 999 },
+              f: { kind: 'randFloat', min: 0, max: 1 },
+            },
           },
-        }],
+        ],
         edges: [],
       },
     }),
@@ -230,7 +244,10 @@ const fixtures: Fixture[] = [
       lhs: { nodes: [{ ...N('L0', 'Node'), predicates: [{ key: 'name', op: 'regex', value: '^a.+t$' }] }], edges: [] },
       rhs: { nodes: [{ ...N('R0', 'HIT'), mapFrom: 'L0' }], edges: [] },
     }),
-    graph: { nodes: [N('n1', 'Node', { name: 'cat' }), N('n2', 'Node', { name: 'ant' }), N('n3', 'Node', { name: 'dog' })], edges: [] },
+    graph: {
+      nodes: [N('n1', 'Node', { name: 'cat' }), N('n2', 'Node', { name: 'ant' }), N('n3', 'Node', { name: 'dog' })],
+      edges: [],
+    },
   },
 
   // 10. Node + edge creation: A gains a new B child (compared up to id-renaming).
@@ -252,7 +269,10 @@ const fixtures: Fixture[] = [
       id: 'r_child_rng',
       lhs: { nodes: [N('L0', 'A')], edges: [] },
       rhs: {
-        nodes: [{ ...N('R0', 'A'), mapFrom: 'L0' }, { ...N('R1', 'B'), setProps: { v: { kind: 'randInt', min: 1, max: 100 } } }],
+        nodes: [
+          { ...N('R0', 'A'), mapFrom: 'L0' },
+          { ...N('R1', 'B'), setProps: { v: { kind: 'randInt', min: 1, max: 100 } } },
+        ],
         edges: [E('RE', 'R0', 'R1', 'child', true)],
       },
     }),
@@ -293,6 +313,36 @@ const engineFixtures: EngineFixture[] = [
       start: { nodes: ['a0', 'a1', 'a2', 'a3'].map((id) => N(id, 'A')), edges: [] },
     },
   },
+  // priority with equal-priority PEERS: two same-priority rules (A→B weight 3,
+  // A→C weight 1) both match every A, so within the tier the engine must draw
+  // WEIGHT-BIASED via the seeded rng — not take slice order. Exercises the
+  // multi-rule-tier path that distinct-priority fixtures never hit.
+  {
+    name: 'engine-priority-weighted',
+    grammar: {
+      rules: [
+        relabelRule('r_ab', 'A', 'B', { priority: 5, weight: 3 }),
+        relabelRule('r_ac', 'A', 'C', { priority: 5, weight: 1 }),
+      ],
+      config: cfg('priority', 9, 6),
+      start: { nodes: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'].map((id) => N(id, 'A')), edges: [] },
+    },
+  },
+  // priority peers WITH probability: same tied-priority weighted draw, but each
+  // peer also has probability < 1, so some picked steps no-op and retry. Proves
+  // the probability gate (a post-selection rng.next()) composes with the tier
+  // draw without desyncing the rng from the TS engine.
+  {
+    name: 'engine-priority-prob',
+    grammar: {
+      rules: [
+        relabelRule('r_ab', 'A', 'B', { priority: 5, weight: 3, probability: 0.5 }),
+        relabelRule('r_ac', 'A', 'C', { priority: 5, weight: 1, probability: 0.5 }),
+      ],
+      config: cfg('priority', 9, 12),
+      start: { nodes: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'].map((id) => N(id, 'A')), edges: [] },
+    },
+  },
   // sequential: round-robin over the rule list via seqPtr.
   {
     name: 'engine-sequential',
@@ -306,15 +356,28 @@ const engineFixtures: EngineFixture[] = [
   {
     name: 'engine-maximal',
     grammar: {
-      rules: [baseRule({
-        id: 'r_pair',
-        lhs: { nodes: [N('L0', 'A'), N('L1', 'A')], edges: [E('LE', 'L0', 'L1', 'e', false)] },
-        rhs: { nodes: [{ ...N('R0', 'X'), mapFrom: 'L0' }, { ...N('R1', 'Y'), mapFrom: 'L1' }], edges: [] },
-      })],
+      rules: [
+        baseRule({
+          id: 'r_pair',
+          lhs: { nodes: [N('L0', 'A'), N('L1', 'A')], edges: [E('LE', 'L0', 'L1', 'e', false)] },
+          rhs: {
+            nodes: [
+              { ...N('R0', 'X'), mapFrom: 'L0' },
+              { ...N('R1', 'Y'), mapFrom: 'L1' },
+            ],
+            edges: [],
+          },
+        }),
+      ],
       config: cfg('maximal', 11, 1),
       start: {
         nodes: ['a1', 'a2', 'a3', 'a4', 'a5'].map((id) => N(id, 'A')),
-        edges: [E('e12', 'a1', 'a2', 'e', false), E('e23', 'a2', 'a3', 'e', false), E('e34', 'a3', 'a4', 'e', false), E('e45', 'a4', 'a5', 'e', false)],
+        edges: [
+          E('e12', 'a1', 'a2', 'e', false),
+          E('e23', 'a2', 'a3', 'e', false),
+          E('e34', 'a3', 'a4', 'e', false),
+          E('e45', 'a4', 'a5', 'e', false),
+        ],
       },
     },
   },
@@ -332,18 +395,20 @@ const engineFixtures: EngineFixture[] = [
   {
     name: 'engine-generative',
     grammar: {
-      rules: [baseRule({
-        id: 'r_grow',
-        lhs: { nodes: [N('L0', 'A')], edges: [] },
-        rhs: { nodes: [{ ...N('R0', 'A'), mapFrom: 'L0' }, N('R1', 'A')], edges: [E('RE', 'R0', 'R1', 'c', true)] },
-      })],
+      rules: [
+        baseRule({
+          id: 'r_grow',
+          lhs: { nodes: [N('L0', 'A')], edges: [] },
+          rhs: { nodes: [{ ...N('R0', 'A'), mapFrom: 'L0' }, N('R1', 'A')], edges: [E('RE', 'R0', 'R1', 'c', true)] },
+        }),
+      ],
       config: { strategy: 'random', seed: 13, maxSteps: 50, maxNodes: 6 },
       start: { nodes: [N('root', 'A')], edges: [] },
     },
   },
 ]
 
-function generate (fx: Fixture) {
+function generate(fx: Fixture) {
   const host = new GraphIndex(structuredClone(fx.graph))
 
   // Compose match + rewrite exactly as gg_apply_rule[_seeded] does: when seeded,
@@ -369,10 +434,12 @@ function generate (fx: Fixture) {
   writeFileSync(join(outDir, `${fx.name}.expected.json`), JSON.stringify(expected, null, 2) + '\n')
 
   const tag = fx.seed != null ? ` seed=${fx.seed}` : ''
-  console.log(`✓ ${fx.name}${tag}: matched ${JSON.stringify(match.nodeMap)} → ${expected.nodes.length} nodes, ${expected.edges.length} edges`)
+  console.log(
+    `✓ ${fx.name}${tag}: matched ${JSON.stringify(match.nodeMap)} → ${expected.nodes.length} nodes, ${expected.edges.length} edges`,
+  )
 }
 
-function generateEngine (fx: EngineFixture) {
+function generateEngine(fx: EngineFixture) {
   // GrammarSchema requires id/name; the fixtures only specify the interesting
   // parts, so fill them in to keep each a fully valid Grammar.
   const grammar = { id: fx.name, name: fx.name, ...fx.grammar }
@@ -384,9 +451,11 @@ function generateEngine (fx: EngineFixture) {
   writeFileSync(join(outDir, `${fx.name}.input.json`), JSON.stringify({ grammar }, null, 2) + '\n')
   writeFileSync(
     join(outDir, `${fx.name}.expected.json`),
-    JSON.stringify({ nodes: g.nodes, edges: g.edges, applied }, null, 2) + '\n'
+    JSON.stringify({ nodes: g.nodes, edges: g.edges, applied }, null, 2) + '\n',
   )
-  console.log(`✓ ${fx.name} [${fx.grammar.config.strategy}]: ${applied} steps applied → ${g.nodes.length} nodes, ${g.edges.length} edges`)
+  console.log(
+    `✓ ${fx.name} [${fx.grammar.config.strategy}]: ${applied} steps applied → ${g.nodes.length} nodes, ${g.edges.length} edges`,
+  )
 }
 
 for (const fx of fixtures) generate(fx)

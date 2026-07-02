@@ -6,7 +6,15 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 
 const MenuCloseCtx = createContext<() => void>(() => {})
 
-export function Menu ({ label, children, align = 'left' }: { label: ReactNode; children: ReactNode; align?: 'left' | 'right' }) {
+export function Menu({
+  label,
+  children,
+  align = 'left',
+}: {
+  label: ReactNode
+  children: ReactNode
+  align?: 'left' | 'right'
+}) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -27,12 +35,12 @@ export function Menu ({ label, children, align = 'left' }: { label: ReactNode; c
   }, [open])
 
   return (
-    <div className='menu' ref={ref}>
+    <div className="menu" ref={ref}>
       <button className={'menu-btn' + (open ? ' open' : '')} onClick={() => setOpen((o) => !o)}>
         {label}
       </button>
       {open && (
-        <div className={'menu-dropdown' + (align === 'right' ? ' align-right' : '')} role='menu'>
+        <div className={'menu-dropdown' + (align === 'right' ? ' align-right' : '')} role="menu">
           <MenuCloseCtx.Provider value={() => setOpen(false)}>{children}</MenuCloseCtx.Provider>
         </div>
       )}
@@ -40,7 +48,7 @@ export function Menu ({ label, children, align = 'left' }: { label: ReactNode; c
   )
 }
 
-export function MenuItem ({
+export function MenuItem({
   icon,
   label,
   hint,
@@ -48,35 +56,35 @@ export function MenuItem ({
   danger,
   disabled,
 }: {
-  icon?: ReactNode;
-  label: ReactNode;
-  hint?: string;
-  onClick: () => void;
-  danger?: boolean;
-  disabled?: boolean;
+  icon?: ReactNode
+  label: ReactNode
+  hint?: string
+  onClick: () => void
+  danger?: boolean
+  disabled?: boolean
 }) {
   const close = useContext(MenuCloseCtx)
   return (
     <button
       className={'menu-item' + (danger ? ' danger' : '')}
-      role='menuitem'
+      role="menuitem"
       disabled={disabled}
       onClick={() => {
         close()
         onClick()
       }}
     >
-      {icon && <span className='mi-icon'>{icon}</span>}
-      <span className='mi-label'>{label}</span>
-      {hint && <span className='mi-hint'>{hint}</span>}
+      {icon && <span className="mi-icon">{icon}</span>}
+      <span className="mi-label">{label}</span>
+      {hint && <span className="mi-hint">{hint}</span>}
     </button>
   )
 }
 
-export function MenuSeparator () {
-  return <div className='menu-sep' />
+export function MenuSeparator() {
+  return <div className="menu-sep" />
 }
 
-export function MenuHeading ({ children }: { children: ReactNode }) {
-  return <div className='menu-heading'>{children}</div>
+export function MenuHeading({ children }: { children: ReactNode }) {
+  return <div className="menu-heading">{children}</div>
 }

@@ -23,52 +23,41 @@ export type Props = Record<string, PropValue>
  * renderer's transient state doesn't get destroyed on import/export.
  */
 export interface GNode {
-  id: string;
+  id: string
   /** The symbol / type / label of the node. The primary matching key. */
-  label: string;
+  label: string
   /** Arbitrary user properties used for advanced predicate matching. */
-  props: Props;
+  props: Props
   /** Optional layout position. */
-  x?: number;
-  y?: number;
+  x?: number
+  y?: number
 }
 
 /** A (possibly directed) edge. */
 export interface GEdge {
-  id: string;
-  source: string;
-  target: string;
-  label: string;
-  props: Props;
-  directed: boolean;
+  id: string
+  source: string
+  target: string
+  label: string
+  props: Props
+  directed: boolean
 }
 
 export interface Graph {
-  nodes: GNode[];
-  edges: GEdge[];
+  nodes: GNode[]
+  edges: GEdge[]
 }
 
 // ---------------------------------------------------------------------------
 // Predicates for advanced property matching.
 // ---------------------------------------------------------------------------
 
-export type PredicateOp =
-  | 'exists'
-  | 'absent'
-  | 'eq'
-  | 'neq'
-  | 'gt'
-  | 'gte'
-  | 'lt'
-  | 'lte'
-  | 'contains'
-  | 'regex'
-  | 'in'
+export type PredicateOp = 'exists' | 'absent' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'regex' | 'in'
 
 export interface PropPredicate {
-  key: string;
-  op: PredicateOp;
-  value?: PropValue | PropValue[];
+  key: string
+  op: PredicateOp
+  value?: PropValue | PropValue[]
 }
 
 /**
@@ -76,25 +65,25 @@ export interface PropPredicate {
  * a wildcard flag. `label === "*"` (or wildcard true) matches any label.
  */
 export interface PatternNode extends GNode {
-  wildcard?: boolean;
-  predicates?: PropPredicate[];
+  wildcard?: boolean
+  predicates?: PropPredicate[]
   /**
    * If true, this pattern node must NOT be adjacent to anything outside the
    * match beyond what the pattern specifies. Used for context-sensitive rules.
    */
-  exactDegree?: number | null;
+  exactDegree?: number | null
 }
 
 export interface PatternEdge extends GEdge {
-  wildcard?: boolean;
-  predicates?: PropPredicate[];
+  wildcard?: boolean
+  predicates?: PropPredicate[]
   /** If true, direction is ignored when matching this edge. */
-  anyDirection?: boolean;
+  anyDirection?: boolean
 }
 
 export interface PatternGraph {
-  nodes: PatternNode[];
-  edges: PatternEdge[];
+  nodes: PatternNode[]
+  edges: PatternEdge[]
 }
 
 // ---------------------------------------------------------------------------
@@ -104,28 +93,28 @@ export interface PatternGraph {
 
 export interface RhsNode extends GNode {
   /** id of the LHS node this preserves, if any. */
-  mapFrom?: string | null;
+  mapFrom?: string | null
   /**
    * Optional property mutations applied when this node is created/preserved.
    * Supports literal values and a few expressions (see rewrite.ts).
    */
-  setProps?: Record<string, PropExpr>;
+  setProps?: Record<string, PropExpr>
 }
 
 export interface RhsEdge extends GEdge {
-  mapFrom?: string | null;
+  mapFrom?: string | null
   /**
    * Optional property mutations applied when this edge is created or preserved.
    * Mirrors RhsNode.setProps: literals plus the same expressions (copy from a
    * bound LHS node, counter, randInt …), evaluated at rewrite time. On a
    * preserved (`mapFrom`) edge the values are merged onto the existing props.
    */
-  setProps?: Record<string, PropExpr>;
+  setProps?: Record<string, PropExpr>
 }
 
 export interface RhsGraph {
-  nodes: RhsNode[];
-  edges: RhsEdge[];
+  nodes: RhsNode[]
+  edges: RhsEdge[]
 }
 
 /** A property expression evaluated at rewrite time. */
@@ -150,14 +139,20 @@ export type EmbeddingStrategy =
 
 export interface EmbeddingRule {
   /** LHS node id whose dangling edges this rule governs. */
-  lhsNodeId: string;
-  strategy: EmbeddingStrategy;
+  lhsNodeId: string
+  strategy: EmbeddingStrategy
   /** RHS node id to redirect to (for redirectTo). */
-  targetRhsNodeId?: string | null;
+  targetRhsNodeId?: string | null
   /** Only reconnect dangling edges whose label matches (optional). */
-  edgeLabelFilter?: string | null;
+  edgeLabelFilter?: string | null
+  /**
+   * Only reconnect dangling edges of this orientation relative to the deleted
+   * node: 'outgoing' = the deleted node was the edge's source, 'incoming' = it
+   * was the target. Lets several rules route a node's edges by direction.
+   */
+  directionFilter?: 'incoming' | 'outgoing' | null
   /** Keep the original edge label, or relabel reconnected edges. */
-  newEdgeLabel?: string | null;
+  newEdgeLabel?: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -165,35 +160,35 @@ export interface EmbeddingRule {
 // ---------------------------------------------------------------------------
 
 export interface Rule {
-  id: string;
-  name: string;
-  enabled: boolean;
+  id: string
+  name: string
+  enabled: boolean
   /** Relative selection weight for stochastic application. */
-  weight: number;
+  weight: number
   /** Probability [0..1] that a found match is actually applied. */
-  probability: number;
+  probability: number
   /** Priority , higher priority rules are tried first in priority mode. */
-  priority: number;
+  priority: number
   /** Maximum times this rule may fire in a single run (0 = unlimited). */
-  maxApplications: number;
-  lhs: PatternGraph;
-  rhs: RhsGraph;
+  maxApplications: number
+  lhs: PatternGraph
+  rhs: RhsGraph
   /** node id -> node id morphism is implicit via RhsNode.mapFrom, but we keep
    *  an explicit list too for the UI's connector lines. */
-  morphism: Morphism[];
-  embedding: EmbeddingRule[];
+  morphism: Morphism[]
+  embedding: EmbeddingRule[]
   /** Negative application conditions: extra subgraphs that must NOT exist. */
-  nac?: PatternGraph[];
-  description?: string;
-  color?: string;
+  nac?: PatternGraph[]
+  description?: string
+  color?: string
   /** Optional display grouping for the rule list (e.g. a reaction phase).
    *  Purely organisational , it does not affect matching or application order. */
-  group?: string;
+  group?: string
 }
 
 export interface Morphism {
-  lhsNodeId: string;
-  rhsNodeId: string;
+  lhsNodeId: string
+  rhsNodeId: string
 }
 
 // ---------------------------------------------------------------------------
@@ -207,22 +202,22 @@ export type ApplicationStrategy =
   | 'maximal' // apply all non-overlapping matches of one rule at once
 
 export interface GrammarConfig {
-  strategy: ApplicationStrategy;
+  strategy: ApplicationStrategy
   /** RNG seed for reproducible stochastic runs. */
-  seed: number;
+  seed: number
   /** Stop after this many rewrite steps (safety bound). */
-  maxSteps: number;
+  maxSteps: number
   /** Stop when host graph reaches this many nodes (0 = no bound). */
-  maxNodes: number;
+  maxNodes: number
 }
 
 export interface Grammar {
-  id: string;
-  name: string;
-  rules: Rule[];
-  config: GrammarConfig;
+  id: string
+  name: string
+  rules: Rule[]
+  config: GrammarConfig
   /** Starting graph (axiom). */
-  start: Graph;
+  start: Graph
 }
 
 // ---------------------------------------------------------------------------
@@ -230,20 +225,20 @@ export interface Grammar {
 // ---------------------------------------------------------------------------
 
 export interface Match {
-  ruleId: string;
+  ruleId: string
   /** LHS node id -> host node id. */
-  nodeMap: Record<string, string>;
+  nodeMap: Record<string, string>
   /** LHS edge id -> host edge id. */
-  edgeMap: Record<string, string>;
+  edgeMap: Record<string, string>
 }
 
 export interface RewriteResult {
-  applied: boolean;
-  ruleId?: string;
-  match?: Match;
+  applied: boolean
+  ruleId?: string
+  match?: Match
   /** ids of nodes created in this step (for animation/highlight). */
-  createdNodes: string[];
-  createdEdges: string[];
-  deletedNodes: string[];
-  deletedEdges: string[];
+  createdNodes: string[]
+  createdEdges: string[]
+  deletedNodes: string[]
+  deletedEdges: string[]
 }

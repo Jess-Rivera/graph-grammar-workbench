@@ -16,7 +16,10 @@ describe('application strategies', () => {
     const sub = rule({
       name: 'sub',
       lhs: { nodes: [pn('a', 'X'), pn('b', 'X')], edges: [pe('e', 'a', 'b')] },
-      rhs: { nodes: [rn('a', 'X', { mapFrom: 'a' }), rn('b', 'X', { mapFrom: 'b' }), rn('m', 'M', {})], edges: [re('e1', 'a', 'm'), re('e2', 'm', 'b')] },
+      rhs: {
+        nodes: [rn('a', 'X', { mapFrom: 'a' }), rn('b', 'X', { mapFrom: 'b' }), rn('m', 'M', {})],
+        edges: [re('e1', 'a', 'm'), re('e2', 'm', 'b')],
+      },
     })
     const eng = new Engine(grammar('sub', [sub], g, { strategy: 'maximal', maxSteps: 50 }))
     eng.run()
@@ -26,7 +29,12 @@ describe('application strategies', () => {
   it('caps a rule at maxApplications', () => {
     const g = emptyGraph()
     g.nodes.push(makeNode('S'))
-    const grow = rule({ name: 'g', maxApplications: 5, lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [re('e', 's', 'n', {})] } })
+    const grow = rule({
+      name: 'g',
+      maxApplications: 5,
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [re('e', 's', 'n', {})] },
+    })
     const eng = new Engine(grammar('cap', [grow], g, { strategy: 'random', maxSteps: 1000 }))
     eng.run()
     expect(histogram(eng.graph).N).toBe(5)
@@ -35,7 +43,12 @@ describe('application strategies', () => {
   it('never fires a probability-0 rule', () => {
     const g = emptyGraph()
     g.nodes.push(makeNode('S'))
-    const never = rule({ name: 'p0', probability: 0, lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] } })
+    const never = rule({
+      name: 'p0',
+      probability: 0,
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] },
+    })
     const eng = new Engine(grammar('p0', [never], g, { strategy: 'random', maxSteps: 100 }))
     eng.run()
     expect(histogram(eng.graph).N).toBeFalsy()
@@ -44,8 +57,18 @@ describe('application strategies', () => {
   it('applies the highest-priority applicable rule first', () => {
     const g = emptyGraph()
     g.nodes.push(makeNode('S'))
-    const lo = rule({ name: 'lo', priority: 1, lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'Lo', { mapFrom: 's' })], edges: [] } })
-    const hi = rule({ name: 'hi', priority: 10, lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'Hi', { mapFrom: 's' })], edges: [] } })
+    const lo = rule({
+      name: 'lo',
+      priority: 1,
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'Lo', { mapFrom: 's' })], edges: [] },
+    })
+    const hi = rule({
+      name: 'hi',
+      priority: 10,
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'Hi', { mapFrom: 's' })], edges: [] },
+    })
     const eng = new Engine(grammar('pri', [lo, hi], g, { strategy: 'priority', maxSteps: 5 }))
     eng.step()
     expect(histogram(eng.graph)).toEqual({ Hi: 1 })
@@ -54,7 +77,12 @@ describe('application strategies', () => {
   it('blocks a rule whose NAC is present', () => {
     const g = emptyGraph()
     g.nodes.push(makeNode('S'), makeNode('Flag'))
-    const blocked = rule({ name: 'nac', lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] }, nac: [{ nodes: [pn('f', 'Flag')], edges: [] }] })
+    const blocked = rule({
+      name: 'nac',
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] },
+      nac: [{ nodes: [pn('f', 'Flag')], edges: [] }],
+    })
     const eng = new Engine(grammar('nac', [blocked], g, { strategy: 'random', maxSteps: 10 }))
     eng.run()
     expect(histogram(eng.graph).N).toBeFalsy()
@@ -63,7 +91,11 @@ describe('application strategies', () => {
   it('respects the maxNodes bound', () => {
     const g = emptyGraph()
     g.nodes.push(makeNode('S'))
-    const grow = rule({ name: 'g2', lhs: { nodes: [pn('s', 'S')], edges: [] }, rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] } })
+    const grow = rule({
+      name: 'g2',
+      lhs: { nodes: [pn('s', 'S')], edges: [] },
+      rhs: { nodes: [rn('s', 'S', { mapFrom: 's' }), rn('n', 'N', {})], edges: [] },
+    })
     const eng = new Engine(grammar('mn', [grow], g, { strategy: 'random', maxSteps: 100000, maxNodes: 20 }))
     eng.run()
     expect(eng.graph.nodes.length).toBeGreaterThanOrEqual(19)
@@ -75,8 +107,16 @@ describe('maxNodes is a precise node budget', () => {
   const budgetGrammar = (maxNodes: number) => {
     const start = emptyGraph()
     start.nodes.push(makeNode('Bud'))
-    const grow = rule({ name: 'grow', lhs: { nodes: [pn('b', 'Bud')], edges: [] }, rhs: { nodes: [rn('s', 'Stem', { mapFrom: 'b' }), rn('n', 'Bud', {})], edges: [re('e', 's', 'n', {})] } })
-    const flower = rule({ name: 'flower', lhs: { nodes: [pn('b', 'Bud')], edges: [] }, rhs: { nodes: [rn('f', 'Flower', { mapFrom: 'b' })], edges: [] } })
+    const grow = rule({
+      name: 'grow',
+      lhs: { nodes: [pn('b', 'Bud')], edges: [] },
+      rhs: { nodes: [rn('s', 'Stem', { mapFrom: 'b' }), rn('n', 'Bud', {})], edges: [re('e', 's', 'n', {})] },
+    })
+    const flower = rule({
+      name: 'flower',
+      lhs: { nodes: [pn('b', 'Bud')], edges: [] },
+      rhs: { nodes: [rn('f', 'Flower', { mapFrom: 'b' })], edges: [] },
+    })
     return new Engine(grammar('budget', [grow, flower], start, { strategy: 'random', maxSteps: -1, maxNodes, seed: 3 }))
   }
 
@@ -99,8 +139,14 @@ describe('maxNodes is a precise node budget', () => {
   it('reports a matching-but-blocked growth rule at the cap', () => {
     const start = emptyGraph()
     start.nodes.push(makeNode('Bud'))
-    const grow = rule({ name: 'grow', lhs: { nodes: [pn('b', 'Bud')], edges: [] }, rhs: { nodes: [rn('s', 'Stem', { mapFrom: 'b' }), rn('n', 'Bud', {})], edges: [re('e', 's', 'n', {})] } })
-    const eng = new Engine(grammar('growOnly', [grow], start, { strategy: 'random', maxSteps: -1, maxNodes: 4, seed: 1 }))
+    const grow = rule({
+      name: 'grow',
+      lhs: { nodes: [pn('b', 'Bud')], edges: [] },
+      rhs: { nodes: [rn('s', 'Stem', { mapFrom: 'b' }), rn('n', 'Bud', {})], edges: [re('e', 's', 'n', {})] },
+    })
+    const eng = new Engine(
+      grammar('growOnly', [grow], start, { strategy: 'random', maxSteps: -1, maxNodes: 4, seed: 1 }),
+    )
     eng.run() // grows to 4 nodes (3 Stem + 1 Bud) then can't grow further
     expect(eng.index.nodes.size).toBe(4)
     expect(histogram(eng.graph).Bud).toBe(1) // a bud still matches growâ€¦

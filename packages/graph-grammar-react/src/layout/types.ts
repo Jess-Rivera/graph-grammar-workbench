@@ -15,57 +15,82 @@ import type { GNode, GEdge } from 'graph-grammar'
 export type LayoutKind = 'force' | 'dagre' | 'elk'
 
 /**
+ * Tunable parameters for the force ({@link GraphLayout}) simulation. Exposed so
+ * dense diagrams can be spread out at runtime — bump the (negative) `charge`
+ * magnitude for more repulsion, lengthen `linkDistance`, or grow `collideRadius`
+ * so node bodies don't pile up. Only the force layout reads these; the one-shot
+ * layered engines (dagre / elk) ignore them.
+ */
+export interface ForceParams {
+  /** Many-body charge. NEGATIVE = repulsion; the more negative, the further
+   *  nodes push apart. The primary knob for thinning out a dense graph. */
+  charge: number
+  /** Target spring length between two linked nodes. */
+  linkDistance: number
+  /** Hard collision radius so node circles don't overlap (0 disables it). */
+  collideRadius: number
+}
+
+/** Stock force parameters — the values the simulation has always shipped with. */
+export const DEFAULT_FORCE: ForceParams = { charge: -120, linkDistance: 60, collideRadius: 18 }
+
+/**
  * A host-graph node as the renderer sees it: the engine's `GNode` (which already
  * carries optional `x`/`y` layout coordinates) plus the transient physics state
  * the force simulation needs. The engine does NOT model pins/velocity , they
  * live here, matching d3's `SimulationNodeDatum`.
  */
 export interface SimState {
-  index?: number;
-  vx?: number;
-  vy?: number;
-  fx?: number | null;
-  fy?: number | null;
+  index?: number
+  vx?: number
+  vy?: number
+  fx?: number | null
+  fy?: number | null
 }
 export type LayoutNode = GNode & SimState
 
 export interface LayoutLink {
-  source: LayoutNode;
-  target: LayoutNode;
-  edge: GEdge;
+  source: LayoutNode
+  target: LayoutNode
+  edge: GEdge
 }
 
 export interface LayoutHandlers {
   /** positions changed → schedule a redraw. */
-  onTick: () => void;
+  onTick: () => void
   /** layout settled / finished → caller may re-frame the view. */
-  onEnd: () => void;
+  onEnd: () => void
 }
 
 export interface GraphLayout {
-  readonly kind: LayoutKind;
+  readonly kind: LayoutKind
   /** Does it respond to live node dragging with physics? (force = true) */
-  readonly interactive: boolean;
+  readonly interactive: boolean
   /** Bind the current node/link set (called whenever the graph changes). */
-  setGraph(nodes: LayoutNode[], links: LayoutLink[]): void;
+  setGraph(nodes: LayoutNode[], links: LayoutLink[]): void
   /** (Re)position. `structural` = the node/edge set changed this update. */
-  run(structural: boolean): void;
+  run(structural: boolean): void
   /** Explicit full re-layout (the "Re-layout" button). */
-  reheat(): void;
+  reheat(): void
   /** A gentle nudge on mount / tab-focus / pin , force re-energises, static no-ops. */
-  wake(): void;
-  stop(): void;
+  wake(): void
+  stop(): void
+  /** Tune live force parameters (repulsion / link distance / collision). Only the
+   *  force layout implements this; layered engines omit it. */
+  setForceParams?(p: Partial<ForceParams>): void
+  /** Current force parameters, if this layout has any. */
+  getForceParams?(): ForceParams
   // --- drag: force pins via fx/fy; static layouts just move the node ---
-  dragStart(n: LayoutNode): void;
-  dragMove(n: LayoutNode, x: number, y: number): void;
-  dragEnd(n: LayoutNode, pin: boolean): void;
-  destroy(): void;
+  dragStart(n: LayoutNode): void
+  dragMove(n: LayoutNode, x: number, y: number): void
+  dragEnd(n: LayoutNode, pin: boolean): void
+  destroy(): void
 }
 
 export interface LayoutMeta {
-  kind: LayoutKind;
-  label: string;
-  blurb: string;
+  kind: LayoutKind
+  label: string
+  blurb: string
 }
 
 export const LAYOUTS: LayoutMeta[] = [

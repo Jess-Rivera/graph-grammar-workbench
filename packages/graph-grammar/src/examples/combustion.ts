@@ -24,7 +24,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 //   "O·"  , a free oxygen-atom radical
 //   "OH·" , the oxygen of a hydroxyl radical (bonded to exactly one H)
 // ---------------------------------------------------------------------------
-export function combustion (): Grammar {
+export function combustion(): Grammar {
   const start = buildGas()
 
   // 1. Initiation (rare): a H–H bond breaks homolytically into two H radicals.
@@ -115,7 +115,10 @@ export function combustion (): Grammar {
     weight: 1,
     probability: 0.5,
     lhs: { nodes: [pn('a', 'H·'), pn('b', 'H·')], edges: [] },
-    rhs: { nodes: [rn('a', 'H', { mapFrom: 'a' }), rn('b', 'H', { mapFrom: 'b' })], edges: [re('e', 'a', 'b', { label: '-' })] },
+    rhs: {
+      nodes: [rn('a', 'H', { mapFrom: 'a' }), rn('b', 'H', { mapFrom: 'b' })],
+      edges: [re('e', 'a', 'b', { label: '-' })],
+    },
   })
 
   // 6. Termination to product: H· + ·OH → H₂O
@@ -138,12 +141,12 @@ export function combustion (): Grammar {
     '🔥 Chemistry: Hydrogen Combustion (radical chain)',
     [initiation, branching, propagateO, makeWater, terminateHH, terminateOH],
     start,
-    { strategy: 'random', maxSteps: 600, seed: 7 }
+    { strategy: 'random', maxSteps: 600, seed: 7 },
   )
 }
 
 // A 2:1 H₂ : O₂ gas, scattered on a grid so molecules have room to react.
-function buildGas (): Graph {
+function buildGas(): Graph {
   const g = emptyGraph()
   const cols = 6
   const ox = 150

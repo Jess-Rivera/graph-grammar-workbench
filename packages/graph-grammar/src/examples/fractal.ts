@@ -8,12 +8,13 @@ import { makeNode, emptyGraph } from '../graph.ts'
 //    proves the engine applies one rewrite in O(match-find), not O(matches).
 //    Use the ⚡ Turbo button on this to see raw steps/sec.
 // ---------------------------------------------------------------------------
-export function fractalGrowth (): Grammar {
+export function fractalGrowth(): Grammar {
   const start = emptyGraph()
   start.nodes.push(makeNode('Leaf', {}, 400, 300))
   const split = rule({
     name: 'Leaf splits (fractal)',
-    description: 'Leaf → internal Node with two child Leaves. Uncapped: the match set grows with the graph, which is the worst case for naïve engines.',
+    description:
+      'Leaf → internal Node with two child Leaves. Uncapped: the match set grows with the graph, which is the worst case for naïve engines.',
     color: '#4dabf7',
     lhs: { nodes: [pn('l', 'Leaf')], edges: [] },
     rhs: {

@@ -19,7 +19,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 // IS the reaction's bond-electron rearrangement, drawn once. Step through it to
 // watch each diene + dienophile pair snap shut into a six-membered ring.
 // ---------------------------------------------------------------------------
-export function dielsAlder (): Grammar {
+export function dielsAlder(): Grammar {
   const start = buildReactants()
 
   const cycloaddition = rule({
@@ -74,7 +74,7 @@ export function dielsAlder (): Grammar {
 }
 
 // Three diene + dienophile pairs, each laid out so the forming ring is legible.
-function buildReactants (): Graph {
+function buildReactants(): Graph {
   const g = emptyGraph()
 
   const pair = (ox: number, oy: number) => {
@@ -91,7 +91,7 @@ function buildReactants (): Graph {
       makeEdge(c1.id, c2.id, '=', false),
       makeEdge(c2.id, c3.id, '-', false),
       makeEdge(c3.id, c4.id, '=', false),
-      makeEdge(c5.id, c6.id, '=', false)
+      makeEdge(c5.id, c6.id, '=', false),
     )
   }
 

@@ -14,13 +14,13 @@ Given a small **pattern** graph `P` (a rule's LHS) and a large **host** graph
 `H`, find an injective mapping of `P`'s nodes onto `H`'s nodes such that every
 pattern edge is realised by a host edge with a compatible label, direction, and
 properties. Host nodes and edges that the pattern does not mention are ignored, so
-this is the *non-induced* (monomorphism) variant rather than induced subgraph
+this is the _non-induced_ (monomorphism) variant rather than induced subgraph
 isomorphism.
 
 Subgraph isomorphism is **NP-complete** in general: there is no known algorithm
 that is polynomial in the pattern size for arbitrary inputs. So the engine does
 not try to beat the worst case , it leans on the fact that grammar patterns are
-*tiny* and host graphs are *sparse*, and structures the search to stay close to
+_tiny_ and host graphs are _sparse_, and structures the search to stay close to
 its best case on those inputs.
 
 ## The algorithm
@@ -39,8 +39,8 @@ is violated. The three ingredients that make it fast in practice:
 
 2. **Connectivity-guided variable ordering.** After the seed, each subsequent
    pattern node is chosen so that it is already adjacent to a bound node. Its
-   candidate set is therefore just *"the neighbours of an already-bound host
-   node"* , bounded by that node's degree, not by the size of the whole graph.
+   candidate set is therefore just _"the neighbours of an already-bound host
+   node"_ , bounded by that node's degree, not by the size of the whole graph.
 
 3. **Incremental, allocation-free constraint checks.** Candidate filtering (label,
    predicates, exact-degree, injectivity) and back-edge verification iterate the
@@ -98,7 +98,7 @@ one-time **O(V + E)** index build.
 
 ### One random match per step
 
-Stochastic rewriting does not need the full match set , it needs *one* match,
+Stochastic rewriting does not need the full match set , it needs _one_ match,
 chosen fairly. With an RNG, the seed bucket is walked in pseudo-random order
 **lazily**: the `LabelBucket` yields every id exactly once using a coprime stride,
 which is **O(1) to start** and never materialises the bucket. So `findOneMatch`
@@ -113,20 +113,20 @@ the difference between O(matches) and roughly O(depth) per rewrite, and it is wh
 keeps parallel-growth grammars (where the match count explodes as the graph grows)
 fast.
 
-| Operation | Typical cost | Worst case |
-| --- | --- | --- |
-| Build / rebuild index | `O(V + E)` | `O(V + E)` |
+| Operation                            | Typical cost  | Worst case  |
+| ------------------------------------ | ------------- | ----------- |
+| Build / rebuild index                | `O(V + E)`    | `O(V + E)`  |
 | Find all matches (connected pattern) | `O(b · dᴾ⁻¹)` | `O(Vᴾ · P)` |
-| Find one random match | `O(dᴾ⁻¹)` | `O(Vᴾ · P)` |
-| Adjacency / edge-between test | `O(1)` | `O(1)` |
+| Find one random match                | `O(dᴾ⁻¹)`     | `O(Vᴾ · P)` |
+| Adjacency / edge-between test        | `O(1)`        | `O(1)`      |
 
 ## Why this matters
 
 A graph grammar applies many rules over many steps, re-matching as the host graph
 grows. Choosing a VF2/VF2++-style backtracker over a naive product-and-filter
 search , and pairing it with an O(1) index and lazy random seeding , is what lets
-the engine apply one rewrite in time that depends on the *pattern* and *local
-degree*, not on the ever-growing match set or host size.
+the engine apply one rewrite in time that depends on the _pattern_ and _local
+degree_, not on the ever-growing match set or host size.
 
 See [Core concepts](/explanation/concepts/) for the data model the matcher
 operates on, and the [API reference](/reference/api/) for the exported types.

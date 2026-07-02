@@ -6,7 +6,7 @@ import { gridGraph } from '../serialize.ts'
 // 3. Edge subdivision , insert a node in the middle of every X–Y edge. Great
 //    demo of preserving endpoints while rewiring the connecting edge.
 // ---------------------------------------------------------------------------
-export function subdivide (): Grammar {
+export function subdivide(): Grammar {
   const start = gridGraph(4, 3, 'X')
 
   const r = rule({

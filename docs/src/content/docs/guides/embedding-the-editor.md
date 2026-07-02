@@ -18,13 +18,13 @@ npm install graph-grammar graph-grammar-react react react-dom
 ## The whole workbench, one component
 
 ```tsx
-import { AppState, Workbench } from "graph-grammar-react";
-import "graph-grammar-react/styles.css";
+import { AppState, Workbench } from 'graph-grammar-react'
+import 'graph-grammar-react/styles.css'
 
-const app = new AppState(); // the controller , drives the engine + grammar
+const app = new AppState() // the controller , drives the engine + grammar
 
 export function Editor() {
-  return <Workbench app={app} examples={true} />;
+  return <Workbench app={app} examples={true} />
 }
 ```
 
@@ -45,9 +45,9 @@ reference to and drive from the outside.
 react to changes:
 
 ```ts
-import { importGrammar, buildExample } from "graph-grammar"; 
+import { importGrammar, buildExample } from 'graph-grammar'
 
-app.loadGrammar(buildExample("dungeon")); // or importGrammar(yourJson)
+app.loadGrammar(buildExample('dungeon')) // or importGrammar(yourJson)
 ```
 
 ## Composing your own layout
@@ -56,13 +56,10 @@ For finer control, mount the building blocks yourself under an `AppProvider`
 (add `ContextMenuProvider` if you want the right-click menus):
 
 ```tsx
-import {
-  AppState, AppProvider, ContextMenuProvider,
-  GraphCanvas, RuleList, ControlPanel,
-} from "graph-grammar-react";
-import "graph-grammar-react/styles.css";
+import { AppState, AppProvider, ContextMenuProvider, GraphCanvas, RuleList, ControlPanel } from 'graph-grammar-react'
+import 'graph-grammar-react/styles.css'
 
-const app = new AppState();
+const app = new AppState()
 
 export function MiniEditor() {
   return (
@@ -75,7 +72,7 @@ export function MiniEditor() {
         </div>
       </ContextMenuProvider>
     </AppProvider>
-  );
+  )
 }
 ```
 
@@ -89,7 +86,7 @@ Available building blocks: `GraphCanvas`, `RuleEditor`, `RuleList`,
 Import the stylesheet once, anywhere in your app:
 
 ```ts
-import "graph-grammar-react/styles.css";
+import 'graph-grammar-react/styles.css'
 ```
 
 It styles the editor chrome; the graph itself is rendered on a `<canvas>`.
@@ -109,7 +106,7 @@ Because the package never styles `html`/`body`, the **full** `<Workbench>` fills
 its parent , so give that parent a height:
 
 ```tsx
-<div style={{ height: "100vh" }}>
+<div style={{ height: '100vh' }}>
   <Workbench app={app} />
 </div>
 ```

@@ -22,25 +22,21 @@ middle, becoming `A,B,A`. The [builders DSL](/reference/api/#builders-dsl) keeps
 the verbose data model out of hand-written grammars.
 
 ```ts
-import { rule, pn, pe, rn, re } from "graph-grammar";
+import { rule, pn, pe, rn, re } from 'graph-grammar'
 
 const subdivide = rule({
-  name: "subdivide",
+  name: 'subdivide',
   // LHS: two A nodes joined by an edge
   lhs: {
-    nodes: [pn("a", "A"), pn("b", "A")],
-    edges: [pe("e", "a", "b")],
+    nodes: [pn('a', 'A'), pn('b', 'A')],
+    edges: [pe('e', 'a', 'b')],
   },
   // RHS: keep both A's (mapFrom), insert a new B between them
   rhs: {
-    nodes: [
-      rn("a", "A", { mapFrom: "a" }),
-      rn("mid", "B"),
-      rn("b", "A", { mapFrom: "b" }),
-    ],
-    edges: [re("e1", "a", "mid"), re("e2", "mid", "b")],
+    nodes: [rn('a', 'A', { mapFrom: 'a' }), rn('mid', 'B'), rn('b', 'A', { mapFrom: 'b' })],
+    edges: [re('e1', 'a', 'mid'), re('e2', 'mid', 'b')],
   },
-});
+})
 ```
 
 - `pn(id, label)` / `pe(id, source, target)` build the **L**HS pattern.
@@ -52,27 +48,27 @@ const subdivide = rule({
 ## 3. Assemble a grammar and run it
 
 ```ts
-import { grammar, Engine } from "graph-grammar";
+import { grammar, Engine } from 'graph-grammar'
 
 // Host graph: A , A
 const start = {
   nodes: [
-    { id: "1", label: "A", props: {} },
-    { id: "2", label: "A", props: {} },
+    { id: '1', label: 'A', props: {} },
+    { id: '2', label: 'A', props: {} },
   ],
-  edges: [{ id: "x", source: "1", target: "2", label: "", directed: false, props: {} }],
-};
+  edges: [{ id: 'x', source: '1', target: '2', label: '', directed: false, props: {} }],
+}
 
-const g = grammar("subdivide-demo", [subdivide], start, {
-  strategy: "maximal", // apply all non-overlapping matches each step
+const g = grammar('subdivide-demo', [subdivide], start, {
+  strategy: 'maximal', // apply all non-overlapping matches each step
   maxSteps: 3,
-});
+})
 
-const engine = new Engine(g);
-engine.run();
+const engine = new Engine(g)
+engine.run()
 
-console.log(engine.steps); // number of rewrite steps taken
-console.log(engine.graph.nodes.length); // grew as B's were inserted
+console.log(engine.steps) // number of rewrite steps taken
+console.log(engine.graph.nodes.length) // grew as B's were inserted
 ```
 
 `new Engine(g)` clones the start graph, so running, resetting, and re-running is
@@ -83,11 +79,11 @@ always reproducible , the axiom is never mutated in place.
 For animation or inspection, drive the engine one rewrite at a time:
 
 ```ts
-const e = new Engine(g);
-let result = e.step();
+const e = new Engine(g)
+let result = e.step()
 while (result.applied) {
-  console.log(result.ruleId, "created", result.createdNodes);
-  result = e.step();
+  console.log(result.ruleId, 'created', result.createdNodes)
+  result = e.step()
 }
 ```
 

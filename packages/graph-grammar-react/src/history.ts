@@ -15,25 +15,25 @@ import type { AppSnapshot } from './state.ts'
 
 export interface HistoryEntry {
   /** Short action label, e.g. "Add node", "Edit rule", "Load …". */
-  label: string;
-  snapshot: AppSnapshot;
+  label: string
+  snapshot: AppSnapshot
 }
 
 const CAP = 80 // most-recent entries kept
 const COALESCE_MS = 550 // rapid same-action edits fold into one entry
 
 export interface HistoryState {
-  entries: HistoryEntry[];
-  index: number; // pointer to the current entry (the present)
-  lastTs: number;
+  entries: HistoryEntry[]
+  index: number // pointer to the current entry (the present)
+  lastTs: number
   /** Seed the timeline with the initial state (clears any prior history). */
-  init: (snapshot: AppSnapshot) => void;
+  init: (snapshot: AppSnapshot) => void
   /** Append (or coalesce) a new state produced by `label`. */
-  record: (label: string, snapshot: AppSnapshot) => void;
+  record: (label: string, snapshot: AppSnapshot) => void
   /** Step back; returns the snapshot to restore, or null at the start. */
-  undo: () => AppSnapshot | null;
+  undo: () => AppSnapshot | null
   /** Step forward; returns the snapshot to restore, or null at the tip. */
-  redo: () => AppSnapshot | null;
+  redo: () => AppSnapshot | null
 }
 
 export const useHistory = create<HistoryState>((set, get) => ({
@@ -82,7 +82,8 @@ export const useHistory = create<HistoryState>((set, get) => ({
 export const selectCanUndo = (s: HistoryState): boolean => s.index > 0
 export const selectCanRedo = (s: HistoryState): boolean => s.index < s.entries.length - 1
 /** Label of the action that would be undone (the current entry). */
-export const selectUndoLabel = (s: HistoryState): string | null => (s.index > 0 ? s.entries[s.index]?.label ?? null : null)
+export const selectUndoLabel = (s: HistoryState): string | null =>
+  s.index > 0 ? (s.entries[s.index]?.label ?? null) : null
 /** Label of the action that would be redone (the next entry). */
 export const selectRedoLabel = (s: HistoryState): string | null =>
-  s.index < s.entries.length - 1 ? s.entries[s.index + 1]?.label ?? null : null
+  s.index < s.entries.length - 1 ? (s.entries[s.index + 1]?.label ?? null) : null

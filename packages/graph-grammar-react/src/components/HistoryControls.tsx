@@ -9,7 +9,7 @@ import { useHistory, selectCanUndo, selectCanRedo, selectUndoLabel, selectRedoLa
 // renders the undo/redo buttons (enabled state + action label from the store),
 // and (3) installs the Ctrl/⌘+Z · Shift+Z · Y keyboard shortcuts.
 // ============================================================================
-export function HistoryControls () {
+export function HistoryControls() {
   const app = useApp()
   const canUndo = useHistory(selectCanUndo)
   const canRedo = useHistory(selectCanRedo)
@@ -39,7 +39,11 @@ export function HistoryControls () {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null
-      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return
+      if (
+        el &&
+        (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+      )
+        return
       if (!(e.ctrlKey || e.metaKey)) return
       const k = e.key.toLowerCase()
       if (k === 'z' && !e.shiftKey) {
@@ -56,21 +60,21 @@ export function HistoryControls () {
   }, [app])
 
   return (
-    <div className='history-controls'>
+    <div className="history-controls">
       <button
-        className='hc-btn'
+        className="hc-btn"
         disabled={!canUndo}
         title={canUndo ? `Undo ${undoLabel}  (Ctrl+Z)` : 'Nothing to undo'}
-        aria-label='Undo'
+        aria-label="Undo"
         onClick={doUndo}
       >
         <Undo2 size={15} />
       </button>
       <button
-        className='hc-btn'
+        className="hc-btn"
         disabled={!canRedo}
         title={canRedo ? `Redo ${redoLabel}  (Ctrl+Shift+Z)` : 'Nothing to redo'}
-        aria-label='Redo'
+        aria-label="Redo"
         onClick={doRedo}
       >
         <Redo2 size={15} />

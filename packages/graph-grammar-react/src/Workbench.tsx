@@ -9,6 +9,7 @@ import { Header } from './components/Header.tsx'
 import { HistoryControls } from './components/HistoryControls.tsx'
 import { ResizeHandle } from './components/ResizeHandle.tsx'
 import { ControlPanel } from './components/controls/ControlPanel.tsx'
+import { ModulesSidebar } from './components/controls/ModulesSidebar.tsx'
 import { RuleList } from './components/rules/RuleList.tsx'
 import { GraphCanvas } from './components/graph/GraphCanvas.tsx'
 import { RuleEditor } from './components/editor/RuleEditor.tsx'
@@ -21,26 +22,26 @@ const RAIL_MAX = 520
 
 export interface WorkbenchProps {
   /** The controller. Construct with `new AppState()` and drive it from outside. */
-  app: AppState;
+  app: AppState
   /**
    * The top bar. `true` (default) renders the built-in branded header; `false`
    * hides it (handy when embedding under your own chrome); or pass your own
    * node to replace it.
    */
-  header?: boolean | ReactNode;
+  header?: boolean | ReactNode
   /**
    * Custom per-node appearance for the host graph canvas. A function of the
    * node (its `label` + `props`) returning style overrides , e.g. to draw an
    * infected person as a red diamond. Omit for the default label-coloured circles.
    */
-  nodeStyle?: NodeStyleResolver;
+  nodeStyle?: NodeStyleResolver
   /**
    * Whether to include the bundled example grammars in the header's Examples
    * menu. `true`  uses the built-in library; `false` (default) drops the menu
    * (the editor with no bundled examples); or pass your own `ExampleEntry[]` to
    * offer a custom set.
    */
-  examples?: boolean | ExampleEntry[];
+  examples?: boolean | ExampleEntry[]
 }
 
 /**
@@ -54,7 +55,7 @@ export interface WorkbenchProps {
  * For finer-grained embedding, compose the building blocks directly
  * (`AppProvider` + `GraphCanvas` / `RuleEditor` / `RuleList` / `ControlPanel`).
  */
-export function Workbench ({ app, header = true, nodeStyle, examples = false }: WorkbenchProps) {
+export function Workbench({ app, header = true, nodeStyle, examples = false }: WorkbenchProps) {
   const [tab, setTab] = useState<Tab>('graph')
   const [leftW, setLeftW] = useState(290)
   const [midW, setMidW] = useState(270)
@@ -68,15 +69,15 @@ export function Workbench ({ app, header = true, nodeStyle, examples = false }: 
   // installs the global undo/redo shortcuts), so it sits in whichever slot is
   // visible , the built-in header, or the fallback tab-bar.
   const switcher = (
-    <div className='header-tools'>
+    <div className="header-tools">
       <HistoryControls />
-      <div className='view-switch'>
+      <div className="view-switch">
         <button className={'tab' + (tab === 'graph' ? ' active' : '')} onClick={() => setTab('graph')}>
           <Workflow size={15} /> Graph workbench
         </button>
         <button
           className={'tab' + (tab === 'editor' ? ' active' : '')}
-          title='Select a rule on the left, then open the Rule editor'
+          title="Select a rule on the left, then open the Rule editor"
           onClick={() => setTab('editor')}
         >
           <SquarePen size={15} /> Rule editor
@@ -88,24 +89,27 @@ export function Workbench ({ app, header = true, nodeStyle, examples = false }: 
   return (
     <AppProvider app={app}>
       <ContextMenuProvider>
-        <div className='gg-workbench'>
+        <div className="gg-workbench">
           {header === true ? <Header right={switcher} examples={exampleList} /> : header === false ? null : header}
           {/* When the built-in header is replaced/hidden, keep the switcher reachable. */}
-          {header !== true && <div className='tab-bar'>{switcher}</div>}
-          <div className='main'>
+          {header !== true && <div className="tab-bar">{switcher}</div>}
+          <div className="main">
             {/* The run controls aren't needed while authoring a rule , hide the
                 rail on the editor tab to give the canvas more room (kept mounted
                 so the Play timer survives view switches). */}
-            <aside className='rail left' style={{ width: leftW, display: tab === 'graph' ? undefined : 'none' }}>
+            <aside className="rail left" style={{ width: leftW, display: tab === 'graph' ? undefined : 'none' }}>
               <ControlPanel />
             </aside>
             <ResizeHandle value={leftW} min={RAIL_MIN} max={RAIL_MAX} onChange={setLeftW} hidden={tab !== 'graph'} />
-            <aside className='rail mid' style={{ width: midW }}>
+            <aside className="rail mid" style={{ width: midW }}>
+              {/* Loaded modules sit on top (collapsible) as the "what's composed
+                  in" control, with the resulting rules below. */}
+              <ModulesSidebar />
               <RuleList />
             </aside>
             <ResizeHandle value={midW} min={RAIL_MIN} max={RAIL_MAX} onChange={setMidW} />
-            <section className='right'>
-              <div className='right-content'>
+            <section className="right">
+              <div className="right-content">
                 <div style={{ flex: 1, minWidth: 0, display: tab === 'graph' ? 'flex' : 'none' }}>
                   <GraphCanvas active={tab === 'graph'} nodeStyle={nodeStyle} />
                 </div>

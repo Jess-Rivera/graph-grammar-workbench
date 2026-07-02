@@ -5,7 +5,7 @@ import { makeNode, emptyGraph } from '../graph.ts'
 // ---------------------------------------------------------------------------
 // 5. Binary tree generation from a single root, with a counter property.
 // ---------------------------------------------------------------------------
-export function binaryTree (): Grammar {
+export function binaryTree(): Grammar {
   const start = emptyGraph()
   start.nodes.push(makeNode('leaf', { depth: 0 }, 400, 80))
 

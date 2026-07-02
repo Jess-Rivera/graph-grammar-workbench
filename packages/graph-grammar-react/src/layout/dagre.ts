@@ -8,7 +8,7 @@ export class DagreLayout extends StaticLayout {
 
   private dagre: any = null
 
-  protected async compute () {
+  protected async compute() {
     if (!this.nodes.length) return
     if (!this.dagre) this.dagre = (await import('@dagrejs/dagre')).default
     if (this.disposed) return

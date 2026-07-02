@@ -5,7 +5,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 // ---------------------------------------------------------------------------
 // 1. The classic: a triangle of A's collapses into a linear B–B–B chain.
 // ---------------------------------------------------------------------------
-export function triangleToChain (): Grammar {
+export function triangleToChain(): Grammar {
   const start: Graph = (() => {
     const g = emptyGraph()
     const a = makeNode('A', {}, 360, 200)

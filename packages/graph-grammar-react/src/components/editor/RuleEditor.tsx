@@ -13,7 +13,7 @@ import { RuleHeader } from './RuleHeader.tsx'
  * new-edge direction, selection); structural edits are committed back to the
  * grammar via app.touchRules() so the other views (match preview, badges) update.
  */
-export function RuleEditor () {
+export function RuleEditor() {
   // re-render when the active rule changes (selection / add / remove)
   const app = useAppEvent('selectRule')
   const rule = app.activeRule
@@ -25,7 +25,11 @@ export function RuleEditor () {
   const [, commitTick] = useReducer((x: number) => x + 1, 0)
 
   if (!rule) {
-    return <div className='rule-editor'><div className='empty-hint'>No rule selected. Create one with “+ New rule”.</div></div>
+    return (
+      <div className="rule-editor">
+        <div className="empty-hint">No rule selected. Create one with “+ New rule”.</div>
+      </div>
+    )
   }
 
   ensureLayout(rule)
@@ -42,7 +46,9 @@ export function RuleEditor () {
       const i = arr.findIndex((n) => n.id === sel.id)
       if (i >= 0) arr.splice(i, 1)
       const edges = edgesOf(rule, sel.panel)
-      for (let k = edges.length - 1; k >= 0; k--) { if (edges[k].source === sel.id || edges[k].target === sel.id) edges.splice(k, 1) }
+      for (let k = edges.length - 1; k >= 0; k--) {
+        if (edges[k].source === sel.id || edges[k].target === sel.id) edges.splice(k, 1)
+      }
       if (sel.panel === 'lhs') for (const n of rule.rhs.nodes) if (n.mapFrom === sel.id) n.mapFrom = null
       syncMorphism(rule)
     } else if (sel.kind === 'edge') {
@@ -68,10 +74,16 @@ export function RuleEditor () {
       : 'left'
 
   return (
-    <div className='rule-editor'>
+    <div className="rule-editor">
       <RuleHeader key={rule.id} rule={rule} />
-      <EditorToolbar rule={rule} brush={brush} setBrush={setBrush} newEdgeDirected={newEdgeDirected} setNewEdgeDirected={setNewEdgeDirected} />
-      <div className='editor-body'>
+      <EditorToolbar
+        rule={rule}
+        brush={brush}
+        setBrush={setBrush}
+        newEdgeDirected={newEdgeDirected}
+        setNewEdgeDirected={setNewEdgeDirected}
+      />
+      <div className="editor-body">
         <EditorCanvas
           rule={rule}
           sel={sel}
@@ -85,7 +97,7 @@ export function RuleEditor () {
           // Dock the inspector on the OPPOSITE side of the element being edited so
           // it doesn't cover (and block clicks on) the panel you're working in.
           <div className={'editor-inspector ' + dockSide}>
-            <button className='ei-close icon-btn' title='Close (deselect)' onClick={() => setSel(null)}>
+            <button className="ei-close icon-btn" title="Close (deselect)" onClick={() => setSel(null)}>
               <X size={15} />
             </button>
             <Inspector

@@ -1,0 +1,14 @@
+# Build output / vendored / lockfiles
+node_modules
+**/dist
+**/build
+**/.astro
+**/_site
+pnpm-lock.yaml
+
+# Scratch dirs & git worktrees (duplicate source)
+.claude
+
+# Generated artifacts (regenerated from source, not hand-edited)
+packages/graph-grammar-learn/data
+**/CHANGELOG.md

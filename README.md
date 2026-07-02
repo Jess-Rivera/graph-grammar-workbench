@@ -1,59 +1,66 @@
 # Graph Grammar
 
-![NPM Version](https://img.shields.io/npm/v/graph-grammar?label=graph-grammar)
-
-![NPM Version](https://img.shields.io/npm/v/graph-grammar-react?label=graph-grammar-react)
-
+[![graph-grammar](https://img.shields.io/npm/v/graph-grammar?label=graph-grammar)](https://www.npmjs.com/package/graph-grammar)
+[![graph-grammar-react](https://img.shields.io/npm/v/graph-grammar-react?label=graph-grammar-react)](https://www.npmjs.com/package/graph-grammar-react)
+[![@kiberon-labs/quests](https://img.shields.io/npm/v/%40kiberon-labs%2Fquests?label=@kiberon-labs/quests)](https://www.npmjs.com/package/@kiberon-labs/quests)
 [![Native Release](https://github.com/Kiberon-Labs/graph-grammar/actions/workflows/native-release.yml/badge.svg)](https://github.com/Kiberon-Labs/graph-grammar/actions/workflows/native-release.yml)
 
 ![](./docs/public/og-graph.jpg)
 
+A fast, framework-agnostic **graph rewriting (graph grammar) engine**, plus an ecosystem built on it: an interactive visual editor, native bindings for non-JavaScript callers, and a quest-generation library.
 
-A **graph rewriting** (graph grammar) engine and an interactive workbench for it.
+You write transformations as **rules**: a left-hand-side _pattern_ to find, and a right-hand-side _result_ to put in its place. Draw the morphism that connects them, and the engine applies them across a host graph. That one idea drives L-system growth, procedural content (dungeons, quests), graph normalization, and model transformation.
 
-See the [documentation site](https://gg.kiberonlabs.com) for more information, examples and a UI
+📖 **[Read the docs and try the live demo at gg.kiberonlabs.com](https://gg.kiberonlabs.com)**
 
 ![](./public/ui.png)
 
+## Packages
 
-Author rewrite rules with a left-hand-side *pattern* and a right-hand-side *result*,
-draw the morphism that connects them, then watch the rules iteratively transform a
-host graph.
+This is a **pnpm-workspaces monorepo**. Each link goes straight to that package's own README.
 
-This repository is a **pnpm-workspaces monorepo** with four parts , two of them
-published to npm:
+| Package                                                          | Published as                                                                           | What it is                                                                                                                                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/graph-grammar`](packages/graph-grammar)               | **[`graph-grammar`](https://www.npmjs.com/package/graph-grammar)** · npm               | The framework-agnostic **engine**. Subgraph-isomorphism matching, rewriting with edge embedding, NACs, property expressions, and stochastic or parallel strategies. Only runtime dep is `zod`. |
+| [`packages/graph-grammar-react`](packages/graph-grammar-react)   | **[`graph-grammar-react`](https://www.npmjs.com/package/graph-grammar-react)** · npm   | The embeddable **React editor**: the full visual workbench as a component, plus the building blocks to compose your own. Re-exports the engine.                                                |
+| [`packages/quests`](packages/quests)                             | **[`@kiberon-labs/quests`](https://www.npmjs.com/package/@kiberon-labs/quests)** · npm | Grounded procedural **quest generation** built on the engine. 14 composable archetypes and a corpus of world-matched beats. Usable out of the box, and made to adapt to your own game.         |
+| [`packages/graph-grammar-native`](packages/graph-grammar-native) | **`graph-grammar`** · crates.io                                                        | The same engine as a **Rust crate**, plus a native C-ABI `.dll`/`.so`/`.dylib` for C, C#, Python, or any non-JS caller. Verified bit-for-bit against the TS engine.                            |
+| [`apps/web`](apps/web)                                           | `@graph-grammar/web` · private                                                         | A thin demo shell that mounts the editor: the live workbench at [gg.kiberonlabs.com](https://gg.kiberonlabs.com).                                                                              |
+| [`docs`](docs)                                                   | `@graph-grammar/docs` · private                                                        | The documentation site (Astro and Starlight).                                                                                                                                                  |
 
-| Path | Package | What it is |
-| --- | --- | --- |
-| `packages/graph-grammar` | **`graph-grammar`** (npm) | The framework-agnostic engine. Matching, rewriting, strategies, serialization. Only runtime dep is `zod`. |
-| `packages/graph-grammar-react` | **`graph-grammar-react`** (npm) | The embeddable React editor , the full visual workbench as a component, plus building blocks. Re-exports the engine. |
-| `packages/graph-grammar-native` | **`graph-grammar`** (crates.io) | The same engine as a Rust crate + native C-ABI `.dll`/`.so`/`.dylib` for non-JS callers (`use graph_grammar`). |
-| `apps/web` | `@graph-grammar/web` (private) | A thin demo shell that mounts the editor. |
-| `docs` | `@graph-grammar/docs` (private) | The documentation site (Astro + Starlight). |
+## Install
 
-Pick what you need:
-
-```sh
-npm install graph-grammar          # just the engine (headless)
-npm install graph-grammar-react    # the embeddable visual editor (pulls in the engine)
-```
-
-### Working in this repo
-
-This repo uses **pnpm** (`corepack enable` to get it from the `packageManager` field).
+Pick what you need. Each package is independent:
 
 ```sh
-pnpm install           # install all workspaces
-
-pnpm dev               # run the workbench (apps/web Vite dev server)
-pnpm dev:docs          # run the docs site (Astro)
-
-pnpm build:lib         # build the engine (tsup → ESM + d.ts)
-pnpm build:editor      # build the React editor (tsup → ESM + d.ts + styles.css)
-pnpm build             # build everything: engine, editor, app, docs
-pnpm test              # run the engine's Vitest suite
-pnpm typecheck         # type-check engine, editor, and app
+npm install graph-grammar                        # the engine (headless, framework-agnostic)
+npm install graph-grammar-react                  # the embeddable visual editor (pulls in the engine)
+npm install @kiberon-labs/quests graph-grammar   # procedural quest generation, on top of the engine
 ```
 
-The demo app and the editor consume the engine directly from source (via Vite
-aliases), so no pre-build is needed to run things during development.
+Not using JavaScript? The engine is also on **crates.io** as `graph-grammar`, with a C-ABI native library for other languages. See [`packages/graph-grammar-native`](packages/graph-grammar-native).
+
+## Working in this repo
+
+This repo uses **pnpm** (run `corepack enable` to get the version pinned in `packageManager`).
+
+```sh
+pnpm install                                # install all workspaces
+
+pnpm dev                                    # run the workbench (apps/web Vite dev server)
+pnpm dev:docs                               # run the docs site (Astro)
+
+pnpm build                                  # build engine, editor, app, and docs
+pnpm build:lib                              # just the engine (tsup → ESM + d.ts)
+pnpm build:editor                           # just the React editor (tsup → ESM + d.ts + styles.css)
+pnpm --filter @kiberon-labs/quests build    # the quests library (tsup + generated JSON grammars)
+
+pnpm test                                   # run the test suites
+pnpm typecheck                              # type-check the workspaces
+```
+
+The demo app and the editor consume the engine directly from source (via Vite aliases), so no pre-build is needed to run things during development.
+
+## License
+
+MIT © [Kiberon Labs](https://kiberonlabs.com)

@@ -17,8 +17,10 @@ import { GraphShortcuts } from './GraphShortcuts.tsx'
  * d3-force layout, and pointer interaction. `active` is true when the graph tab
  * is visible , used to (re)frame after the canvas gains real dimensions.
  */
-export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle?: NodeStyleResolver }) {
-  const app = useAppEvent('graph') // revalidate selection when the graph changes
+export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?: NodeStyleResolver }) {
+  // Revalidate selection when the graph changes; re-read display toggles when the
+  // (persisted, serialisable) view settings change.
+  const app = useAppEvent('graph', 'settings')
   const menu = useContextMenu()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rendererRef = useRef<GraphRenderer | null>(null)
@@ -27,12 +29,14 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
   const [selectedEdge, setSelectedEdge] = useState<GEdge | null>(null)
   const [mode, setMode] = useState<GraphMode>('select')
   const [brush, setBrush] = useState('A')
-  const [showLabels, setShowLabels] = useState(true)
-  const [preview, setPreview] = useState(true)
-  const [reflow, setReflow] = useState(true)
-  const [hiddenEdges, setHiddenEdges] = useState<Set<string>>(new Set())
-  const [hiddenNodes, setHiddenNodes] = useState<Set<string>>(new Set())
-  const [respread, setRespread] = useState(false)
+  // Display toggles AND the label filter live in app.settings (persisted +
+  // serialisable). The renderer self-applies them off the `settings` event, so
+  // these are read-only mirrors for the toolbar / legend; flipping one routes
+  // through app.setSettings(...). Keeping the hidden sets in settings is what lets
+  // the legend chips (Stats) and the filter popover stay in sync.
+  const { showLabels, preview, reflow, respread } = app.settings
+  const hiddenNodes = new Set(app.settings.hiddenNodes)
+  const hiddenEdges = new Set(app.settings.hiddenEdges)
 
   // keep a ref to the latest brush so the context-menu closure stays fresh
   const brushRef = useRef(brush)
@@ -46,7 +50,9 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
       const multi = n > 1
       menu.open(p.clientX, p.clientY, [
         { label: multi ? `Copy ${n} nodes` : 'Copy node', hint: 'Ctrl+C', action: () => r.copySelection() },
-        hasClip() ? { label: 'Paste here', hint: 'Ctrl+V', action: () => r.paste({ x: p.graphX, y: p.graphY }) } : { separator: true },
+        hasClip()
+          ? { label: 'Paste here', hint: 'Ctrl+V', action: () => r.paste({ x: p.graphX, y: p.graphY }) }
+          : { separator: true },
         { separator: true },
         {
           label: 'Rename…',
@@ -61,7 +67,9 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
         { separator: true },
         { label: multi ? `Dim ${n} nodes` : 'Dim node', hint: 'H', action: () => r.dimSelection() },
         { label: multi ? 'Focus these (dim rest)' : 'Focus this (dim rest)', action: () => r.focusSelection() },
-        ...(r.hasDimmed() ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }] : []),
+        ...(r.hasDimmed()
+          ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }]
+          : []),
         { separator: true },
         { label: multi ? `Delete ${n} nodes` : 'Delete node', danger: true, action: () => r.deleteSelection() },
       ])
@@ -84,19 +92,26 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
         { label: 'Delete edge', danger: true, action: () => r.deleteEdge(edge) },
       ])
     } else {
-      const activeLayout = r.getLayoutKind()
+      const activeLayout = app.settings.layout
       menu.open(p.clientX, p.clientY, [
-        { label: `Add “${brushRef.current}” node here`, action: () => r.addNodeAt(p.graphX, p.graphY, brushRef.current) },
-        ...(hasClip() ? [{ label: 'Paste here', hint: 'Ctrl+V', action: () => r.paste({ x: p.graphX, y: p.graphY }) }] : []),
+        {
+          label: `Add “${brushRef.current}” node here`,
+          action: () => r.addNodeAt(p.graphX, p.graphY, brushRef.current),
+        },
+        ...(hasClip()
+          ? [{ label: 'Paste here', hint: 'Ctrl+V', action: () => r.paste({ x: p.graphX, y: p.graphY }) }]
+          : []),
         { separator: true },
         { label: 'Fit to view', action: () => r.recenter() },
         { label: 'Re-run layout', action: () => r.reheat() },
-        ...(r.hasDimmed() ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }] : []),
+        ...(r.hasDimmed()
+          ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }]
+          : []),
         { separator: true },
         ...LAYOUTS.map((l) => ({
           label: `${l.kind === activeLayout ? '✓ ' : '    '}${l.label} layout`,
           hint: l.kind === activeLayout ? undefined : l.blurb,
-          action: () => r.setLayout(l.kind),
+          action: () => app.setSettings({ layout: l.kind }),
         })),
       ])
     }
@@ -138,30 +153,14 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
     setMode(m)
     rendererRef.current?.setMode(m)
   }
-  const setShowLabelsBoth = (v: boolean) => {
-    setShowLabels(v)
-    rendererRef.current?.setShowLabels(v)
-  }
-  const setPreviewBoth = (v: boolean) => {
-    setPreview(v)
-    rendererRef.current?.setPreview(v)
-  }
-  const setReflowBoth = (v: boolean) => {
-    setReflow(v)
-    rendererRef.current?.setReheatOnEdgeChange(v)
-  }
-  const setHiddenEdgesBoth = (next: Set<string>) => {
-    setHiddenEdges(next)
-    rendererRef.current?.setHiddenEdgeLabels(next)
-  }
-  const setHiddenNodesBoth = (next: Set<string>) => {
-    setHiddenNodes(next)
-    rendererRef.current?.setHiddenNodeLabels(next)
-  }
-  const setRespreadBoth = (v: boolean) => {
-    setRespread(v)
-    rendererRef.current?.setRespread(v)
-  }
+  // Display toggles are persisted view settings: route them through app.setSettings
+  // and let the renderer's `settings` subscription apply them (no direct call here).
+  const setShowLabels = (v: boolean) => app.setSettings({ showLabels: v })
+  const setPreview = (v: boolean) => app.setSettings({ preview: v })
+  const setReflow = (v: boolean) => app.setSettings({ reflow: v })
+  const setRespread = (v: boolean) => app.setSettings({ respread: v })
+  const setHiddenEdgesBoth = (next: Set<string>) => app.setSettings({ hiddenEdges: [...next] })
+  const setHiddenNodesBoth = (next: Set<string>) => app.setSettings({ hiddenNodes: [...next] })
 
   // Distinct node / edge labels (with counts) for the filter. Recomputed whenever
   // the graph changes (`useAppEvent('graph')` re-renders this component).
@@ -180,19 +179,19 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
   const liveEdge = selectedEdge && idx.edges.has(selectedEdge.id) ? selectedEdge : null
 
   return (
-    <div className='graph-view'>
-      <canvas ref={canvasRef} className='graph-canvas' />
+    <div className="graph-view">
+      <canvas ref={canvasRef} className="graph-canvas" />
       <GraphToolbar
         brush={brush}
         setBrush={setBrushBoth}
         mode={mode}
         setMode={setModeBoth}
         showLabels={showLabels}
-        setShowLabels={setShowLabelsBoth}
+        setShowLabels={setShowLabels}
         preview={preview}
-        setPreview={setPreviewBoth}
+        setPreview={setPreview}
         reflow={reflow}
-        setReflow={setReflowBoth}
+        setReflow={setReflow}
         nodeLabels={nodeLabels}
         hiddenNodes={hiddenNodes}
         setHiddenNodes={setHiddenNodesBoth}
@@ -200,20 +199,26 @@ export function GraphCanvas ({ active, nodeStyle }: { active: boolean; nodeStyle
         hiddenEdges={hiddenEdges}
         setHiddenEdges={setHiddenEdgesBoth}
         respread={respread}
-        setRespread={setRespreadBoth}
+        setRespread={setRespread}
       />
       <GraphShortcuts />
       {rendererRef.current && (liveSelected || liveEdge) && (
-        <div className='graph-overlay'>
-          {liveSelected
-            ? (
-              <GraphNodeInspector key={liveSelected.id} node={liveSelected} renderer={rendererRef.current} onClose={() => setSelected(null)} />
-              )
-            : liveEdge
-              ? (
-                <GraphEdgeInspector key={liveEdge.id} edge={liveEdge} renderer={rendererRef.current} onClose={() => setSelectedEdge(null)} />
-                )
-              : null}
+        <div className="graph-overlay">
+          {liveSelected ? (
+            <GraphNodeInspector
+              key={liveSelected.id}
+              node={liveSelected}
+              renderer={rendererRef.current}
+              onClose={() => setSelected(null)}
+            />
+          ) : liveEdge ? (
+            <GraphEdgeInspector
+              key={liveEdge.id}
+              edge={liveEdge}
+              renderer={rendererRef.current}
+              onClose={() => setSelectedEdge(null)}
+            />
+          ) : null}
         </div>
       )}
     </div>

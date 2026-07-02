@@ -1,13 +1,4 @@
-import type {
-  PatternGraph,
-  PatternNode,
-  PatternEdge,
-  PropPredicate,
-  Props,
-  GNode,
-  GEdge,
-  Match,
-} from './types.ts'
+import type { PatternGraph, PatternNode, PatternEdge, PropPredicate, Props, GNode, GEdge, Match } from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
 
@@ -33,7 +24,7 @@ import type { RNG } from './util.ts'
 // O(matches) per rewrite on parallel-growth grammars.
 // ============================================================================
 
-export function evalPredicate (props: Props, p: PropPredicate): boolean {
+export function evalPredicate(props: Props, p: PropPredicate): boolean {
   const v = props[p.key]
   switch (p.op) {
     case 'exists':
@@ -67,11 +58,11 @@ export function evalPredicate (props: Props, p: PropPredicate): boolean {
   }
 }
 
-function isWildLabel (pn: PatternNode): boolean {
+function isWildLabel(pn: PatternNode): boolean {
   return !!pn.wildcard || pn.label === '*' || pn.label === ''
 }
 
-function nodeMatches (pn: PatternNode, hn: GNode): boolean {
+function nodeMatches(pn: PatternNode, hn: GNode): boolean {
   if (!isWildLabel(pn) && pn.label !== hn.label) return false
   const preds = pn.predicates
   if (preds) {
@@ -80,12 +71,12 @@ function nodeMatches (pn: PatternNode, hn: GNode): boolean {
   return true
 }
 
-function edgeLabelMatches (pe: PatternEdge, he: GEdge): boolean {
+function edgeLabelMatches(pe: PatternEdge, he: GEdge): boolean {
   if (pe.wildcard || pe.label === '*' || pe.label === '') return true
   return pe.label === he.label
 }
 
-function edgePropsMatch (pe: PatternEdge, he: GEdge): boolean {
+function edgePropsMatch(pe: PatternEdge, he: GEdge): boolean {
   const preds = pe.predicates
   if (!preds) return true
   for (let i = 0; i < preds.length; i++) if (!evalPredicate(he.props, preds[i])) return false
@@ -93,7 +84,7 @@ function edgePropsMatch (pe: PatternEdge, he: GEdge): boolean {
 }
 
 /** Does host edge `he` satisfy pattern edge `pe` given the bound orientation? */
-function edgeSatisfies (pe: PatternEdge, he: GEdge, hostSource: string, hostTarget: string): boolean {
+function edgeSatisfies(pe: PatternEdge, he: GEdge, hostSource: string, hostTarget: string): boolean {
   if (!edgeLabelMatches(pe, he)) return false
   if (!edgePropsMatch(pe, he)) return false
   // A *directed* pattern edge is an orientation constraint: the host edge must
@@ -108,24 +99,23 @@ function edgeSatisfies (pe: PatternEdge, he: GEdge, hostSource: string, hostTarg
     return he.directed && he.source === hostSource && he.target === hostTarget
   }
   return (
-    (he.source === hostSource && he.target === hostTarget) ||
-    (he.source === hostTarget && he.target === hostSource)
+    (he.source === hostSource && he.target === hostTarget) || (he.source === hostTarget && he.target === hostSource)
   )
 }
 
 const EMPTY: Iterable<string> = []
 
 interface BackEdge {
-  pe: PatternEdge;
-  otherIdx: number;
-  thisIsSource: boolean;
+  pe: PatternEdge
+  otherIdx: number
+  thisIsSource: boolean
 }
 
 interface CompiledPattern {
-  order: PatternNode[];
-  backEdges: BackEdge[][];
-  patEdgeIndex: Map<string, number>;
-  edgeCount: number;
+  order: PatternNode[]
+  backEdges: BackEdge[][]
+  patEdgeIndex: Map<string, number>
+  edgeCount: number
 }
 
 /**
@@ -133,7 +123,7 @@ interface CompiledPattern {
  * lets us seed from the rarest label (VF2++). Connectivity then drives the rest.
  * Patterns are tiny, so this is cheap; we don't bother caching it.
  */
-function compilePattern (pat: PatternGraph, labelCount: (n: PatternNode) => number): CompiledPattern {
+function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => number): CompiledPattern {
   const nodeById = new Map(pat.nodes.map((n) => [n.id, n]))
   const adj = new Map<string, PatternEdge[]>()
   for (const n of pat.nodes) adj.set(n.id, [])
@@ -154,11 +144,7 @@ function compilePattern (pat: PatternGraph, labelCount: (n: PatternNode) => numb
     let bestKey: [number, number, number] | null = null // [connected?, -candidates, degree]
     for (const id of remaining) {
       const node = nodeById.get(id)!
-      const connected = (adj.get(id) ?? []).some(
-        (e) => !remaining.has(e.source === id ? e.target : e.source)
-      )
-        ? 1
-        : 0
+      const connected = (adj.get(id) ?? []).some((e) => !remaining.has(e.source === id ? e.target : e.source)) ? 1 : 0
       const cand = isWildLabel(node) ? Number.MAX_SAFE_INTEGER : labelCount(node)
       const deg = adj.get(id)?.length ?? 0
       const key: [number, number, number] = [connected, -cand, deg]
@@ -191,19 +177,14 @@ function compilePattern (pat: PatternGraph, labelCount: (n: PatternNode) => numb
 
 export interface MatchOptions {
   /** Stop after finding this many matches (0 = all). */
-  limit?: number;
+  limit?: number
   /** When set, candidate order is randomised → a random first match without
    *  enumerating the whole match set. Use with limit:1 for stochastic rewriting. */
-  rng?: RNG;
+  rng?: RNG
 }
 
 /** Find matches of `pattern` in the indexed host graph. */
-export function findMatches (
-  ruleId: string,
-  pattern: PatternGraph,
-  host: GraphIndex,
-  opts: MatchOptions = {}
-): Match[] {
+export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIndex, opts: MatchOptions = {}): Match[] {
   const results: Match[] = []
   const P = pattern.nodes.length
   if (P === 0) return results
@@ -223,7 +204,7 @@ export function findMatches (
   // Reusable scratch for collecting back-edge bindings without per-call allocs.
   const satScratch: GEdge[] = []
 
-  function shuffle (arr: string[]): string[] {
+  function shuffle(arr: string[]): string[] {
     if (!rng) return arr
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(rng.next() * (i + 1))
@@ -241,7 +222,7 @@ export function findMatches (
    * pseudo-random order *without* materialising it , so applying one match is
    * O(depth), not O(bucket size).
    */
-  function candidateStream (pi: number): Iterable<string> {
+  function candidateStream(pi: number): Iterable<string> {
     const back = cp.backEdges[pi]
     if (back.length > 0) {
       // neighbours of the first already-bound anchor (small set)
@@ -271,7 +252,7 @@ export function findMatches (
 
   // Verify all back-edges of pattern node pi when bound to host node hid.
   // Returns the satisfying host edges (in satScratch) or null on failure.
-  function backEdgesOk (pi: number, hid: string): GEdge[] | null {
+  function backEdgesOk(pi: number, hid: string): GEdge[] | null {
     const back = cp.backEdges[pi]
     satScratch.length = 0
     for (let k = 0; k < back.length; k++) {
@@ -307,11 +288,11 @@ export function findMatches (
     return satScratch
   }
 
-  function degreeOk (pn: PatternNode, hid: string): boolean {
+  function degreeOk(pn: PatternNode, hid: string): boolean {
     return pn.exactDegree == null || host.degree(hid) === pn.exactDegree
   }
 
-  function recurse (pi: number): boolean {
+  function recurse(pi: number): boolean {
     if (limit && results.length >= limit) return true
     if (pi === P) {
       const nodeMap: Record<string, string> = {}
@@ -350,22 +331,17 @@ export function findMatches (
 }
 
 /** True if the pattern has at least one match (cheap early-exit). */
-export function hasMatch (pattern: PatternGraph, host: GraphIndex): boolean {
+export function hasMatch(pattern: PatternGraph, host: GraphIndex): boolean {
   return findMatches('_probe', pattern, host, { limit: 1 }).length > 0
 }
 
 /** Find a single, randomly-chosen match (or null) without enumerating all. */
-export function findOneMatch (
-  ruleId: string,
-  pattern: PatternGraph,
-  host: GraphIndex,
-  rng: RNG
-): Match | null {
+export function findOneMatch(ruleId: string, pattern: PatternGraph, host: GraphIndex, rng: RNG): Match | null {
   const m = findMatches(ruleId, pattern, host, { limit: 1, rng })
   return m.length ? m[0] : null
 }
 
 /** Count matches up to `cap`; returns the count (≤ cap). Used for UI badges. */
-export function countMatches (pattern: PatternGraph, host: GraphIndex, cap: number): number {
+export function countMatches(pattern: PatternGraph, host: GraphIndex, cap: number): number {
   return findMatches('_count', pattern, host, { limit: cap }).length
 }

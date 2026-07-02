@@ -2,15 +2,13 @@
 
 let _counter = 0
 /** Short unique id. Not cryptographic; fine for graph elements. */
-export function uid (prefix = 'n'): string {
+export function uid(prefix = 'n'): string {
   _counter = (_counter + 1) >>> 0
-  return `${prefix}${Date.now().toString(36)}_${(_counter).toString(36)}_${Math.floor(
-    Math.random() * 1e6
-  ).toString(36)}`
+  return `${prefix}${Date.now().toString(36)}_${_counter.toString(36)}_${Math.floor(Math.random() * 1e6).toString(36)}`
 }
 
 /** Reset the local element counter (used by deterministic exports/tests). */
-export function resetCounter () {
+export function resetCounter() {
   _counter = 0
 }
 
@@ -20,22 +18,22 @@ export function resetCounter () {
  */
 export class RNG {
   private state: number
-  constructor (seed: number) {
+  constructor(seed: number) {
     this.state = seed >>> 0 || 1
   }
 
-  next (): number {
+  next(): number {
     let t = (this.state += 0x6d2b79f5)
     t = Math.imul(t ^ (t >>> 15), t | 1)
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 
-  int (minInclusive: number, maxInclusive: number): number {
+  int(minInclusive: number, maxInclusive: number): number {
     return minInclusive + Math.floor(this.next() * (maxInclusive - minInclusive + 1))
   }
 
-  float (min: number, max: number): number {
+  float(min: number, max: number): number {
     return min + this.next() * (max - min)
   }
 
@@ -46,14 +44,14 @@ export class RNG {
   /** Fisher-Yates shuffle (in place) using this RNG. Returns the same array. */
   shuffle<T>(arr: T[]): T[] {
     for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(this.next() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]]
+      const j = Math.floor(this.next() * (i + 1))
+      ;[arr[i], arr[j]] = [arr[j], arr[i]]
     }
     return arr
   }
 
   /** Weighted pick. Returns index. */
-  weightedIndex (weights: number[]): number {
+  weightedIndex(weights: number[]): number {
     const total = weights.reduce((a, b) => a + b, 0)
     if (total <= 0) return Math.floor(this.next() * weights.length)
     let r = this.next() * total
@@ -65,11 +63,11 @@ export class RNG {
   }
 }
 
-export function deepClone<T> (obj: T): T {
+export function deepClone<T>(obj: T): T {
   // structuredClone is available in Node 18+ and all modern browsers.
   return structuredClone(obj)
 }
 
-export function clamp (v: number, lo: number, hi: number): number {
+export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v))
 }

@@ -28,7 +28,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 //     Run on the `priority` strategy. Step through to watch each quest line
 //     assemble across the map; quests finish with a DONE terminal or a FAIL.
 // ---------------------------------------------------------------------------
-export function questEpic (): Grammar {
+export function questEpic(): Grammar {
   const start = emptyGraph()
 
   // ---- World data (merged from the 3 region-builder agents) -----------------
@@ -161,8 +161,15 @@ export function questEpic (): Grammar {
     done: '#2f9e44',
     fail: '#e03131',
   }
-  const sp = (kind: string, extra: Record<string, PropExpr> = {}): Record<string, PropExpr> => ({ kind: lit(kind), n: counter(), ...extra })
-  const kindPred = (kind: string, phase: string) => [{ key: 'kind', op: 'eq' as const, value: kind }, { key: 'phase', op: 'eq' as const, value: phase }]
+  const sp = (kind: string, extra: Record<string, PropExpr> = {}): Record<string, PropExpr> => ({
+    kind: lit(kind),
+    n: counter(),
+    ...extra,
+  })
+  const kindPred = (kind: string, phase: string) => [
+    { key: 'kind', op: 'eq' as const, value: kind },
+    { key: 'phase', op: 'eq' as const, value: phase },
+  ]
 
   // Quest selection: exactly ONE quest is chosen at random and it precludes the
   // others. The Giver rolls once (maxApplications 1) to open a single frontier in
@@ -177,7 +184,10 @@ export function questEpic (): Grammar {
       color: COL.accept,
       priority: 100,
       maxApplications: 1,
-      lhs: { nodes: [pn('loc', 'Location'), pn('g', 'Giver')], edges: [pe('d', 'loc', 'g', { label: 'dwells', directed: true })] },
+      lhs: {
+        nodes: [pn('loc', 'Location'), pn('g', 'Giver')],
+        edges: [pe('d', 'loc', 'g', { label: 'dwells', directed: true })],
+      },
       rhs: {
         nodes: [
           rn('loc', 'Location', { mapFrom: 'loc' }),
@@ -201,8 +211,21 @@ export function questEpic (): Grammar {
       color: COL.accept,
       priority: 99,
       maxApplications: 1,
-      lhs: { nodes: [pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'choosing' }, { key: 'roll', op: 'eq', value: idx }] })], edges: [] },
-      rhs: { nodes: [rn('q', 'Quest', { mapFrom: 'q', setProps: { kind: lit(kind), phase: lit(startPhase) } })], edges: [] },
+      lhs: {
+        nodes: [
+          pn('q', 'Quest', {
+            predicates: [
+              { key: 'phase', op: 'eq', value: 'choosing' },
+              { key: 'roll', op: 'eq', value: idx },
+            ],
+          }),
+        ],
+        edges: [],
+      },
+      rhs: {
+        nodes: [rn('q', 'Quest', { mapFrom: 'q', setProps: { kind: lit(kind), phase: lit(startPhase) } })],
+        edges: [],
+      },
     })
 
   // travel: append a step, move the `at` edge to a road-neighbour, mark it seen.
@@ -214,7 +237,12 @@ export function questEpic (): Grammar {
     // `dir` records whether the leg heads out toward the goal or back home (so
     // leg-specific rules such as failures can still target a homebound leg).
     const dir = phase === 'homebound' ? 'home' : 'out'
-    const variant = (suffix: string, seenPred: { key: string; op: 'absent' | 'exists' }, pri: number, color: string): Rule =>
+    const variant = (
+      suffix: string,
+      seenPred: { key: string; op: 'absent' | 'exists' },
+      pri: number,
+      color: string,
+    ): Rule =>
       rule({
         name: `${kind} · travel ${suffix}`,
         color,
@@ -257,7 +285,15 @@ export function questEpic (): Grammar {
   // meetGoal: when the frontier is AT a Location tied to the goal fact, append the
   // decisive step and (optionally) consume the fact. High priority so it fires on
   // arrival, before travelling onward.
-  const mkMeet = (kind: string, fromPhase: string, toPhase: string, goalLabel: string, goalEdge: string, label: string, consume: boolean): Rule => {
+  const mkMeet = (
+    kind: string,
+    fromPhase: string,
+    toPhase: string,
+    goalLabel: string,
+    goalEdge: string,
+    label: string,
+    consume: boolean,
+  ): Rule => {
     const rhsNodes = [
       rn('s', '*', { mapFrom: 's' }),
       rn('a', 'Location', { mapFrom: 'a' }),
@@ -303,10 +339,20 @@ export function questEpic (): Grammar {
       color: COL.beat,
       priority: pri,
       maxApplications: maxApps,
-      lhs: { nodes: [pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: kindPred(kind, fromPhase) })], edges: [pe('e', 's', 'q', { label: 'next', directed: true })] },
+      lhs: {
+        nodes: [pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: kindPred(kind, fromPhase) })],
+        edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
+      },
       rhs: {
-        nodes: [rn('s', '*', { mapFrom: 's' }), rn('m', label, { setProps: sp(kind) }), rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit(toPhase) } })],
-        edges: [re('th', 's', 'm', { label: 'then', directed: true }), re('nx', 'm', 'q', { label: 'next', directed: true })],
+        nodes: [
+          rn('s', '*', { mapFrom: 's' }),
+          rn('m', label, { setProps: sp(kind) }),
+          rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit(toPhase) } }),
+        ],
+        edges: [
+          re('th', 's', 'm', { label: 'then', directed: true }),
+          re('nx', 'm', 'q', { label: 'next', directed: true }),
+        ],
       },
     })
 
@@ -327,12 +373,27 @@ export function questEpic (): Grammar {
       priority: 90,
       maxApplications: 1,
       lhs: {
-        nodes: [pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: kindPred(kind, fromPhase) }), pn('h', 'Location', { predicates: [{ key: 'home', op: 'exists' }] })],
-        edges: [pe('e', 's', 'q', { label: 'next', directed: true }), pe('at', 'q', 'h', { label: 'at', directed: true })],
+        nodes: [
+          pn('s', '*', { wildcard: true }),
+          pn('q', 'Quest', { predicates: kindPred(kind, fromPhase) }),
+          pn('h', 'Location', { predicates: [{ key: 'home', op: 'exists' }] }),
+        ],
+        edges: [
+          pe('e', 's', 'q', { label: 'next', directed: true }),
+          pe('at', 'q', 'h', { label: 'at', directed: true }),
+        ],
       },
       rhs: {
-        nodes: [rn('s', '*', { mapFrom: 's' }), rn('h', 'Location', { mapFrom: 'h' }), rn('m', label, { setProps: sp(kind) }), rn('done', 'DONE', { setProps: { kind: lit(kind) } })],
-        edges: [re('th', 's', 'm', { label: 'then', directed: true }), re('end', 'm', 'done', { label: 'then', directed: true })],
+        nodes: [
+          rn('s', '*', { mapFrom: 's' }),
+          rn('h', 'Location', { mapFrom: 'h' }),
+          rn('m', label, { setProps: sp(kind) }),
+          rn('done', 'DONE', { setProps: { kind: lit(kind) } }),
+        ],
+        edges: [
+          re('th', 's', 'm', { label: 'then', directed: true }),
+          re('end', 'm', 'done', { label: 'then', directed: true }),
+        ],
       },
       embedding: [emb('q', 'remove')],
     })
@@ -343,9 +404,23 @@ export function questEpic (): Grammar {
       name: `${kind} ✗ lost (out of legs)`,
       color: COL.fail,
       priority: 22,
-      lhs: { nodes: [pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: [{ key: 'kind', op: 'eq', value: kind }, { key: 'legs', op: 'lte', value: 0 }] })], edges: [pe('e', 's', 'q', { label: 'next', directed: true })] },
+      lhs: {
+        nodes: [
+          pn('s', '*', { wildcard: true }),
+          pn('q', 'Quest', {
+            predicates: [
+              { key: 'kind', op: 'eq', value: kind },
+              { key: 'legs', op: 'lte', value: 0 },
+            ],
+          }),
+        ],
+        edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
+      },
       rhs: {
-        nodes: [rn('s', '*', { mapFrom: 's' }), rn('f', 'FAIL', { setProps: { kind: lit(kind), reason: lit('lost , the trail went cold') } })],
+        nodes: [
+          rn('s', '*', { mapFrom: 's' }),
+          rn('f', 'FAIL', { setProps: { kind: lit(kind), reason: lit('lost , the trail went cold') } }),
+        ],
         edges: [re('th', 's', 'f', { label: 'then', directed: true })],
       },
       embedding: [emb('q', 'remove')],
@@ -353,15 +428,26 @@ export function questEpic (): Grammar {
 
   // failOff: a deterministic, capped, low-priority FAIL terminal hung off a step
   // of this kind (matched by the kind prop so quests never cross-contaminate).
-  const mkFail = (kind: string, stepLabel: string, reason: string, extra: Array<{ key: string; op: 'eq'; value: string }> = []): Rule =>
+  const mkFail = (
+    kind: string,
+    stepLabel: string,
+    reason: string,
+    extra: Array<{ key: string; op: 'eq'; value: string }> = [],
+  ): Rule =>
     rule({
       name: `${kind} ✗ ${reason}`,
       color: COL.fail,
       priority: 25,
       maxApplications: 1,
-      lhs: { nodes: [pn('s', stepLabel, { predicates: [{ key: 'kind', op: 'eq', value: kind }, ...extra] })], edges: [] },
+      lhs: {
+        nodes: [pn('s', stepLabel, { predicates: [{ key: 'kind', op: 'eq', value: kind }, ...extra] })],
+        edges: [],
+      },
       rhs: {
-        nodes: [rn('s', stepLabel, { mapFrom: 's' }), rn('f', 'FAIL', { setProps: { kind: lit(kind), reason: lit(reason) } })],
+        nodes: [
+          rn('s', stepLabel, { mapFrom: 's' }),
+          rn('f', 'FAIL', { setProps: { kind: lit(kind), reason: lit(reason) } }),
+        ],
         edges: [re('risk', 's', 'f', { label: 'risk', directed: true })],
       },
     })

@@ -8,33 +8,41 @@ import { labelColor, darken, textOn } from './colors.ts'
 
 export interface ResolvedNodeStyle {
   /** Outline shape (always concrete). */
-  shape: NonNullable<NodeStyle['shape']>;
+  shape: NonNullable<NodeStyle['shape']>
   /** Body fill (always concrete). */
-  fill: string;
+  fill: string
   /** Border colour (always concrete). */
-  stroke: string;
+  stroke: string
   /** Label / glyph colour (always concrete). */
-  textColor: string;
+  textColor: string
   /** Opacity 0–1 (always concrete). */
-  opacity: number;
+  opacity: number
   // Size- and text-policy fields are left as the resolver gave them (possibly
   // undefined) so each view applies its own default , the host canvas and the
   // editor use different base sizes and label-truncation rules.
-  radius?: number;
-  strokeWidth?: number;
-  text?: string | null;
-  glyph?: string;
-  ring?: string;
+  radius?: number
+  strokeWidth?: number
+  text?: string | null
+  glyph?: string
+  ring?: string
 }
 
 /**
  * Merge a resolver's overrides for `node` with the label-derived defaults.
  * Returns concrete colours/shape/opacity; leaves radius/strokeWidth/text/glyph
  * as supplied (the view fills those defaults). Pure , `resolver` must be too.
+ *
+ * `labelColors` is the user's per-label colour map: it only affects the fallback
+ * label colour, so a resolver that sets an explicit `fill` still wins (its
+ * choice is deliberate), but a plain hash-coloured node honours the override.
  */
-export function resolveNodeStyle (node: GNode, resolver?: NodeStyleResolver | null): ResolvedNodeStyle {
+export function resolveNodeStyle(
+  node: GNode,
+  resolver?: NodeStyleResolver | null,
+  labelColors?: Record<string, string> | null,
+): ResolvedNodeStyle {
   const s: NodeStyle | null = (resolver && resolver(node)) || null
-  const fill = s?.fill ?? labelColor(node.label)
+  const fill = s?.fill ?? labelColor(node.label, labelColors)
   return {
     shape: s?.shape ?? 'circle',
     fill,
@@ -54,19 +62,33 @@ export function resolveNodeStyle (node: GNode, resolver?: NodeStyleResolver | nu
  * for a circle. The single source of truth for node geometry, used by both the
  * canvas path tracer and the SVG polygon renderer.
  */
-export function nodeShapeCorners (
+export function nodeShapeCorners(
   shape: NodeStyle['shape'],
   x: number,
   y: number,
-  r: number
+  r: number,
 ): Array<[number, number]> | null {
   switch (shape) {
     case 'square':
-      return [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]]
+      return [
+        [x - r, y - r],
+        [x + r, y - r],
+        [x + r, y + r],
+        [x - r, y + r],
+      ]
     case 'diamond':
-      return [[x, y - r], [x + r, y], [x, y + r], [x - r, y]]
+      return [
+        [x, y - r],
+        [x + r, y],
+        [x, y + r],
+        [x - r, y],
+      ]
     case 'triangle':
-      return [[x, y - r], [x + r * 0.92, y + r * 0.62], [x - r * 0.92, y + r * 0.62]]
+      return [
+        [x, y - r],
+        [x + r * 0.92, y + r * 0.62],
+        [x - r * 0.92, y + r * 0.62],
+      ]
     case 'hexagon': {
       const pts: Array<[number, number]> = []
       for (let i = 0; i < 6; i++) {
@@ -81,12 +103,12 @@ export function nodeShapeCorners (
 }
 
 /** Trace a node shape onto a 2D canvas path (then fill/stroke it). */
-export function traceNodeShape (
+export function traceNodeShape(
   ctx: CanvasRenderingContext2D,
   shape: NodeStyle['shape'],
   x: number,
   y: number,
-  r: number
+  r: number,
 ) {
   ctx.beginPath()
   const corners = nodeShapeCorners(shape, x, y, r)
@@ -103,7 +125,7 @@ export function traceNodeShape (
 }
 
 /** SVG `points` string for a non-circle shape, or `null` for a circle. */
-export function shapePolygonPoints (shape: NodeStyle['shape'], x: number, y: number, r: number): string | null {
+export function shapePolygonPoints(shape: NodeStyle['shape'], x: number, y: number, r: number): string | null {
   const corners = nodeShapeCorners(shape, x, y, r)
   return corners ? corners.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ') : null
 }

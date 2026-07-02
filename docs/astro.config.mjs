@@ -2,12 +2,12 @@
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 import sitemap from '@astrojs/sitemap'
+import mermaid from 'astro-mermaid'
 
 // Kiberon Labs is the canonical author/publisher of the site. Surfaced as
 // <meta>/<link> author tags and schema.org JSON-LD for search engines & LLMs.
 const AUTHOR = { name: 'Kiberon Labs', url: 'https://kiberonlabs.com' }
-const SITE_DESCRIPTION =
-  'A fast, framework-agnostic graph rewriting / graph grammar engine for TypeScript.'
+const SITE_DESCRIPTION = 'A fast, framework-agnostic graph rewriting / graph grammar engine for TypeScript.'
 
 // Deploy target is supplied by the GitHub Pages workflow via env, so this same
 // config works for local dev (root), the canonical repo, and forks without edits:
@@ -29,6 +29,10 @@ export default defineConfig({
     // Explicitly owned (Starlight would otherwise add @astrojs/sitemap with
     // defaults). Only emits when `site` is set ,provided by the Pages deploy.
     sitemap(),
+    // Render ```mermaid fenced blocks. MUST come before Starlight so it converts the
+    // fence to a mermaid container before Expressive Code turns it into a highlighted
+    // code block. Client-side render (no headless browser at build), theme follows the site.
+    mermaid({ theme: 'default', autoTheme: true }),
     starlight({
       title: 'Graph Grammar',
       description: SITE_DESCRIPTION,
@@ -99,6 +103,14 @@ export default defineConfig({
             { label: 'Embedding the editor', slug: 'guides/embedding-the-editor' },
             { label: 'Custom node rendering', slug: 'guides/custom-node-rendering' },
             { label: 'Planning & search', slug: 'guides/planning' },
+          ],
+        },
+        {
+          label: 'Quests',
+          items: [
+            { label: 'The quest generation system', slug: 'quests/design' },
+            { label: 'Integrate quests into your game', slug: 'quests/integration' },
+            { label: 'Quest archetypes & exports', slug: 'quests/archetypes' },
           ],
         },
         {

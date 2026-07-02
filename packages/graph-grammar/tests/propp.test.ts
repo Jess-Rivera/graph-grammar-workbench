@@ -5,7 +5,7 @@ import { proppMorphology, validateTale } from '../src/examples/propp.ts'
 import type { Graph } from '../src/types.ts'
 
 // Run the grammar to a halt under a given seed and return the final graph.
-function generate (seed: number): Graph {
+function generate(seed: number): Graph {
   const g = proppMorphology()
   g.config.seed = seed
   const eng = new Engine(g)
@@ -27,10 +27,22 @@ describe('Propp morphology grammar', () => {
   it('always halts cleanly: no frontier and no leftover obligations remain', () => {
     for (const seed of SEEDS) {
       const graph = generate(seed)
-      expect(graph.nodes.some((n) => n.label === 'Tale'), `seed ${seed} frontier`).toBe(false)
-      expect(graph.nodes.some((n) => n.label === 'Villain'), `seed ${seed} villain`).toBe(false)
-      expect(graph.nodes.some((n) => n.label === 'Lack'), `seed ${seed} lack`).toBe(false)
-      expect(graph.nodes.some((n) => n.label === 'FalseHero'), `seed ${seed} false hero`).toBe(false)
+      expect(
+        graph.nodes.some((n) => n.label === 'Tale'),
+        `seed ${seed} frontier`,
+      ).toBe(false)
+      expect(
+        graph.nodes.some((n) => n.label === 'Villain'),
+        `seed ${seed} villain`,
+      ).toBe(false)
+      expect(
+        graph.nodes.some((n) => n.label === 'Lack'),
+        `seed ${seed} lack`,
+      ).toBe(false)
+      expect(
+        graph.nodes.some((n) => n.label === 'FalseHero'),
+        `seed ${seed} false hero`,
+      ).toBe(false)
     }
   })
 
@@ -48,7 +60,9 @@ describe('Propp morphology grammar', () => {
   })
 
   it('realises genuine variety across seeds (agent path, task path, false-hero exposure all occur)', () => {
-    let agentUsed = false; let taskPath = false; let exposed = false
+    let agentUsed = false
+    let taskPath = false
+    let exposed = false
     for (const seed of SEEDS) {
       const graph = generate(seed)
       const syms = new Set(graph.nodes.map((n) => n.props?.sym))
@@ -65,7 +79,11 @@ describe('Propp morphology grammar', () => {
     for (const seed of SEEDS) {
       const graph = generate(seed)
       const used = new Set<string>()
-      for (const e of graph.edges) if (e.label === 'uses') { used.add(e.source); used.add(e.target) }
+      for (const e of graph.edges)
+        if (e.label === 'uses') {
+          used.add(e.source)
+          used.add(e.target)
+        }
       for (const a of graph.nodes.filter((n) => n.label === 'Agent')) {
         expect(used.has(a.id), `seed ${seed}: agent received but unused`).toBe(true)
       }

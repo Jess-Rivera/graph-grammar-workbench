@@ -9,7 +9,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 //    rest of the graph (which the fixed pattern can't enumerate) are rewired
 //    onto X, preserving each edge's direction and label.
 // ---------------------------------------------------------------------------
-export function nodeMerge (): Grammar {
+export function nodeMerge(): Grammar {
   const start = emptyGraph()
   const x = makeNode('X', {}, 400, 320)
   start.nodes.push(x)

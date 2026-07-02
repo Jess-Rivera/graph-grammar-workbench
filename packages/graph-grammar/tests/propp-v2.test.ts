@@ -3,7 +3,7 @@ import { Engine } from '../src/engine.ts'
 import { proppMorphologyV2, validateTale, narrateTale } from '../src/examples/propp-v2.ts'
 import type { Graph } from '../src/types.ts'
 
-function generate (seed: number): Graph {
+function generate(seed: number): Graph {
   const g = proppMorphologyV2()
   g.config.seed = seed
   const eng = new Engine(g)
@@ -25,7 +25,10 @@ describe('Propp morphology v2 (concrete tale)', () => {
   it('the structural frontier always dissolves (pass 1 completes)', () => {
     for (const seed of SEEDS) {
       const graph = generate(seed)
-      expect(graph.nodes.some((n) => n.label === 'Tale'), `seed ${seed} frontier`).toBe(false)
+      expect(
+        graph.nodes.some((n) => n.label === 'Tale'),
+        `seed ${seed} frontier`,
+      ).toBe(false)
     }
   })
 
@@ -46,12 +49,17 @@ describe('Propp morphology v2 (concrete tale)', () => {
       }
       const roads = graph.edges.filter((e) => e.label === 'road').length
       expect(roads, `seed ${seed}: road not fully paved`).toBe(3)
-      expect(graph.edges.some((e) => e.label === 'at'), `seed ${seed}: hero not placed`).toBe(true)
+      expect(
+        graph.edges.some((e) => e.label === 'at'),
+        `seed ${seed}: hero not placed`,
+      ).toBe(true)
     }
   })
 
   it('weaves a social web: across seeds, villain/rival relationship bonds are drawn and surfaced in prose', () => {
-    let villainBond = false; let rivalBond = false; let kinEdges = false
+    let villainBond = false
+    let rivalBond = false
+    let kinEdges = false
     for (const seed of SEEDS) {
       const graph = generate(seed)
       if (graph.nodes.some((n) => n.label === 'Villain' && typeof n.props.bondType === 'string')) villainBond = true

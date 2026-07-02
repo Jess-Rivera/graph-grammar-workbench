@@ -5,8 +5,6 @@ on:
     types: [opened, synchronize, reopened]
     branches: [master]
 
-
-
 env:
   HUSKY: 0
   TURBO_TELEMETRY_DISABLED: 1
@@ -18,7 +16,6 @@ env:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
-
 
 permissions:
   contents: read
@@ -44,7 +41,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: 'pnpm'
- 
+
       - name: Install Dependencies
         run: pnpm install
 
@@ -106,4 +103,3 @@ jobs:
 
       - name: Run Rust conformance tests
         run: cargo test --manifest-path packages/graph-grammar-native/Cargo.toml
-

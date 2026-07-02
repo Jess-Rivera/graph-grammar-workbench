@@ -9,36 +9,36 @@ import type { Props } from 'graph-grammar'
 // ============================================================================
 
 export interface ClipNode {
-  id: string; // temporary id, local to the clip
-  label: string;
-  props: Props;
-  dx: number; // position relative to the selection centroid
-  dy: number;
-  extra?: unknown;
+  id: string // temporary id, local to the clip
+  label: string
+  props: Props
+  dx: number // position relative to the selection centroid
+  dy: number
+  extra?: unknown
 }
 
 export interface ClipEdge {
-  source: string; // references ClipNode.id
-  target: string;
-  label: string;
-  directed: boolean;
-  extra?: unknown;
+  source: string // references ClipNode.id
+  target: string
+  label: string
+  directed: boolean
+  extra?: unknown
 }
 
 export interface Clip {
-  kind: 'graph' | 'lhs' | 'rhs';
-  nodes: ClipNode[];
-  edges: ClipEdge[];
+  kind: 'graph' | 'lhs' | 'rhs'
+  nodes: ClipNode[]
+  edges: ClipEdge[]
 }
 
 let clip: Clip | null = null
 
-export function setClip (c: Clip | null) {
+export function setClip(c: Clip | null) {
   clip = c
 }
-export function getClip (): Clip | null {
+export function getClip(): Clip | null {
   return clip
 }
-export function hasClip (): boolean {
+export function hasClip(): boolean {
   return !!clip && clip.nodes.length > 0
 }

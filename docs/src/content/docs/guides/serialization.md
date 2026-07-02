@@ -9,10 +9,10 @@ input at the boundary with [zod](https://zod.dev) schemas.
 ## Export
 
 ```ts
-import { exportGrammar, exportGraph } from "graph-grammar";
+import { exportGrammar, exportGraph } from 'graph-grammar'
 
-const json = exportGrammar(grammar); // pretty-printed JSON string
-const graphJson = exportGraph(engine.graph);
+const json = exportGrammar(grammar) // pretty-printed JSON string
+const graphJson = exportGraph(engine.graph)
 ```
 
 ## Import (validated)
@@ -22,25 +22,25 @@ validates the result against the schema. It **throws** a path-qualified error if
 the input can't be made valid:
 
 ```ts
-import { importGrammar } from "graph-grammar";
+import { importGrammar } from 'graph-grammar'
 
 try {
-  const grammar = importGrammar(jsonString);
+  const grammar = importGrammar(jsonString)
 } catch (err) {
-  console.error(err.message); // e.g. "Invalid grammar: rules.0.enabled: expected boolean"
+  console.error(err.message) // e.g. "Invalid grammar: rules.0.enabled: expected boolean"
 }
 ```
 
 For UI flows, prefer the non-throwing variant:
 
 ```ts
-import { safeImportGrammar } from "graph-grammar";
+import { safeImportGrammar } from 'graph-grammar'
 
-const res = safeImportGrammar(jsonString);
+const res = safeImportGrammar(jsonString)
 if (res.ok) {
-  use(res.grammar);
+  use(res.grammar)
 } else {
-  showError(res.error); // precise, path-qualified message
+  showError(res.error) // precise, path-qualified message
 }
 ```
 
@@ -50,11 +50,11 @@ if (res.ok) {
 host graph:
 
 ```ts
-import { parseGraph } from "graph-grammar";
+import { parseGraph } from 'graph-grammar'
 
-parseGraph(`{ "nodes": [...], "edges": [...] }`); // JSON
-parseGraph("A -> B -> C");                          // edge list
-parseGraph("digraph { A -> B [label=x]; B -> C }"); // DOT-lite
+parseGraph(`{ "nodes": [...], "edges": [...] }`) // JSON
+parseGraph('A -> B -> C') // edge list
+parseGraph('digraph { A -> B [label=x]; B -> C }') // DOT-lite
 ```
 
 A well-formed JSON graph is taken verbatim; loosely-shaped input (numeric ids,
@@ -66,9 +66,9 @@ The zod schemas are exported directly, so you can validate or narrow data in you
 own code:
 
 ```ts
-import { GrammarSchema, GraphSchema } from "graph-grammar";
+import { GrammarSchema, GraphSchema } from 'graph-grammar'
 
-const result = GraphSchema.safeParse(unknownValue);
+const result = GraphSchema.safeParse(unknownValue)
 if (result.success) {
   // result.data is a fully-typed Graph
 }
@@ -83,8 +83,8 @@ with the TypeScript types at compile time.
 For testing and demos:
 
 ```ts
-import { randomGraph, gridGraph } from "graph-grammar";
+import { randomGraph, gridGraph } from 'graph-grammar'
 
-const r = randomGraph(50, 1.5, ["A", "B"]); // 50 nodes, ~75 edges, two labels
-const g = gridGraph(10, 10);                  // a 10×10 grid
+const r = randomGraph(50, 1.5, ['A', 'B']) // 50 nodes, ~75 edges, two labels
+const g = gridGraph(10, 10) // a 10×10 grid
 ```

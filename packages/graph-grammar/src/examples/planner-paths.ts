@@ -29,7 +29,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 // "Make batter" and the greedy run succeeds too , greedy is just fragile to the
 // ordering; backtracking isn't.)
 // ---------------------------------------------------------------------------
-export function cakeOrBread (): Grammar {
+export function cakeOrBread(): Grammar {
   const start = buildLarder()
   const open = { predicates: [{ key: 'status', op: 'eq' as const, value: 'open' }] }
 
@@ -40,7 +40,13 @@ export function cakeOrBread (): Grammar {
     group: 'Goal',
     priority: 100,
     lhs: { nodes: [pn('g', 'Goal', open), pn('c', 'Cake')], edges: [] },
-    rhs: { nodes: [rn('g', 'Goal', { mapFrom: 'g', setProps: { status: lit('achieved') } }), rn('c', 'Cake', { mapFrom: 'c' })], edges: [] },
+    rhs: {
+      nodes: [
+        rn('g', 'Goal', { mapFrom: 'g', setProps: { status: lit('achieved') } }),
+        rn('c', 'Cake', { mapFrom: 'c' }),
+      ],
+      edges: [],
+    },
   })
 
   const bakeCake = rule({
@@ -50,7 +56,10 @@ export function cakeOrBread (): Grammar {
     group: 'Cake',
     priority: 80,
     lhs: { nodes: [pn('k', 'Kitchen'), pn('b', 'Batter')], edges: [] },
-    rhs: { nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('cake', 'Cake')], edges: [re('e', 'k', 'cake', { label: 'made' })] },
+    rhs: {
+      nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('cake', 'Cake')],
+      edges: [re('e', 'k', 'cake', { label: 'made' })],
+    },
     embedding: [emb('b', 'remove')],
   })
 
@@ -61,7 +70,10 @@ export function cakeOrBread (): Grammar {
     group: 'Bread',
     priority: 80,
     lhs: { nodes: [pn('k', 'Kitchen'), pn('d', 'Dough')], edges: [] },
-    rhs: { nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('bread', 'Bread')], edges: [re('e', 'k', 'bread', { label: 'made' })] },
+    rhs: {
+      nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('bread', 'Bread')],
+      edges: [re('e', 'k', 'bread', { label: 'made' })],
+    },
     embedding: [emb('d', 'remove')],
   })
 
@@ -69,26 +81,41 @@ export function cakeOrBread (): Grammar {
   // for bread first and starves the cake. (This is the fragility being shown.)
   const kneadDough = rule({
     name: 'Knead dough: Flour + Yeast + Water → Dough',
-    description: "Bread path. Consumes the (only) Flour along with Yeast and Water. Higher priority than the cake's batter step, so the greedy planner commits here first.",
+    description:
+      "Bread path. Consumes the (only) Flour along with Yeast and Water. Higher priority than the cake's batter step, so the greedy planner commits here first.",
     color: '#e8a87c',
     group: 'Bread',
     priority: 60,
     lhs: { nodes: [pn('k', 'Kitchen'), pn('f', 'Flour'), pn('y', 'Yeast'), pn('w', 'Water')], edges: [] },
-    rhs: { nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('dough', 'Dough')], edges: [re('e', 'k', 'dough', { label: 'has' })] },
+    rhs: {
+      nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('dough', 'Dough')],
+      edges: [re('e', 'k', 'dough', { label: 'has' })],
+    },
     embedding: [emb('f', 'remove'), emb('y', 'remove'), emb('w', 'remove')],
   })
 
   const makeBatter = rule({
     name: 'Make batter: Flour + 2·Egg + Sugar + Butter → Batter',
-    description: 'Cake path. Needs the same Flour the bread wants, plus two eggs, sugar and butter. Lower priority than kneading dough.',
+    description:
+      'Cake path. Needs the same Flour the bread wants, plus two eggs, sugar and butter. Lower priority than kneading dough.',
     color: '#f4b942',
     group: 'Cake',
     priority: 50,
     lhs: {
-      nodes: [pn('k', 'Kitchen'), pn('f', 'Flour'), pn('e1', 'Egg'), pn('e2', 'Egg'), pn('s', 'Sugar'), pn('bu', 'Butter')],
+      nodes: [
+        pn('k', 'Kitchen'),
+        pn('f', 'Flour'),
+        pn('e1', 'Egg'),
+        pn('e2', 'Egg'),
+        pn('s', 'Sugar'),
+        pn('bu', 'Butter'),
+      ],
       edges: [],
     },
-    rhs: { nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('batter', 'Batter')], edges: [re('e', 'k', 'batter', { label: 'has' })] },
+    rhs: {
+      nodes: [rn('k', 'Kitchen', { mapFrom: 'k' }), rn('batter', 'Batter')],
+      edges: [re('e', 'k', 'batter', { label: 'has' })],
+    },
     embedding: [emb('f', 'remove'), emb('e1', 'remove'), emb('e2', 'remove'), emb('s', 'remove'), emb('bu', 'remove')],
   })
 
@@ -96,13 +123,13 @@ export function cakeOrBread (): Grammar {
     '🧭 Planner II: Cake vs Bread (paths & backtracking)',
     [achieve, bakeCake, bakeBread, kneadDough, makeBatter],
     start,
-    { strategy: 'priority', maxSteps: 40, seed: 1 }
+    { strategy: 'priority', maxSteps: 40, seed: 1 },
   )
 }
 
 // The larder , every ingredient is a node hung off the Kitchen. Just ONE flour,
 // so bread and cake compete for it.
-function buildLarder (): Graph {
+function buildLarder(): Graph {
   const g = emptyGraph()
   const kitchen = makeNode('Kitchen', {}, 400, 330)
   const goal = makeNode('Goal', { want: 'Cake', status: 'open' }, 400, 150)

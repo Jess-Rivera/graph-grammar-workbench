@@ -13,24 +13,24 @@ const ROWS: { keys: string[]; act: string }[] = [
   { keys: ['Scroll'], act: 'Zoom' },
 ]
 
-export function GraphShortcuts () {
+export function GraphShortcuts() {
   const [open, setOpen] = useState(true)
   return (
     <div className={'graph-shortcuts' + (open ? '' : ' collapsed')}>
-      <button className='gs-head' onClick={() => setOpen((o) => !o)} title='Toggle shortcuts'>
+      <button className="gs-head" onClick={() => setOpen((o) => !o)} title="Toggle shortcuts">
         <span>⌨ Shortcuts</span>
-        <span className='gs-caret'>{open ? '▾' : '▸'}</span>
+        <span className="gs-caret">{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div className='gs-body'>
+        <div className="gs-body">
           {ROWS.map((r, i) => (
-            <div className='gs-row' key={i}>
-              <span className='gs-keys'>
+            <div className="gs-row" key={i}>
+              <span className="gs-keys">
                 {r.keys.map((k, j) => (
                   <kbd key={j}>{k}</kbd>
                 ))}
               </span>
-              <span className='gs-act'>{r.act}</span>
+              <span className="gs-act">{r.act}</span>
             </div>
           ))}
         </div>

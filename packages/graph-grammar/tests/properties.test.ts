@@ -17,7 +17,9 @@ describe('property expressions', () => {
       rhs: {
         nodes: [
           rn('a', 'A', { mapFrom: 'a' }),
-          rn('c', 'C', { setProps: { depth: incProp('a', 'depth', 1), tag: copyProp('a', 'name'), n: counter(), k: lit(7) } }),
+          rn('c', 'C', {
+            setProps: { depth: incProp('a', 'depth', 1), tag: copyProp('a', 'name'), n: counter(), k: lit(7) },
+          }),
         ],
         edges: [],
       },
@@ -35,7 +37,11 @@ describe('property expressions', () => {
       const g = emptyGraph()
       g.nodes.push(makeNode('A'))
       const idx = new GraphIndex(g)
-      const r = rule({ name: 'ri', lhs: { nodes: [pn('a', 'A')], edges: [] }, rhs: { nodes: [rn('a', 'A', { mapFrom: 'a', setProps: { v: randInt(0, 1_000_000) } })], edges: [] } })
+      const r = rule({
+        name: 'ri',
+        lhs: { nodes: [pn('a', 'A')], edges: [] },
+        rhs: { nodes: [rn('a', 'A', { mapFrom: 'a', setProps: { v: randInt(0, 1_000_000) } })], edges: [] },
+      })
       applyRule(idx, r, findMatches(r.id, r.lhs, idx)[0], { rng: new RNG(99), counter: { value: 0 } })
       return idx.toGraph().nodes[0].props.v
     }

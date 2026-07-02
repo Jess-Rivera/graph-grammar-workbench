@@ -5,7 +5,7 @@ import { makeNode, emptyGraph } from '../graph.ts'
 // ---------------------------------------------------------------------------
 // 2. L-system style growth: a single "stem" repeatedly sprouts.
 // ---------------------------------------------------------------------------
-export function plantGrowth (): Grammar {
+export function plantGrowth(): Grammar {
   const start = emptyGraph()
   const root = makeNode('seed', {}, 400, 500)
   start.nodes.push(root)
@@ -40,11 +40,7 @@ export function plantGrowth (): Grammar {
     weight: 1.2,
     lhs: { nodes: [pn('b', 'bud')], edges: [] },
     rhs: {
-      nodes: [
-        rn('stem', 'stem', { mapFrom: 'b' }),
-        rn('b1', 'bud', {}),
-        rn('b2', 'bud', {}),
-      ],
+      nodes: [rn('stem', 'stem', { mapFrom: 'b' }), rn('b1', 'bud', {}), rn('b2', 'bud', {})],
       edges: [
         re('g1', 'stem', 'b1', { label: 'grows', directed: true }),
         re('g2', 'stem', 'b2', { label: 'grows', directed: true }),

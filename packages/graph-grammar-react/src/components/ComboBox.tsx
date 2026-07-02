@@ -5,17 +5,17 @@ const CREATE = 'create'
 
 interface ComboBoxProps {
   /** Current value. */
-  value: string;
+  value: string
   /** Known options to choose from. */
-  options: string[];
-  onChange: (v: string) => void;
-  className?: string;
+  options: string[]
+  onChange: (v: string) => void
+  className?: string
   /** Show a "(none)"-style option that yields "". */
-  allowEmpty?: boolean;
-  emptyLabel?: string;
+  allowEmpty?: boolean
+  emptyLabel?: string
   /** Label for the freeform escape hatch. */
-  createLabel?: string;
-  placeholder?: string;
+  createLabel?: string
+  placeholder?: string
 }
 
 /**
@@ -24,7 +24,7 @@ interface ComboBoxProps {
  * while still allowing a brand-new value when they need one. The current value
  * is always selectable even if it isn't in `options` (e.g. a custom entry).
  */
-export function ComboBox ({
+export function ComboBox({
   value,
   options,
   onChange,
@@ -55,7 +55,7 @@ export function ComboBox ({
         className={className}
         autoFocus
         placeholder={placeholder ?? 'Type a value…'}
-        defaultValue=''
+        defaultValue=""
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault()
@@ -85,7 +85,7 @@ export function ComboBox ({
         else onChange(v)
       }}
     >
-      {showEmpty && <option value=''>{allowEmpty ? emptyLabel : '(empty)'}</option>}
+      {showEmpty && <option value="">{allowEmpty ? emptyLabel : '(empty)'}</option>}
       {opts.map((o) => (
         <option key={o} value={o}>
           {o}

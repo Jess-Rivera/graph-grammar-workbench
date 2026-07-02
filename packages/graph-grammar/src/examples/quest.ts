@@ -33,7 +33,7 @@ import { makeNode, emptyGraph } from '../graph.ts'
 //    Run it on the `priority` strategy and step through to watch the quest
 //    line assemble: accept → goto → kill → goto → kill → … → report.
 // ---------------------------------------------------------------------------
-export function questGenerator (): Grammar {
+export function questGenerator(): Grammar {
   const start = emptyGraph()
 
   // The quest-giver and their desire. Swap `motivation` to "wealth" / "knowledge"
@@ -84,14 +84,23 @@ export function questGenerator (): Grammar {
           setProps: { phase: lit('travel'), legs: randInt(4, 5), motivation: copyProp('g', 'motivation') },
         }),
       ],
-      edges: [re('gv', 'g', 's', { label: 'gives', directed: true }), re('nx', 's', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('gv', 'g', 's', { label: 'gives', directed: true }),
+        re('nx', 's', 'q', { label: 'next', directed: true }),
+      ],
     },
   })
 
   // -- Travel, preferring unexplored areas. Both rules splice a `goto` Step in
   //    behind the frontier; the higher-priority unexplored variant wins whenever
   //    any unexplored Area remains. Each travel spends one `leg`.
-  function travel (name: string, areaState: string, priority: number, color: string, desc: string): ReturnType<typeof rule> {
+  function travel(
+    name: string,
+    areaState: string,
+    priority: number,
+    color: string,
+    desc: string,
+  ): ReturnType<typeof rule> {
     return rule({
       name,
       description: desc,
@@ -100,7 +109,12 @@ export function questGenerator (): Grammar {
       lhs: {
         nodes: [
           pn('s', '*', { wildcard: true }),
-          pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'travel' }, { key: 'legs', op: 'gt', value: 0 }] }),
+          pn('q', 'Quest', {
+            predicates: [
+              { key: 'phase', op: 'eq', value: 'travel' },
+              { key: 'legs', op: 'gt', value: 0 },
+            ],
+          }),
           pn('a', 'Area', { predicates: [{ key: 'state', op: 'eq', value: areaState }] }),
         ],
         edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
@@ -125,14 +139,14 @@ export function questGenerator (): Grammar {
     'unexplored',
     60,
     '#4dabf7',
-    "Frontier in `travel` phase walks to an Area whose state is 'unexplored', marks it 'explored', and appends a 'goto' Step. Higher priority than the known-area rule, so the quest always heads somewhere new first."
+    "Frontier in `travel` phase walks to an Area whose state is 'unexplored', marks it 'explored', and appends a 'goto' Step. Higher priority than the known-area rule, so the quest always heads somewhere new first.",
   )
   const travelKnown = travel(
     '1b · Travel to a known area (fallback)',
     'explored',
     50,
     '#748ffc',
-    "Same as 1a but for an already-'explored' Area. Lower priority, so it only fires once no unexplored Area is left , this is the area-selection priority list."
+    "Same as 1a but for an already-'explored' Area. Lower priority, so it only fires once no unexplored Area is left , this is the area-selection priority list.",
   )
 
   // -- Core action, gated by the giver's motivation. "serenity" → slay a Foe
@@ -162,7 +176,10 @@ export function questGenerator (): Grammar {
         rn('k', 'kill', { setProps: { n: counter(), target: copyProp('f', 'name') } }),
         rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit('travel') } }),
       ],
-      edges: [re('th', 's', 'k', { label: 'then', directed: true }), re('nx', 'k', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'k', { label: 'then', directed: true }),
+        re('nx', 'k', 'q', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('f', 'remove')],
   })
@@ -195,7 +212,10 @@ export function questGenerator (): Grammar {
         rn('g', 'get', { setProps: { n: counter(), target: copyProp('i', 'name') } }),
         rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit('travel') } }),
       ],
-      edges: [re('th', 's', 'g', { label: 'then', directed: true }), re('nx', 'g', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'g', { label: 'then', directed: true }),
+        re('nx', 'g', 'q', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('i', 'remove')],
   })
@@ -221,7 +241,10 @@ export function questGenerator (): Grammar {
         rn('x', 'search', { setProps: { n: counter() } }),
         rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit('travel') } }),
       ],
-      edges: [re('th', 's', 'x', { label: 'then', directed: true }), re('nx', 'x', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'x', { label: 'then', directed: true }),
+        re('nx', 'x', 'q', { label: 'next', directed: true }),
+      ],
     },
   })
 
@@ -229,12 +252,18 @@ export function questGenerator (): Grammar {
   //    it pre-empts a new leg the moment the budget is spent.
   const toReturn = rule({
     name: '3 · Out of legs → head home',
-    description: 'When `legs` reaches 0 the frontier switches from `travel` to `return`, so the next step is the trip back to the giver.',
+    description:
+      'When `legs` reaches 0 the frontier switches from `travel` to `return`, so the next step is the trip back to the giver.',
     color: '#7048e8',
     priority: 80,
     lhs: {
       nodes: [
-        pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'travel' }, { key: 'legs', op: 'lte', value: 0 }] }),
+        pn('q', 'Quest', {
+          predicates: [
+            { key: 'phase', op: 'eq', value: 'travel' },
+            { key: 'legs', op: 'lte', value: 0 },
+          ],
+        }),
       ],
       edges: [],
     },
@@ -250,12 +279,23 @@ export function questGenerator (): Grammar {
     color: '#f59f00',
     priority: 30,
     lhs: {
-      nodes: [pn('g', 'Giver'), pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] })],
+      nodes: [
+        pn('g', 'Giver'),
+        pn('s', '*', { wildcard: true }),
+        pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] }),
+      ],
       edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
     },
     rhs: {
-      nodes: [rn('g', 'Giver', { mapFrom: 'g' }), rn('s', '*', { mapFrom: 's' }), rn('r', 'report', { setProps: { n: counter() } })],
-      edges: [re('th', 's', 'r', { label: 'then', directed: true }), re('dl', 'r', 'g', { label: 'delivers', directed: true })],
+      nodes: [
+        rn('g', 'Giver', { mapFrom: 'g' }),
+        rn('s', '*', { mapFrom: 's' }),
+        rn('r', 'report', { setProps: { n: counter() } }),
+      ],
+      edges: [
+        re('th', 's', 'r', { label: 'then', directed: true }),
+        re('dl', 'r', 'g', { label: 'delivers', directed: true }),
+      ],
     },
     embedding: [emb('q', 'remove')],
   })
@@ -264,6 +304,6 @@ export function questGenerator (): Grammar {
     '07 · Quest Generator (fact-consuming)',
     [accept, travelUnexplored, travelKnown, actSlay, actFetch, actSearch, toReturn, returnHome],
     start,
-    { strategy: 'priority', maxSteps: -1, maxNodes: 60, seed: 11 }
+    { strategy: 'priority', maxSteps: -1, maxNodes: 60, seed: 11 },
   )
 }

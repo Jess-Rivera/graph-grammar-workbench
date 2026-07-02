@@ -23,10 +23,10 @@ import { uid } from './util.ts'
 // fresh rules. They keep the verbose type model out of hand-written grammars.
 // ============================================================================
 
-export function pn (
+export function pn(
   id: string,
   label: string,
-  opts: { props?: Props; predicates?: PropPredicate[]; wildcard?: boolean; x?: number; y?: number } = {}
+  opts: { props?: Props; predicates?: PropPredicate[]; wildcard?: boolean; x?: number; y?: number } = {},
 ): PatternNode {
   return {
     id,
@@ -39,11 +39,11 @@ export function pn (
   }
 }
 
-export function pe (
+export function pe(
   id: string,
   source: string,
   target: string,
-  opts: { label?: string; directed?: boolean; anyDirection?: boolean; predicates?: PropPredicate[] } = {}
+  opts: { label?: string; directed?: boolean; anyDirection?: boolean; predicates?: PropPredicate[] } = {},
 ): PatternEdge {
   return {
     id,
@@ -57,10 +57,10 @@ export function pe (
   }
 }
 
-export function rn (
+export function rn(
   id: string,
   label: string,
-  opts: { mapFrom?: string; setProps?: Record<string, PropExpr>; props?: Props; x?: number; y?: number } = {}
+  opts: { mapFrom?: string; setProps?: Record<string, PropExpr>; props?: Props; x?: number; y?: number } = {},
 ): RhsNode {
   return {
     id,
@@ -74,11 +74,17 @@ export function rn (
 }
 
 /** Right-hand side edge builder */
-export function re (
+export function re(
   id: string,
   source: string,
   target: string,
-  opts: { label?: string; directed?: boolean; mapFrom?: string; setProps?: Record<string, PropExpr>; props?: Props } = {}
+  opts: {
+    label?: string
+    directed?: boolean
+    mapFrom?: string
+    setProps?: Record<string, PropExpr>
+    props?: Props
+  } = {},
 ): RhsEdge {
   return {
     id,
@@ -92,37 +98,43 @@ export function re (
   }
 }
 
-export function emb (
+export function emb(
   lhsNodeId: string,
   strategy: EmbeddingRule['strategy'],
-  opts: { targetRhsNodeId?: string; edgeLabelFilter?: string; newEdgeLabel?: string } = {}
+  opts: {
+    targetRhsNodeId?: string
+    edgeLabelFilter?: string
+    directionFilter?: 'incoming' | 'outgoing'
+    newEdgeLabel?: string
+  } = {},
 ): EmbeddingRule {
   return {
     lhsNodeId,
     strategy,
     targetRhsNodeId: opts.targetRhsNodeId ?? null,
     edgeLabelFilter: opts.edgeLabelFilter ?? null,
+    directionFilter: opts.directionFilter ?? null,
     newEdgeLabel: opts.newEdgeLabel ?? null,
   }
 }
 
 export interface RuleSpec {
-  name: string;
-  lhs: PatternGraph;
-  rhs: RhsGraph;
-  embedding?: EmbeddingRule[];
-  nac?: PatternGraph[];
-  weight?: number;
-  probability?: number;
-  priority?: number;
-  maxApplications?: number;
-  enabled?: boolean;
-  description?: string;
-  color?: string;
-  group?: string;
+  name: string
+  lhs: PatternGraph
+  rhs: RhsGraph
+  embedding?: EmbeddingRule[]
+  nac?: PatternGraph[]
+  weight?: number
+  probability?: number
+  priority?: number
+  maxApplications?: number
+  enabled?: boolean
+  description?: string
+  color?: string
+  group?: string
 }
 
-export function rule (spec: RuleSpec): Rule {
+export function rule(spec: RuleSpec): Rule {
   const morphism: Morphism[] = []
   for (const rNode of spec.rhs.nodes) {
     if (rNode.mapFrom) morphism.push({ lhsNodeId: rNode.mapFrom, rhsNodeId: rNode.id })
@@ -152,7 +164,7 @@ export function rule (spec: RuleSpec): Rule {
  * all newly-created RHS nodes. This keeps the host graph connected through a
  * rewrite, which is what users usually want.
  */
-export function defaultEmbedding (lhs: PatternGraph, rhs: RhsGraph): EmbeddingRule[] {
+export function defaultEmbedding(lhs: PatternGraph, rhs: RhsGraph): EmbeddingRule[] {
   const preserved = new Set(rhs.nodes.map((n) => n.mapFrom).filter(Boolean) as string[])
   const hasNewNodes = rhs.nodes.some((n) => !n.mapFrom)
   const out: EmbeddingRule[] = []
@@ -164,12 +176,7 @@ export function defaultEmbedding (lhs: PatternGraph, rhs: RhsGraph): EmbeddingRu
   return out
 }
 
-export function grammar (
-  name: string,
-  rules: Rule[],
-  start: Graph,
-  config: Partial<GrammarConfig> = {}
-): Grammar {
+export function grammar(name: string, rules: Rule[], start: Graph, config: Partial<GrammarConfig> = {}): Grammar {
   return {
     id: uid('gr'),
     name,

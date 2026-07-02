@@ -14,7 +14,7 @@ import { condensationRules } from './_condensation-rules.ts'
 // nodes while the spine and hosts remain. A good stress view of the matcher,
 // the redirectTo embedding, and the rendering at 100+ nodes.
 // ---------------------------------------------------------------------------
-export function networkCondensationLarge (): Grammar {
+export function networkCondensationLarge(): Grammar {
   const start = emptyGraph()
   const node = (label: string, x: number, y: number): string => {
     const n = makeNode(label, {}, x, y)

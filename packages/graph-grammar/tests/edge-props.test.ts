@@ -31,7 +31,7 @@ describe('RHS edge setProps', () => {
         }),
       ],
       start,
-      { strategy: 'priority', maxSteps: 5 }
+      { strategy: 'priority', maxSteps: 5 },
     )
 
     const eng = new Engine(g)
@@ -62,12 +62,19 @@ describe('RHS edge setProps', () => {
           },
           rhs: {
             nodes: [rn('a', 'A', { mapFrom: 'a' }), rn('b', 'B', { mapFrom: 'b' })],
-            edges: [re('e', 'a', 'b', { label: 'r', directed: true, mapFrom: 'e', setProps: { seen: lit(true), m: copyProp('a', 'tag') } })],
+            edges: [
+              re('e', 'a', 'b', {
+                label: 'r',
+                directed: true,
+                mapFrom: 'e',
+                setProps: { seen: lit(true), m: copyProp('a', 'tag') },
+              }),
+            ],
           },
         }),
       ],
       start,
-      { strategy: 'priority', maxSteps: 10 }
+      { strategy: 'priority', maxSteps: 10 },
     )
 
     const eng = new Engine(g)

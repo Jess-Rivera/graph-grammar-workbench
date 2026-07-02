@@ -16,9 +16,10 @@ L-systems, and model transformations as small local rules.
 ```sh
 npm install graph-grammar
 ```
+
 ```ts
-import { rule, grammar, pn, pe, rn, re, emb, Engine } from "graph-grammar";
-import { lit, copyProp, incProp, counter, randInt } from "graph-grammar"; // property expressions
+import { rule, grammar, pn, pe, rn, re, emb, Engine } from 'graph-grammar'
+import { lit, copyProp, incProp, counter, randInt } from 'graph-grammar' // property expressions
 ```
 
 ## The model (read this first)
@@ -30,11 +31,11 @@ A graph is `{ nodes: GNode[], edges: GEdge[] }`. A node is `{ id, label, props }
 A **rule** maps LHS → RHS. The **morphism** (which RHS node continues which LHS node) is
 derived from each RHS node's `mapFrom`:
 
-| LHS node | referenced by an RHS node's `mapFrom`? | outcome |
-| --- | --- | --- |
-| matched | yes | **preserved** (kept; may be relabelled, may set props) |
-| matched | no  | **deleted** |
-| ,        | RHS node with no `mapFrom` | **created** |
+| LHS node | referenced by an RHS node's `mapFrom`? | outcome                                                |
+| -------- | -------------------------------------- | ------------------------------------------------------ |
+| matched  | yes                                    | **preserved** (kept; may be relabelled, may set props) |
+| matched  | no                                     | **deleted**                                            |
+| ,        | RHS node with no `mapFrom`             | **created**                                            |
 
 When a matched node is **deleted**, its edges to the rest of the host graph would dangle.
 **Edge embedding** says what to do with them: `remove` (drop), `redirectTo` a surviving
@@ -69,32 +70,32 @@ lit(value) · copyProp(fromLhsId, key) · incProp(fromLhsId, key, by?) · counte
 ## Minimal example (L-system growth)
 
 ```ts
-import { rule, grammar, pn, rn, re, Engine } from "graph-grammar";
+import { rule, grammar, pn, rn, re, Engine } from 'graph-grammar'
 
 // A "bud" becomes a stem segment plus a new bud , repeated, this grows a stalk.
 const grow = rule({
-  name: "bud grows",
-  lhs: { nodes: [pn("b", "bud")], edges: [] },
+  name: 'bud grows',
+  lhs: { nodes: [pn('b', 'bud')], edges: [] },
   rhs: {
-    nodes: [rn("s", "stem", { mapFrom: "b" }), rn("b2", "bud")], // preserve b as stem, create a bud
-    edges: [re("e", "s", "b2", { label: "grows", directed: true })],
+    nodes: [rn('s', 'stem', { mapFrom: 'b' }), rn('b2', 'bud')], // preserve b as stem, create a bud
+    edges: [re('e', 's', 'b2', { label: 'grows', directed: true })],
   },
-});
+})
 
-const start = { nodes: [{ id: "1", label: "bud", props: {} }], edges: [] };
-const engine = new Engine(grammar("plant", [grow], start, { strategy: "random", maxSteps: 50, maxNodes: 60 }));
-engine.run();
-console.log(engine.graph.nodes.length); // grew until the node budget stopped it
+const start = { nodes: [{ id: '1', label: 'bud', props: {} }], edges: [] }
+const engine = new Engine(grammar('plant', [grow], start, { strategy: 'random', maxSteps: 50, maxNodes: 60 }))
+engine.run()
+console.log(engine.graph.nodes.length) // grew until the node budget stopped it
 ```
 
 ## Application strategies (`grammar(..., { strategy })`)
 
-| strategy | behaviour |
-| --- | --- |
-| `random` | weighted-random rule + one random match per step (use `weight`, `probability`, `seed`) |
-| `priority` | highest-`priority` applicable rule fires first , good for phased grammars |
-| `sequential` | round-robin through the rule list |
-| `maximal` | apply all **non-overlapping** matches of one rule per step (parallel rewriting) |
+| strategy     | behaviour                                                                              |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `random`     | weighted-random rule + one random match per step (use `weight`, `probability`, `seed`) |
+| `priority`   | highest-`priority` applicable rule fires first , good for phased grammars              |
+| `sequential` | round-robin through the rule list                                                      |
+| `maximal`    | apply all **non-overlapping** matches of one rule per step (parallel rewriting)        |
 
 ## Authoring checklist (avoid the common traps)
 
@@ -103,7 +104,7 @@ console.log(engine.graph.nodes.length); // grew until the node budget stopped it
    specific labels, or set `maxSteps` / `maxNodes` (a precise node budget; growth rules
    are skipped at the cap while net-zero rules still resolve to a fixpoint).
 2. **Directed edges need `{ directed: true }` on BOTH sides.** `pe`/`re` default to
-   *undirected*. A directed pattern edge only matches a directed host edge in the same
+   _undirected_. A directed pattern edge only matches a directed host edge in the same
    direction; set `anyDirection: true` to ignore orientation.
 3. **Match-any:** an empty/`""` edge label matches any label; node `wildcard: true`
    (or label `"*"`) matches any label.
@@ -115,15 +116,15 @@ console.log(engine.graph.nodes.length); // grew until the node budget stopped it
 ## Run, inspect, serialize
 
 ```ts
-const e = new Engine(g);          // clones the start graph , reset/re-run is reproducible
-e.run();                          // or e.run(maxSteps, (result, i) => { ... }) for a callback per step
-let r = e.step();                 // one rewrite; r.applied, r.createdNodes/Edges, r.deletedNodes/Edges
-e.graph;                          // the current host graph
-e.reset();                        // back to the axiom
+const e = new Engine(g) // clones the start graph , reset/re-run is reproducible
+e.run() // or e.run(maxSteps, (result, i) => { ... }) for a callback per step
+let r = e.step() // one rewrite; r.applied, r.createdNodes/Edges, r.deletedNodes/Edges
+e.graph // the current host graph
+e.reset() // back to the axiom
 
-import { importGrammar, exportGrammar, parseGraph, randomGraph, gridGraph } from "graph-grammar";
-const json = exportGrammar(g);    // → JSON; importGrammar(json) validates with zod (throws on bad input)
-parseGraph("A -> B -> C");        // quick host graphs from edge-list / DOT / JSON
+import { importGrammar, exportGrammar, parseGraph, randomGraph, gridGraph } from 'graph-grammar'
+const json = exportGrammar(g) // → JSON; importGrammar(json) validates with zod (throws on bad input)
+parseGraph('A -> B -> C') // quick host graphs from edge-list / DOT / JSON
 ```
 
 ## Go deeper

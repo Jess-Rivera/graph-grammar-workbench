@@ -15,7 +15,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 //   • a busy 3-way (degree 3)  → a signalised junction (relabelled in place).
 // A low-traffic 4-way is left as a stop sign , the precondition gates the work.
 // ---------------------------------------------------------------------------
-export function trafficRoundabout (): Grammar {
+export function trafficRoundabout(): Grammar {
   const start = emptyGraph()
   const cols = 5
   const rows = 3
@@ -77,10 +77,10 @@ export function trafficRoundabout (): Grammar {
         re('s4', 'j', 'l4'),
       ],
     },
-  });
+  })
   // precondition: exactly four approaches (a true 4-way). After conversion the
   // junction is a "roundabout" (and higher degree), so it never re-matches.
-  (toRoundabout.lhs.nodes[0] as PatternNode).exactDegree = 4
+  ;(toRoundabout.lhs.nodes[0] as PatternNode).exactDegree = 4
 
   // --- rule 2: busy 3-way → traffic signal ---
   const toSignal = rule({
@@ -96,8 +96,8 @@ export function trafficRoundabout (): Grammar {
       nodes: [rn('j', 'signal', { mapFrom: 'j', x: 235, y: 235 })],
       edges: [],
     },
-  });
-  (toSignal.lhs.nodes[0] as PatternNode).exactDegree = 3
+  })
+  ;(toSignal.lhs.nodes[0] as PatternNode).exactDegree = 3
 
   return grammar('Traffic · Stops → Roundabouts', [toRoundabout, toSignal], start, {
     strategy: 'priority',

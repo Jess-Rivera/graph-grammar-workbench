@@ -9,25 +9,25 @@ import type { GNode } from 'graph-grammar'
  */
 export interface NodeStyle {
   /** Outline shape. Default `"circle"`. */
-  shape?: 'circle' | 'square' | 'diamond' | 'triangle' | 'hexagon';
+  shape?: 'circle' | 'square' | 'diamond' | 'triangle' | 'hexagon'
   /** Base radius in graph units. Default `11`. */
-  radius?: number;
+  radius?: number
   /** Fill colour. Default: a stable colour hashed from the node's label. */
-  fill?: string;
+  fill?: string
   /** Border colour. Default: a darkened `fill`. */
-  stroke?: string;
+  stroke?: string
   /** Border width in graph units. Default `1.5`. */
-  strokeWidth?: number;
+  strokeWidth?: number
   /** An outer status ring drawn just outside the node (e.g. to flag a state). */
-  ring?: string;
+  ring?: string
   /** Text drawn on the node. Default: the (truncated) label; `null` hides it. */
-  text?: string | null;
+  text?: string | null
   /** Text colour. Default: auto-contrasted against `fill`. */
-  textColor?: string;
+  textColor?: string
   /** A glyph/emoji drawn centred on the node instead of the label text. */
-  glyph?: string;
+  glyph?: string
   /** Overall opacity 0–1. Default `1`. */
-  opacity?: number;
+  opacity?: number
 }
 
 /**

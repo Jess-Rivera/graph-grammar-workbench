@@ -27,13 +27,13 @@ import {
 } from './model.ts'
 
 interface Props {
-  rule: Rule;
-  sel: Sel;
-  setSel: (s: Sel) => void;
-  brush: string;
-  newEdgeDirected: boolean;
-  commit: () => void;
-  onDelete: () => void;
+  rule: Rule
+  sel: Sel
+  setSel: (s: Sel) => void
+  brush: string
+  newEdgeDirected: boolean
+  commit: () => void
+  onDelete: () => void
 }
 
 type Drag =
@@ -43,9 +43,9 @@ type Drag =
   | null
 
 interface View {
-  k: number;
-  x: number;
-  y: number;
+  k: number
+  x: number
+  y: number
 }
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
@@ -56,7 +56,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * LHS/RHS gutter is the morphism. NAC panels are pattern panels like the LHS but
  * never map , the engine matches each independently and blocks the rule if found.
  */
-export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commit, onDelete }: Props) {
+export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit, onDelete }: Props) {
   const app = useApp()
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag>(null)
@@ -140,7 +140,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
       base.id = id
       base.x = x
       base.y = y
-      if (panel === 'rhs') base.mapFrom = null // pasted RHS nodes are fresh (not preserving an LHS node)
+      if (panel === 'rhs')
+        base.mapFrom = null // pasted RHS nodes are fresh (not preserving an LHS node)
       else delete base.mapFrom // pattern panels (LHS / NAC) have no mapping
       arr.push(base)
       idMap.set(cn.id, id)
@@ -149,7 +150,9 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
     for (const ce of c.edges) {
       const s = idMap.get(ce.source)
       const t = idMap.get(ce.target)
-      if (s && t) edges.push({ id: uid('e'), source: s, target: t, label: ce.label, directed: ce.directed, props: {} } as PatternEdge | RhsEdge)
+      if (s && t)
+        edges.push({ id: uid('e'), source: s, target: t, label: ce.label, directed: ce.directed, props: {} } as
+          PatternEdge | RhsEdge)
     }
     applyMulti(panel, newIds)
     commit()
@@ -164,7 +167,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
     for (const id of m.ids) {
       const i = arr.findIndex((n) => n.id === id)
       if (i >= 0) arr.splice(i, 1)
-      for (let k = edges.length - 1; k >= 0; k--) if (edges[k].source === id || edges[k].target === id) edges.splice(k, 1)
+      for (let k = edges.length - 1; k >= 0; k--)
+        if (edges[k].source === id || edges[k].target === id) edges.splice(k, 1)
       if (m.panel === 'lhs') for (const rn of rule.rhs.nodes) if (rn.mapFrom === id) rn.mapFrom = null
     }
     syncMorphism(rule)
@@ -296,8 +300,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
     if (fromPanel === toPanel) {
       if (fromId === toId) return
       const id = uid('e')
-      const edge = { id, source: fromId, target: toId, label: '', directed: newEdgeDirected, props: {} };
-      (edgesOf(rule, fromPanel) as (PatternEdge | RhsEdge)[]).push(edge as PatternEdge | RhsEdge)
+      const edge = { id, source: fromId, target: toId, label: '', directed: newEdgeDirected, props: {} }
+      ;(edgesOf(rule, fromPanel) as (PatternEdge | RhsEdge)[]).push(edge as PatternEdge | RhsEdge)
       setSel({ kind: 'edge', panel: fromPanel, id })
       commit()
     } else if ((fromPanel === 'lhs' && toPanel === 'rhs') || (fromPanel === 'rhs' && toPanel === 'lhs')) {
@@ -323,7 +327,7 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
     const local = toLocal(e.clientX, e.clientY)
     try {
       svgRef.current!.setPointerCapture(e.pointerId)
-    } catch { }
+    } catch {}
     if (portEl) {
       const panel = portEl.getAttribute('data-panel') as PanelId
       const id = portEl.getAttribute('data-port')!
@@ -340,7 +344,10 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
       if (e.shiftKey) {
         drag.current = { mode: 'connect', panel: hitNode.panel, from: hitNode.id, x: local.x, y: local.y }
       } else if (e.ctrlKey || e.metaKey) {
-        const cur = multiRef.current && multiRef.current.panel === hitNode.panel ? new Set(multiRef.current.ids) : new Set<string>()
+        const cur =
+          multiRef.current && multiRef.current.panel === hitNode.panel
+            ? new Set(multiRef.current.ids)
+            : new Set<string>()
         if (cur.has(hitNode.id)) cur.delete(hitNode.id)
         else cur.add(hitNode.id)
         applyMulti(hitNode.panel, cur)
@@ -407,12 +414,15 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
     const local = toLocal(e.clientX, e.clientY)
     try {
       svgRef.current!.releasePointerCapture(e.pointerId)
-    } catch { }
+    } catch {}
     if (marquee.current) {
       const m = marquee.current
       marquee.current = null
       redraw((x) => x + 1)
-      const x0 = Math.min(m.x0, m.x1); const x1 = Math.max(m.x0, m.x1); const y0 = Math.min(m.y0, m.y1); const y1 = Math.max(m.y0, m.y1)
+      const x0 = Math.min(m.x0, m.x1)
+      const x1 = Math.max(m.x0, m.x1)
+      const y0 = Math.min(m.y0, m.y1)
+      const y1 = Math.max(m.y0, m.y1)
       const g = panelGeom(m.panel)
       const ids = new Set<string>()
       for (const n of nodesOf(rule, m.panel)) {
@@ -420,7 +430,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
         const cy = g.y0 + (n.y ?? 0)
         if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) ids.add(n.id)
       }
-      if ((e.ctrlKey || e.metaKey) && multiRef.current?.panel === m.panel) for (const id of multiRef.current.ids) ids.add(id)
+      if ((e.ctrlKey || e.metaKey) && multiRef.current?.panel === m.panel)
+        for (const id of multiRef.current.ids) ids.add(id)
       applyMulti(m.panel, ids)
       return
     }
@@ -522,7 +533,12 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
           },
         },
         ...(hasClip() ? [{ label: 'Paste here', hint: 'Ctrl+V', action: paste }] : []),
-        ...(isNac(panel) ? [{ separator: true }, { label: `Delete ${panelLabel(panel)}`, danger: true, action: () => deleteNac(panel) }] : []),
+        ...(isNac(panel)
+          ? [
+              { separator: true },
+              { label: `Delete ${panelLabel(panel)}`, danger: true, action: () => deleteNac(panel) },
+            ]
+          : []),
       ])
     }
   }
@@ -591,12 +607,12 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
   const d = drag.current
   const ids = panelIds(rule)
   return (
-    <div className='ec-host'>
+    <div className="ec-host">
       <svg
         ref={svgRef}
-        className='rule-svg'
+        className="rule-svg"
         viewBox={`0 0 ${vs.w} ${vs.h}`}
-        preserveAspectRatio='xMidYMid meet'
+        preserveAspectRatio="xMidYMid meet"
         tabIndex={0}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -606,11 +622,27 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
         onKeyDown={onKeyDown}
       >
         <defs>
-          <marker id='arrow' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='8.5' markerHeight='8.5' orient='auto-start-reverse'>
-            <path d='M0,0 L10,5 L0,10 z' fill='#a8a8a8' />
+          <marker
+            id="arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="8.5"
+            markerHeight="8.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#a8a8a8" />
           </marker>
-          <marker id='arrow-sel' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='9' markerHeight='9' orient='auto-start-reverse'>
-            <path d='M0,0 L10,5 L0,10 z' fill='#7b5dcd' />
+          <marker
+            id="arrow-sel"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="9"
+            markerHeight="9"
+            orient="auto-start-reverse"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#7b5dcd" />
           </marker>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
@@ -619,13 +651,20 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
             const nac = isNac(panel)
             return (
               <g key={'frame-' + panel}>
-                <rect x={p.x0} y={p.y0} width={p.w} height={p.h} rx={12} className={nac ? 'panel-frame nac' : 'panel-frame'} />
+                <rect
+                  x={p.x0}
+                  y={p.y0}
+                  width={p.w}
+                  height={p.h}
+                  rx={12}
+                  className={nac ? 'panel-frame nac' : 'panel-frame'}
+                />
                 <text x={p.x0 + 14} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
                   {p.title}
                 </text>
                 {nac && (
                   <g
-                    className='nac-del'
+                    className="nac-del"
                     onPointerDown={(ev) => ev.stopPropagation()}
                     onClick={(ev) => {
                       ev.stopPropagation()
@@ -633,8 +672,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
                     }}
                   >
                     <title>Delete this NAC</title>
-                    <circle cx={p.x0 + p.w - 16} cy={p.y0 - 18} r={10} className='nac-del-bg' />
-                    <text x={p.x0 + p.w - 16} y={p.y0 - 14} textAnchor='middle' className='nac-del-x'>
+                    <circle cx={p.x0 + p.w - 16} cy={p.y0 - 18} r={10} className="nac-del-bg" />
+                    <text x={p.x0 + p.w - 16} y={p.y0 - 14} textAnchor="middle" className="nac-del-x">
                       ✕
                     </text>
                   </g>
@@ -660,8 +699,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
               const bx = b.x - ux * endTrim
               const by = b.y - uy * endTrim
               return (
-                <g key={'e-' + e.id} className='edge-g'>
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className='edge-hit' />
+                <g key={'e-' + e.id} className="edge-g">
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-hit" />
                   <line
                     x1={ax}
                     y1={ay}
@@ -671,13 +710,13 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
                     markerEnd={e.directed ? (selected ? 'url(#arrow-sel)' : 'url(#arrow)') : undefined}
                   />
                   {e.label && (
-                    <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} className='edge-label'>
+                    <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} className="edge-label">
                       {e.label}
                     </text>
                   )}
                 </g>
               )
-            })
+            }),
           )}
           {rule.rhs.nodes.map((n) => {
             if (!n.mapFrom) return null
@@ -686,8 +725,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
             if (!a || !b) return null
             const selected = sel?.kind === 'map' && sel.rhsNodeId === n.id
             return (
-              <g key={'m-' + n.id} className='map-g'>
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className='map-hit' />
+              <g key={'m-' + n.id} className="map-g">
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="map-hit" />
                 <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={selected ? 'map-line sel' : 'map-line'} />
               </g>
             )
@@ -699,7 +738,7 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
               const g = panelGeom(d.panel)
               const fx = g.x0 + (from.x ?? 0)
               const fy = g.y0 + (from.y ?? 0)
-              return <line x1={fx} y1={fy} x2={d.x} y2={d.y} className='live-link' />
+              return <line x1={fx} y1={fy} x2={d.x} y2={d.y} className="live-link" />
             })()}
           {ids.map((panel) =>
             nodesOf(rule, panel).map((n) => {
@@ -712,7 +751,7 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
               // node will look in the host graph. Wildcards keep their ∗ glyph. (LHS
               // state usually lives in predicates, not props, so prop-based styles
               // may not differentiate pattern nodes , that's expected.)
-              const st = isWild ? null : resolveNodeStyle(n, app.nodeStyle)
+              const st = isWild ? null : resolveNodeStyle(n, app.nodeStyle, app.settings.labelColors)
               const color = st ? st.fill : labelColor('*')
               const selected = sel?.kind === 'node' && sel.panel === panel && sel.id === n.id
               const bodyStroke = selected ? '#fff' : st ? st.stroke : darken(color)
@@ -722,7 +761,7 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
               // Always keep the label legible while authoring (the editor is a
               // schematic): reflect the resolver's glyph, but ignore a host-oriented
               // `text: null`/override so pattern nodes stay identifiable.
-              const bodyText = isWild ? '∗' : glyph ?? (n.label || '?')
+              const bodyText = isWild ? '∗' : (glyph ?? (n.label || '?'))
               const textFill = st ? st.textColor : textOn(color)
               const inMulti = multi?.panel === panel && multi.ids.has(n.id)
               const badges: string[] = []
@@ -733,7 +772,8 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
                 // redirect-embedding indicator on a deleted (unmapped) LHS node
                 if (panel === 'lhs') {
                   const deleted = !rule.rhs.nodes.some((rn) => rn.mapFrom === n.id)
-                  if (deleted && rule.embedding.some((e) => e.lhsNodeId === n.id && e.strategy !== 'remove')) badges.push('⤳')
+                  if (deleted && rule.embedding.some((e) => e.lhsNodeId === n.id && e.strategy !== 'remove'))
+                    badges.push('⤳')
                 }
               } else {
                 const rn = n as RhsNode
@@ -741,36 +781,46 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
                 if (rn.setProps && Object.keys(rn.setProps).length) badges.push(`⚙${Object.keys(rn.setProps).length}`)
               }
               return (
-                <g key={'n-' + n.id} className='node-g'>
-                  {inMulti && <circle cx={cx} cy={cy} r={R + 3.5} fill='none' stroke='#7b5dcd' strokeWidth={2} />}
+                <g key={'n-' + n.id} className="node-g">
+                  {inMulti && <circle cx={cx} cy={cy} r={R + 3.5} fill="none" stroke="#7b5dcd" strokeWidth={2} />}
                   {st?.ring &&
-                    (ringPoints
-                      ? (
-                        <polygon points={ringPoints} fill='none' stroke={st.ring} strokeWidth={2.5} />
-                        )
-                      : (
-                        <circle cx={cx} cy={cy} r={R + 3.5} fill='none' stroke={st.ring} strokeWidth={2.5} />
-                        ))}
-                  {points
-                    ? (
-                      <polygon points={points} fill={color} stroke={bodyStroke} strokeWidth={selected ? 3 : 2} className='node-circle' />
-                      )
-                    : (
-                      <circle cx={cx} cy={cy} r={R} fill={color} stroke={bodyStroke} strokeWidth={selected ? 3 : 2} className='node-circle' />
-                      )}
-                  <text x={cx} y={cy + 5} className='node-text' fill={textFill} textAnchor='middle'>
+                    (ringPoints ? (
+                      <polygon points={ringPoints} fill="none" stroke={st.ring} strokeWidth={2.5} />
+                    ) : (
+                      <circle cx={cx} cy={cy} r={R + 3.5} fill="none" stroke={st.ring} strokeWidth={2.5} />
+                    ))}
+                  {points ? (
+                    <polygon
+                      points={points}
+                      fill={color}
+                      stroke={bodyStroke}
+                      strokeWidth={selected ? 3 : 2}
+                      className="node-circle"
+                    />
+                  ) : (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={R}
+                      fill={color}
+                      stroke={bodyStroke}
+                      strokeWidth={selected ? 3 : 2}
+                      className="node-circle"
+                    />
+                  )}
+                  <text x={cx} y={cy + 5} className="node-text" fill={textFill} textAnchor="middle">
                     {bodyText}
                   </text>
                   {badges.length > 0 && (
-                    <text x={cx + R - 2} y={cy - R + 4} className='node-badge'>
+                    <text x={cx + R - 2} y={cy - R + 4} className="node-badge">
                       {badges.join(' ')}
                     </text>
                   )}
-                  <circle cx={cx + R} cy={cy} r={9} className='node-port-hit' data-port={n.id} data-panel={panel} />
-                  <circle cx={cx + R} cy={cy} r={4.5} className='node-port' data-port={n.id} data-panel={panel} />
+                  <circle cx={cx + R} cy={cy} r={9} className="node-port-hit" data-port={n.id} data-panel={panel} />
+                  <circle cx={cx + R} cy={cy} r={4.5} className="node-port" data-port={n.id} data-panel={panel} />
                 </g>
               )
-            })
+            }),
           )}
           {marquee.current && (
             <rect
@@ -778,22 +828,26 @@ export function EditorCanvas ({ rule, sel, setSel, brush, newEdgeDirected, commi
               y={Math.min(marquee.current.y0, marquee.current.y1)}
               width={Math.abs(marquee.current.x1 - marquee.current.x0)}
               height={Math.abs(marquee.current.y1 - marquee.current.y0)}
-              className='marquee-rect'
+              className="marquee-rect"
             />
           )}
         </g>
       </svg>
-      <button className='ec-add-nac' title='Add a NAC , a forbidden pattern that blocks the rule when present' onClick={addNac}>
+      <button
+        className="ec-add-nac"
+        title="Add a NAC , a forbidden pattern that blocks the rule when present"
+        onClick={addNac}
+      >
         + NAC
       </button>
-      <div className='ec-zoom'>
-        <button title='Zoom out' onClick={() => zoomBy(1 / 1.25)}>
+      <div className="ec-zoom">
+        <button title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
           <Minus size={14} />
         </button>
-        <button title='Reset view' onClick={() => setView({ k: 1, x: 0, y: 0 })}>
+        <button title="Reset view" onClick={() => setView({ k: 1, x: 0, y: 0 })}>
           {Math.round(view.k * 100)}%
         </button>
-        <button title='Zoom in' onClick={() => zoomBy(1.25)}>
+        <button title="Zoom in" onClick={() => zoomBy(1.25)}>
           <Plus size={14} />
         </button>
       </div>

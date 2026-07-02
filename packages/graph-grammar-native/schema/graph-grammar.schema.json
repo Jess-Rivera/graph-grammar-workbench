@@ -21,13 +21,7 @@
       "$ref": "#/$defs/Graph"
     }
   },
-  "required": [
-    "id",
-    "name",
-    "rules",
-    "config",
-    "start"
-  ],
+  "required": ["id", "name", "rules", "config", "start"],
   "additionalProperties": false,
   "$defs": {
     "Rule": {
@@ -119,10 +113,7 @@
           }
         }
       },
-      "required": [
-        "nodes",
-        "edges"
-      ],
+      "required": ["nodes", "edges"],
       "additionalProperties": false
     },
     "PatternNode": {
@@ -163,11 +154,7 @@
           ]
         }
       },
-      "required": [
-        "id",
-        "label",
-        "props"
-      ],
+      "required": ["id", "label", "props"],
       "additionalProperties": {}
     },
     "__schema0": {
@@ -230,27 +217,12 @@
           ]
         }
       },
-      "required": [
-        "key",
-        "op"
-      ],
+      "required": ["key", "op"],
       "additionalProperties": false
     },
     "PredicateOp": {
       "type": "string",
-      "enum": [
-        "exists",
-        "absent",
-        "eq",
-        "neq",
-        "gt",
-        "gte",
-        "lt",
-        "lte",
-        "contains",
-        "regex",
-        "in"
-      ]
+      "enum": ["exists", "absent", "eq", "neq", "gt", "gte", "lt", "lte", "contains", "regex", "in"]
     },
     "PatternEdge": {
       "type": "object",
@@ -286,14 +258,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "id",
-        "source",
-        "target",
-        "label",
-        "props",
-        "directed"
-      ],
+      "required": ["id", "source", "target", "label", "props", "directed"],
       "additionalProperties": false
     },
     "__schema4": {
@@ -327,10 +292,7 @@
           }
         }
       },
-      "required": [
-        "nodes",
-        "edges"
-      ],
+      "required": ["nodes", "edges"],
       "additionalProperties": false
     },
     "RhsNode": {
@@ -371,11 +333,7 @@
           }
         }
       },
-      "required": [
-        "id",
-        "label",
-        "props"
-      ],
+      "required": ["id", "label", "props"],
       "additionalProperties": {}
     },
     "PropExpr": {
@@ -391,10 +349,7 @@
               "$ref": "#/$defs/PropValue"
             }
           },
-          "required": [
-            "kind",
-            "value"
-          ],
+          "required": ["kind", "value"],
           "additionalProperties": false
         },
         {
@@ -411,11 +366,7 @@
               "type": "string"
             }
           },
-          "required": [
-            "kind",
-            "from",
-            "key"
-          ],
+          "required": ["kind", "from", "key"],
           "additionalProperties": false
         },
         {
@@ -432,11 +383,7 @@
               "type": "number"
             }
           },
-          "required": [
-            "kind",
-            "min",
-            "max"
-          ],
+          "required": ["kind", "min", "max"],
           "additionalProperties": false
         },
         {
@@ -453,11 +400,7 @@
               "type": "number"
             }
           },
-          "required": [
-            "kind",
-            "min",
-            "max"
-          ],
+          "required": ["kind", "min", "max"],
           "additionalProperties": false
         },
         {
@@ -477,12 +420,7 @@
               "type": "number"
             }
           },
-          "required": [
-            "kind",
-            "from",
-            "key",
-            "by"
-          ],
+          "required": ["kind", "from", "key", "by"],
           "additionalProperties": false
         },
         {
@@ -493,9 +431,7 @@
               "const": "counter"
             }
           },
-          "required": [
-            "kind"
-          ],
+          "required": ["kind"],
           "additionalProperties": false
         }
       ]
@@ -541,14 +477,7 @@
           }
         }
       },
-      "required": [
-        "id",
-        "source",
-        "target",
-        "label",
-        "props",
-        "directed"
-      ],
+      "required": ["id", "source", "target", "label", "props", "directed"],
       "additionalProperties": false
     },
     "Morphism": {
@@ -561,10 +490,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "lhsNodeId",
-        "rhsNodeId"
-      ],
+      "required": ["lhsNodeId", "rhsNodeId"],
       "additionalProperties": false
     },
     "EmbeddingRule": {
@@ -607,19 +533,12 @@
           ]
         }
       },
-      "required": [
-        "lhsNodeId",
-        "strategy"
-      ],
+      "required": ["lhsNodeId", "strategy"],
       "additionalProperties": false
     },
     "EmbeddingStrategy": {
       "type": "string",
-      "enum": [
-        "remove",
-        "redirectToAll",
-        "redirectTo"
-      ]
+      "enum": ["remove", "redirectToAll", "redirectTo"]
     },
     "GrammarConfig": {
       "type": "object",
@@ -637,22 +556,12 @@
           "type": "number"
         }
       },
-      "required": [
-        "strategy",
-        "seed",
-        "maxSteps",
-        "maxNodes"
-      ],
+      "required": ["strategy", "seed", "maxSteps", "maxNodes"],
       "additionalProperties": false
     },
     "ApplicationStrategy": {
       "type": "string",
-      "enum": [
-        "random",
-        "priority",
-        "sequential",
-        "maximal"
-      ]
+      "enum": ["random", "priority", "sequential", "maximal"]
     },
     "Graph": {
       "type": "object",
@@ -670,10 +579,7 @@
           }
         }
       },
-      "required": [
-        "nodes",
-        "edges"
-      ],
+      "required": ["nodes", "edges"],
       "additionalProperties": false
     },
     "GNode": {
@@ -695,11 +601,7 @@
           "$ref": "#/$defs/__schema3"
         }
       },
-      "required": [
-        "id",
-        "label",
-        "props"
-      ],
+      "required": ["id", "label", "props"],
       "additionalProperties": {}
     },
     "GEdge": {
@@ -724,14 +626,7 @@
           "$ref": "#/$defs/__schema8"
         }
       },
-      "required": [
-        "id",
-        "source",
-        "target",
-        "label",
-        "props",
-        "directed"
-      ],
+      "required": ["id", "source", "target", "label", "props", "directed"],
       "additionalProperties": false
     }
   },

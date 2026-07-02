@@ -26,7 +26,23 @@ export { EXAMPLES, buildExample, type ExampleEntry } from 'graph-grammar/example
 
 // --- controller -------------------------------------------------------------
 export { AppState } from './state.ts'
-export type { AppEvent, AppSnapshot } from './state.ts'
+export type { AppEvent, AppSnapshot, LoadedModule, BatchRunSummary, BatchRunOptions } from './state.ts'
+
+// --- workbench settings (serialisable view/layout prefs) --------------------
+export {
+  defaultSettings,
+  clampSettings,
+  mergeSettings,
+  serializeSettings,
+  parseSettings,
+  FORCE_BOUNDS,
+} from './settings.ts'
+export type { WorkbenchSettings, ForceParams, ParseSettingsResult } from './settings.ts'
+export { LayoutSettings } from './components/controls/LayoutSettings.tsx'
+
+// --- multi-grammar composition (grammars as composable modules) -------------
+export { mergeGrammars } from './mergeGrammars.ts'
+export type { GrammarModule } from './mergeGrammars.ts'
 
 // --- undo/redo history (Zustand store + the controls component) -------------
 export { useHistory, type HistoryState, type HistoryEntry } from './history.ts'
@@ -52,4 +68,5 @@ export { StrategyConfig } from './components/controls/StrategyConfig.tsx'
 export { Stats } from './components/controls/Stats.tsx'
 export { ExampleGallery } from './components/controls/ExampleGallery.tsx'
 export type { ExampleGalleryProps } from './components/controls/ExampleGallery.tsx'
+export { ModulesSidebar } from './components/controls/ModulesSidebar.tsx'
 export { DataPanel } from './components/controls/DataPanel.tsx'

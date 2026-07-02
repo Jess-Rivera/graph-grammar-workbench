@@ -98,51 +98,92 @@ const P = {
 // ---------------------------------------------------------------------------
 export interface Bind {
   /** Local pattern id (unique within the scenario). */
-  id: string;
+  id: string
   /** Node label to match: a persistent entity ("Hero", "Villain", "Lack",
    *  "FalseHero", "Agent") or a pool fact ("CastChar", "CastItem", "CastPlace"). */
-  label: string;
+  label: string
   /** Selection predicates (e.g. role / relation / kind / cast flag). */
-  where?: PropPredicate[];
+  where?: PropPredicate[]
   /** slotName -> prop key on the bound node, copied onto the step's props. */
-  copy: Record<string, string>;
+  copy: Record<string, string>
   /** If true, the bound fact is removed from the pool once used. */
-  consume?: boolean;
+  consume?: boolean
   /** If set (and not consumed), add an edge step->fact with this label. */
-  link?: string;
+  link?: string
 }
 
 export interface Scenario {
   /** The function node label this realises (e.g. "Interdiction"). */
-  target: string;
+  target: string
   /** Prose template; {slot} placeholders are filled from the step's props. */
-  text: string;
+  text: string
   /** Relative weight among variants for the same target. */
-  weight?: number;
+  weight?: number
   /** World facts to bind and copy into slots. */
-  binds?: Bind[];
+  binds?: Bind[]
   /** Negative conditions: this variant only fires when NONE of these match.
    *  (label + optional where; only the shape is used.) Lets a variant be gated,
    *  e.g. a bare-handed victory that requires "no Agent present". */
-  forbid?: Array<{ label: string; where?: PropPredicate[] }>;
+  forbid?: Array<{ label: string; where?: PropPredicate[] }>
 }
 
 // -- Bind helpers (the documented menu the scenarios draw from). -------------
 // Entity references: copy a persistent entity's concrete (cast) identity into
 // slots. They require `cast: true`, so casting always runs before a step that
 // names the entity.
-const refHero = (): Bind => ({ id: '_hero', label: 'Hero', where: [{ key: 'cast', op: 'eq', value: true }], copy: { hero: 'name', heroEpithet: 'epithet' } })
-const refVillain = (): Bind => ({ id: '_vil', label: 'Villain', where: [{ key: 'cast', op: 'eq', value: true }], copy: { villain: 'name', villainEpithet: 'epithet' } })
-const refPrincess = (): Bind => ({ id: '_lack', label: 'Lack', where: [{ key: 'cast', op: 'eq', value: true }], copy: { princess: 'of', princessEpithet: 'victimEpithet', princessRelation: 'victimRelation' } })
-const refRival = (): Bind => ({ id: '_riv', label: 'FalseHero', where: [{ key: 'cast', op: 'eq', value: true }], copy: { rival: 'name', rivalEpithet: 'epithet' } })
-const refAgent = (): Bind => ({ id: '_ag', label: 'Agent', where: [{ key: 'cast', op: 'eq', value: true }], copy: { agent: 'name', agentEpithet: 'epithet' } })
+const refHero = (): Bind => ({
+  id: '_hero',
+  label: 'Hero',
+  where: [{ key: 'cast', op: 'eq', value: true }],
+  copy: { hero: 'name', heroEpithet: 'epithet' },
+})
+const refVillain = (): Bind => ({
+  id: '_vil',
+  label: 'Villain',
+  where: [{ key: 'cast', op: 'eq', value: true }],
+  copy: { villain: 'name', villainEpithet: 'epithet' },
+})
+const refPrincess = (): Bind => ({
+  id: '_lack',
+  label: 'Lack',
+  where: [{ key: 'cast', op: 'eq', value: true }],
+  copy: { princess: 'of', princessEpithet: 'victimEpithet', princessRelation: 'victimRelation' },
+})
+const refRival = (): Bind => ({
+  id: '_riv',
+  label: 'FalseHero',
+  where: [{ key: 'cast', op: 'eq', value: true }],
+  copy: { rival: 'name', rivalEpithet: 'epithet' },
+})
+const refAgent = (): Bind => ({
+  id: '_ag',
+  label: 'Agent',
+  where: [{ key: 'cast', op: 'eq', value: true }],
+  copy: { agent: 'name', agentEpithet: 'epithet' },
+})
 
 // Relationship-gated entity refs: like refVillain/refRival, but only match when
 // the entity carries a specific social-web `bondType` (set at casting). A prose
 // variant that uses one only fires when that tie was drawn , so the wording can
 // bake the relationship in ("who had long coveted her", "the hero's brother").
-const refVillainBond = (kind: string): Bind => ({ id: '_vil', label: 'Villain', where: [{ key: 'cast', op: 'eq', value: true }, { key: 'bondType', op: 'eq', value: kind }], copy: { villain: 'name', villainEpithet: 'epithet' } })
-const refRivalBond = (kind: string): Bind => ({ id: '_riv', label: 'FalseHero', where: [{ key: 'cast', op: 'eq', value: true }, { key: 'bondType', op: 'eq', value: kind }], copy: { rival: 'name', rivalEpithet: 'epithet' } })
+const refVillainBond = (kind: string): Bind => ({
+  id: '_vil',
+  label: 'Villain',
+  where: [
+    { key: 'cast', op: 'eq', value: true },
+    { key: 'bondType', op: 'eq', value: kind },
+  ],
+  copy: { villain: 'name', villainEpithet: 'epithet' },
+})
+const refRivalBond = (kind: string): Bind => ({
+  id: '_riv',
+  label: 'FalseHero',
+  where: [
+    { key: 'cast', op: 'eq', value: true },
+    { key: 'bondType', op: 'eq', value: kind },
+  ],
+  copy: { rival: 'name', rivalEpithet: 'epithet' },
+})
 
 // Itinerary-stop refs: name one of the four cast journey stops (home, gateway,
 // wilds, lair) , see the Location-casting rules. They are NOT consumed (a stop
@@ -151,7 +192,10 @@ const refRivalBond = (kind: string): Bind => ({ id: '_riv', label: 'FalseHero', 
 const stopBind = (role: string, link?: string): Bind => ({
   id: `_${role}`,
   label: 'Location',
-  where: [{ key: 'role', op: 'eq', value: role }, { key: 'cast', op: 'eq', value: true }],
+  where: [
+    { key: 'role', op: 'eq', value: role },
+    { key: 'cast', op: 'eq', value: true },
+  ],
   copy: { [role]: 'name', [`${role}Epithet`]: 'epithet' },
   ...(link ? { link } : {}),
 })
@@ -162,22 +206,28 @@ const refLair = (link?: string): Bind => stopBind('lair', link)
 
 /** Pull in (and consume) a minor character by role and/or relation-to-hero.
  *  Exposes slots {slot}, {slot}Epithet, {slot}Relation. */
-function bindMinor (slot: string, opts: { roles?: string[]; relations?: string[] } = {}): Bind {
+function bindMinor(slot: string, opts: { roles?: string[]; relations?: string[] } = {}): Bind {
   const where: PropPredicate[] = []
   if (opts.roles) where.push({ key: 'role', op: 'in', value: opts.roles })
   if (opts.relations) where.push({ key: 'relation', op: 'in', value: opts.relations })
-  return { id: `c_${slot}`, label: 'CastChar', where, copy: { [slot]: 'name', [`${slot}Epithet`]: 'epithet', [`${slot}Relation`]: 'relation' }, consume: true }
+  return {
+    id: `c_${slot}`,
+    label: 'CastChar',
+    where,
+    copy: { [slot]: 'name', [`${slot}Epithet`]: 'epithet', [`${slot}Relation`]: 'relation' },
+    consume: true,
+  }
 }
 
 /** Pull in a place by kind. Exposes {slot}, {slot}Epithet. Not consumed (places
  *  can recur). */
-function bindPlace (slot: string, kinds?: string[]): Bind {
+function bindPlace(slot: string, kinds?: string[]): Bind {
   const where: PropPredicate[] = kinds ? [{ key: 'kind', op: 'in', value: kinds }] : []
   return { id: `p_${slot}`, label: 'CastPlace', where, copy: { [slot]: 'name', [`${slot}Epithet`]: 'epithet' } }
 }
 
 /** Pull in (and by default consume) an item by kind. Exposes {slot}, {slot}Epithet. */
-function bindItem (slot: string, kinds?: string[], consume = true): Bind {
+function bindItem(slot: string, kinds?: string[], consume = true): Bind {
   const where: PropPredicate[] = kinds ? [{ key: 'kind', op: 'in', value: kinds }] : []
   return { id: `i_${slot}`, label: 'CastItem', where, copy: { [slot]: 'name', [`${slot}Epithet`]: 'epithet' }, consume }
 }
@@ -189,7 +239,7 @@ function bindItem (slot: string, kinds?: string[], consume = true): Bind {
 //   NAC  = the Tale frontier (so this can only fire AFTER pass 1 completes).
 //   embedding = remove every consumed fact from the pool.
 // ---------------------------------------------------------------------------
-function flesh (scn: Scenario, ord: number): Rule {
+function flesh(scn: Scenario, ord: number): Rule {
   const T = 't0'
   const lhsNodes = [pn(T, scn.target, { predicates: [{ key: 'text', op: 'absent' }] })]
   const setProps: Record<string, PropExpr> = { text: lit(scn.text), fleshed: lit(true) }
@@ -212,8 +262,10 @@ function flesh (scn: Scenario, ord: number): Rule {
   // NAC: the Tale frontier (pass-2 gate) plus any author-declared `forbid`
   // conditions. Each NAC pattern is matched globally (engine.nacBlocked), so a
   // single forbidden node anywhere blocks the variant.
-  const nac = [{ nodes: [pn('_tale', 'Tale')], edges: [] }];
-  (scn.forbid ?? []).forEach((f, k) => nac.push({ nodes: [pn(`_no${k}`, f.label, { predicates: f.where })], edges: [] }))
+  const nac = [{ nodes: [pn('_tale', 'Tale')], edges: [] }]
+  ;(scn.forbid ?? []).forEach((f, k) =>
+    nac.push({ nodes: [pn(`_no${k}`, f.label, { predicates: f.where })], edges: [] }),
+  )
 
   return rule({
     name: `✎ ${scn.target} · v${ord}`,
@@ -234,7 +286,12 @@ function flesh (scn: Scenario, ord: number): Rule {
 // are kept disjoint from minor roles (elder/commoner/…) so the two never starve
 // each other.
 // ===========================================================================
-interface CastCharSpec { name: string; role: string; relation: string; epithet: string; }
+interface CastCharSpec {
+  name: string
+  role: string
+  relation: string
+  epithet: string
+}
 const CAST_CHARS: CastCharSpec[] = [
   // -- protagonists (consumed by hero-casting) --
   { name: 'Ivan', role: 'hero', relation: 'self', epithet: 'the youngest son' },
@@ -268,7 +325,11 @@ const CAST_CHARS: CastCharSpec[] = [
   { name: 'the village priest', role: 'priest', relation: 'none', epithet: 'who tends the shrine' },
 ]
 
-interface CastItemSpec { name: string; kind: string; epithet: string; }
+interface CastItemSpec {
+  name: string
+  kind: string
+  epithet: string
+}
 const CAST_ITEMS: CastItemSpec[] = [
   { name: 'a firebird feather', kind: 'talisman', epithet: 'that burns without heat' },
   { name: 'an enchanted ring', kind: 'talisman', epithet: 'warm to a true hand' },
@@ -281,7 +342,11 @@ const CAST_ITEMS: CastItemSpec[] = [
   { name: 'a flying carpet', kind: 'tool', epithet: 'woven in Samarkand' },
 ]
 
-interface CastPlaceSpec { name: string; kind: string; epithet: string; }
+interface CastPlaceSpec {
+  name: string
+  kind: string
+  epithet: string
+}
 // Kinds map onto the four journey roles cast by the Location rules:
 //   home → village · gateway → gate/bridge · wilds → forest/river/field · lair → cave/mountain.
 // The rest (shrine/well/hall) and the spare gate stay in the pool for decorative
@@ -313,37 +378,172 @@ const CAST_PLACES: CastPlaceSpec[] = [
 // (Authored in the voice of a village chronicler.)
 const PREP_SCENARIOS: Scenario[] = [
   // α , Initial situation. refHero (+ optionally the home stop). No villain yet.
-  { target: 'InitialSituation', weight: 3, text: 'In {home}, {homeEpithet}, lived {hero}, {heroEpithet}, in a low house with the forest at its back.', binds: [refHero(), refHome()] },
-  { target: 'InitialSituation', weight: 2, text: 'At {home}, {homeEpithet}, dwelt {hero}, {heroEpithet}, who asked little of the wide world.', binds: [refHero(), refHome()] },
-  { target: 'InitialSituation', weight: 2, text: 'In a kingdom beyond thrice-nine lands lived {hero}, {heroEpithet}, in a low house at the edge of the village.', binds: [refHero()] },
-  { target: 'InitialSituation', weight: 2, text: 'Once, where the river bends and the forest leans close, there dwelt {hero}, {heroEpithet}.', binds: [refHero()] },
-  { target: 'InitialSituation', weight: 2, text: 'In a certain village, neither near nor far, {hero} kept the household and asked little of the wide world.', binds: [refHero()] },
-  { target: 'InitialSituation', weight: 1, text: '{hero}, {heroEpithet}, was raised on black bread and old songs, and knew every path the geese took.', binds: [refHero()] },
-  { target: 'InitialSituation', weight: 2, text: 'There once lived {hero}, and the cottage was warm and the gate was barred, and no sorrow had yet found the door.', binds: [refHero()] },
+  {
+    target: 'InitialSituation',
+    weight: 3,
+    text: 'In {home}, {homeEpithet}, lived {hero}, {heroEpithet}, in a low house with the forest at its back.',
+    binds: [refHero(), refHome()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 2,
+    text: 'At {home}, {homeEpithet}, dwelt {hero}, {heroEpithet}, who asked little of the wide world.',
+    binds: [refHero(), refHome()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 2,
+    text: 'In a kingdom beyond thrice-nine lands lived {hero}, {heroEpithet}, in a low house at the edge of the village.',
+    binds: [refHero()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 2,
+    text: 'Once, where the river bends and the forest leans close, there dwelt {hero}, {heroEpithet}.',
+    binds: [refHero()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 2,
+    text: 'In a certain village, neither near nor far, {hero} kept the household and asked little of the wide world.',
+    binds: [refHero()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 1,
+    text: '{hero}, {heroEpithet}, was raised on black bread and old songs, and knew every path the geese took.',
+    binds: [refHero()],
+  },
+  {
+    target: 'InitialSituation',
+    weight: 2,
+    text: 'There once lived {hero}, and the cottage was warm and the gate was barred, and no sorrow had yet found the door.',
+    binds: [refHero()],
+  },
 
   // β , Absentation (succession): the elder's RELATION to the hero decides who leaves/dies.
-  { target: 'Absentation', weight: 3, text: "When the snows came, {hero}'s {elderRelation}, {elder}, {elderEpithet}, took to bed, and by spring lay still beneath the rowan.", binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['grandmother', 'grandfather'] })] },
-  { target: 'Absentation', weight: 3, text: "{hero}'s {elderRelation}, {elder}, saddled the grey horse at dawn and rode off beyond the fields, and the gate stood open behind.", binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['father'] })] },
-  { target: 'Absentation', weight: 2, text: "A summons came from the prince, and {hero}'s {elderRelation}, {elder}, {elderEpithet}, went to answer it, leaving the house in younger hands.", binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['father', 'mother'] })] },
-  { target: 'Absentation', weight: 2, text: "One morning {hero}'s {elderRelation}, {elder}, {elderEpithet}, was simply gone, and the cell by the wood stood cold.", binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['mentor'] })] },
-  { target: 'Absentation', weight: 2, text: "Then {hero}'s {elderRelation}, {elder}, kissed the children's heads, spoke a last blessing, and passed before the candle guttered out.", binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['mother', 'grandmother'] })] },
-  { target: 'Absentation', weight: 1, text: "The elders rode out to the fair three days' travel away, and the household was left to mind itself.", binds: [refHero()] },
+  {
+    target: 'Absentation',
+    weight: 3,
+    text: "When the snows came, {hero}'s {elderRelation}, {elder}, {elderEpithet}, took to bed, and by spring lay still beneath the rowan.",
+    binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['grandmother', 'grandfather'] })],
+  },
+  {
+    target: 'Absentation',
+    weight: 3,
+    text: "{hero}'s {elderRelation}, {elder}, saddled the grey horse at dawn and rode off beyond the fields, and the gate stood open behind.",
+    binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['father'] })],
+  },
+  {
+    target: 'Absentation',
+    weight: 2,
+    text: "A summons came from the prince, and {hero}'s {elderRelation}, {elder}, {elderEpithet}, went to answer it, leaving the house in younger hands.",
+    binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['father', 'mother'] })],
+  },
+  {
+    target: 'Absentation',
+    weight: 2,
+    text: "One morning {hero}'s {elderRelation}, {elder}, {elderEpithet}, was simply gone, and the cell by the wood stood cold.",
+    binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['mentor'] })],
+  },
+  {
+    target: 'Absentation',
+    weight: 2,
+    text: "Then {hero}'s {elderRelation}, {elder}, kissed the children's heads, spoke a last blessing, and passed before the candle guttered out.",
+    binds: [refHero(), bindMinor('elder', { roles: ['elder'], relations: ['mother', 'grandmother'] })],
+  },
+  {
+    target: 'Absentation',
+    weight: 1,
+    text: "The elders rode out to the fair three days' travel away, and the household was left to mind itself.",
+    binds: [refHero()],
+  },
 
   // γ/δ , Interdiction & its violation (hand-authored breaches).
-  { target: 'Interdiction', weight: 3, text: 'Bar the gate of {place} at nightfall and on no account open it, they warned {who}, {whoEpithet} , yet {who} left it swinging in the dark.', binds: [refHero(), bindMinor('who', { roles: ['guardian'] }), bindPlace('place', ['gate'])] },
-  { target: 'Interdiction', weight: 3, text: 'Never lay a hand on {item} that guards {place}, the old folk said , but {who}, {whoEpithet}, reached out and lifted it from its place.', binds: [refHero(), bindMinor('who', { roles: ['priest'] }), bindItem('item', ['relic', 'talisman']), bindPlace('place', ['shrine'])] },
-  { target: 'Interdiction', weight: 2, text: '{item} on the threshold of {place} was set aside for the old gods, and not to be touched , yet hungry {who} ate of it before the lamps were lit.', binds: [refHero(), bindMinor('who', { roles: ['commoner'] }), bindItem('item', ['food']), bindPlace('place', ['shrine'])] },
-  { target: 'Interdiction', weight: 2, text: 'Draw no water from {place} after dark and leave the cover stone in its place, {who} was told , but {who}, {whoEpithet}, rolled the stone aside all the same.', binds: [refHero(), bindMinor('who', { roles: ['guardian'] }), bindPlace('place', ['well'])] },
-  { target: 'Interdiction', weight: 2, text: 'Keep the door of {place} fast against the night and answer no knock, warned the elders , but {who} slid the bolt back to listen at the crack.', binds: [refHero(), bindMinor('who', { roles: ['commoner'] }), bindPlace('place', ['hall'])] },
-  { target: 'Interdiction', weight: 1, text: 'There was one rule above all: bar the gate at dusk. That night the gate was left unbarred, and the dark came leaning in.', binds: [refHero()] },
+  {
+    target: 'Interdiction',
+    weight: 3,
+    text: 'Bar the gate of {place} at nightfall and on no account open it, they warned {who}, {whoEpithet} , yet {who} left it swinging in the dark.',
+    binds: [refHero(), bindMinor('who', { roles: ['guardian'] }), bindPlace('place', ['gate'])],
+  },
+  {
+    target: 'Interdiction',
+    weight: 3,
+    text: 'Never lay a hand on {item} that guards {place}, the old folk said , but {who}, {whoEpithet}, reached out and lifted it from its place.',
+    binds: [
+      refHero(),
+      bindMinor('who', { roles: ['priest'] }),
+      bindItem('item', ['relic', 'talisman']),
+      bindPlace('place', ['shrine']),
+    ],
+  },
+  {
+    target: 'Interdiction',
+    weight: 2,
+    text: '{item} on the threshold of {place} was set aside for the old gods, and not to be touched , yet hungry {who} ate of it before the lamps were lit.',
+    binds: [
+      refHero(),
+      bindMinor('who', { roles: ['commoner'] }),
+      bindItem('item', ['food']),
+      bindPlace('place', ['shrine']),
+    ],
+  },
+  {
+    target: 'Interdiction',
+    weight: 2,
+    text: 'Draw no water from {place} after dark and leave the cover stone in its place, {who} was told , but {who}, {whoEpithet}, rolled the stone aside all the same.',
+    binds: [refHero(), bindMinor('who', { roles: ['guardian'] }), bindPlace('place', ['well'])],
+  },
+  {
+    target: 'Interdiction',
+    weight: 2,
+    text: 'Keep the door of {place} fast against the night and answer no knock, warned the elders , but {who} slid the bolt back to listen at the crack.',
+    binds: [refHero(), bindMinor('who', { roles: ['commoner'] }), bindPlace('place', ['hall'])],
+  },
+  {
+    target: 'Interdiction',
+    weight: 1,
+    text: 'There was one rule above all: bar the gate at dusk. That night the gate was left unbarred, and the dark came leaning in.',
+    binds: [refHero()],
+  },
 
   // ε , Reconnaissance: the villain first appears, scouting (down from its lair).
-  { target: 'Reconnaissance', weight: 3, text: 'Down from {lair}, {lairEpithet}, came {villain}, {villainEpithet}, scouting the edge of the fields and asking what the household guarded.', binds: [refVillain(), refLair()] },
-  { target: 'Reconnaissance', weight: 2, text: 'Then {villain}, {villainEpithet}, came scouting to the edge of the fields, asking after the household and what it guarded.', binds: [refVillain()] },
-  { target: 'Reconnaissance', weight: 2, text: 'By {place} a stranger lingered, and it was {villain}, {villainEpithet}, counting the windows and listening for whose breath slept where.', binds: [refVillain(), bindPlace('place', ['bridge', 'gate', 'well'])] },
-  { target: 'Reconnaissance', weight: 2, text: '{villain}, {villainEpithet}, circled the village three times in the shape of a crow, marking the door left open and the hearth left untended.', binds: [refVillain()] },
-  { target: 'Reconnaissance', weight: 2, text: 'A cold wind came down from {place}, and on it rode {villain}, {villainEpithet}, sniffing out the dearest thing the house held.', binds: [refVillain(), bindPlace('place', ['forest', 'cave', 'river'])] },
-  { target: 'Reconnaissance', weight: 1, text: '{villain} watched from the treeline until the last candle died, learning the ways of the house and who would be alone.', binds: [refVillain()] },
+  {
+    target: 'Reconnaissance',
+    weight: 3,
+    text: 'Down from {lair}, {lairEpithet}, came {villain}, {villainEpithet}, scouting the edge of the fields and asking what the household guarded.',
+    binds: [refVillain(), refLair()],
+  },
+  {
+    target: 'Reconnaissance',
+    weight: 2,
+    text: 'Then {villain}, {villainEpithet}, came scouting to the edge of the fields, asking after the household and what it guarded.',
+    binds: [refVillain()],
+  },
+  {
+    target: 'Reconnaissance',
+    weight: 2,
+    text: 'By {place} a stranger lingered, and it was {villain}, {villainEpithet}, counting the windows and listening for whose breath slept where.',
+    binds: [refVillain(), bindPlace('place', ['bridge', 'gate', 'well'])],
+  },
+  {
+    target: 'Reconnaissance',
+    weight: 2,
+    text: '{villain}, {villainEpithet}, circled the village three times in the shape of a crow, marking the door left open and the hearth left untended.',
+    binds: [refVillain()],
+  },
+  {
+    target: 'Reconnaissance',
+    weight: 2,
+    text: 'A cold wind came down from {place}, and on it rode {villain}, {villainEpithet}, sniffing out the dearest thing the house held.',
+    binds: [refVillain(), bindPlace('place', ['forest', 'cave', 'river'])],
+  },
+  {
+    target: 'Reconnaissance',
+    weight: 1,
+    text: '{villain} watched from the treeline until the last candle died, learning the ways of the house and who would be alone.',
+    binds: [refVillain()],
+  },
 ]
 
 // --- COMPLICATION: A villainy · B mediation · C counteraction · ↑ departure ---
@@ -352,147 +552,590 @@ const COMPLICATION_SCENARIOS: Scenario[] = [
   // A , Villainy: the inciting harm. The taken one is borne off to the lair.
   // Generic variants forbid a villain that carries a social-web bondType, so the
   // relationship-gated variants below win whenever such a tie was drawn.
-  { target: 'Villainy', weight: 2, text: 'While the household slept {villain}, {villainEpithet}, came on a black wind, snatched up {princess}, {princessEpithet}, and bore her away to {lair}, beyond the thrice-ninth land.', binds: [refVillain(), refPrincess(), refLair('traverses')], forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }] },
-  { target: 'Villainy', text: "At the grey hour before dawn {villain} broke the bolts of the house and carried off {princess}, {hero}'s {princessRelation}, {princessEpithet}, away to {lair}, from which none return.", binds: [refVillain(), refHero(), refPrincess(), refLair('traverses')], forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }] },
-  { target: 'Villainy', text: 'Out of the whirlwind came {villain}, {villainEpithet}, and where {princess}, {princessEpithet}, had stood there was only a cold print in the dust , she was gone to {lair}.', binds: [refVillain(), refPrincess(), refLair('traverses')], forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }] },
+  {
+    target: 'Villainy',
+    weight: 2,
+    text: 'While the household slept {villain}, {villainEpithet}, came on a black wind, snatched up {princess}, {princessEpithet}, and bore her away to {lair}, beyond the thrice-ninth land.',
+    binds: [refVillain(), refPrincess(), refLair('traverses')],
+    forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
+  {
+    target: 'Villainy',
+    text: "At the grey hour before dawn {villain} broke the bolts of the house and carried off {princess}, {hero}'s {princessRelation}, {princessEpithet}, away to {lair}, from which none return.",
+    binds: [refVillain(), refHero(), refPrincess(), refLair('traverses')],
+    forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
+  {
+    target: 'Villainy',
+    text: 'Out of the whirlwind came {villain}, {villainEpithet}, and where {princess}, {princessEpithet}, had stood there was only a cold print in the dust , she was gone to {lair}.',
+    binds: [refVillain(), refPrincess(), refLair('traverses')],
+    forbid: [{ label: 'Villain', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
   // Relationship-gated: the villain's tie to the taken one becomes the motive.
-  { target: 'Villainy', weight: 2, text: '{villain}, who had long coveted {princess}, {princessEpithet}, swept down like a storm-cloud and bore her off to {lair}.', binds: [refVillainBond('covets'), refPrincess(), refLair('traverses')] },
-  { target: 'Villainy', weight: 2, text: '{villain}, who claimed {princess} by an old and bitter bargain, came for her at last and carried her to {lair}.', binds: [refVillainBond('claims'), refPrincess(), refLair('traverses')] },
-  { target: 'Villainy', weight: 2, text: "{villain}, {princess}'s own faithless kin, stole her from the very threshold and shut her away in {lair}.", binds: [refVillainBond('kin'), refPrincess(), refLair('traverses')] },
+  {
+    target: 'Villainy',
+    weight: 2,
+    text: '{villain}, who had long coveted {princess}, {princessEpithet}, swept down like a storm-cloud and bore her off to {lair}.',
+    binds: [refVillainBond('covets'), refPrincess(), refLair('traverses')],
+  },
+  {
+    target: 'Villainy',
+    weight: 2,
+    text: '{villain}, who claimed {princess} by an old and bitter bargain, came for her at last and carried her to {lair}.',
+    binds: [refVillainBond('claims'), refPrincess(), refLair('traverses')],
+  },
+  {
+    target: 'Villainy',
+    weight: 2,
+    text: "{villain}, {princess}'s own faithless kin, stole her from the very threshold and shut her away in {lair}.",
+    binds: [refVillainBond('kin'), refPrincess(), refLair('traverses')],
+  },
 
   // B , Mediation: the misfortune is made known; the hero is dispatched.
-  { target: 'Mediation', weight: 2, text: 'The cry went up through the land, and {hero}, {heroEpithet}, heard it and knew the loss was his own to mend.', binds: [refHero()] },
-  { target: 'Mediation', text: 'Out of the dark came {messenger}, {messengerEpithet}, breathless and torn, who fell at the feet of {hero} and told him all that had befallen.', binds: [refHero(), bindMinor('messenger', { roles: ['commoner', 'guardian', 'priest'] })] },
-  { target: 'Mediation', weight: 2, text: '{messenger}, {messengerEpithet}, came riding with the bitter news, and {hero}, {heroEpithet}, rose from the bench the moment he had heard it.', binds: [refHero(), bindMinor('messenger', { roles: ['commoner', 'guardian', 'priest'] })] },
-  { target: 'Mediation', text: 'Word of {princess}, {princessEpithet}, and her stealing-away reached {hero}, and his heart turned to stone and fire at once.', binds: [refHero(), refPrincess()] },
-  { target: 'Mediation', text: 'They sent for {hero}, {heroEpithet}, from the far end of the kingdom, saying that none but he could set the wrong to rights.', binds: [refHero()] },
+  {
+    target: 'Mediation',
+    weight: 2,
+    text: 'The cry went up through the land, and {hero}, {heroEpithet}, heard it and knew the loss was his own to mend.',
+    binds: [refHero()],
+  },
+  {
+    target: 'Mediation',
+    text: 'Out of the dark came {messenger}, {messengerEpithet}, breathless and torn, who fell at the feet of {hero} and told him all that had befallen.',
+    binds: [refHero(), bindMinor('messenger', { roles: ['commoner', 'guardian', 'priest'] })],
+  },
+  {
+    target: 'Mediation',
+    weight: 2,
+    text: '{messenger}, {messengerEpithet}, came riding with the bitter news, and {hero}, {heroEpithet}, rose from the bench the moment he had heard it.',
+    binds: [refHero(), bindMinor('messenger', { roles: ['commoner', 'guardian', 'priest'] })],
+  },
+  {
+    target: 'Mediation',
+    text: 'Word of {princess}, {princessEpithet}, and her stealing-away reached {hero}, and his heart turned to stone and fire at once.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Mediation',
+    text: 'They sent for {hero}, {heroEpithet}, from the far end of the kingdom, saying that none but he could set the wrong to rights.',
+    binds: [refHero()],
+  },
 
   // C , Counteraction: the hero resolves to go.
-  { target: 'Counteraction', weight: 2, text: '{hero}, {heroEpithet}, struck the table with his fist and swore he would not eat bread nor sleep beneath a roof until the wrong was undone.', binds: [refHero()] },
-  { target: 'Counteraction', text: 'Then {hero} bowed to the four corners of the world and vowed aloud to bring back {princess}, {princessEpithet}, or never to return at all.', binds: [refHero(), refPrincess()] },
-  { target: 'Counteraction', weight: 2, text: '"Better my head should fall than that I sit idle," said {hero}, {heroEpithet}, and so he resolved to go.', binds: [refHero()] },
-  { target: 'Counteraction', text: '{hero}, {heroEpithet}, girded himself in silence, for he had set his heart on the road and no word could turn him from it.', binds: [refHero()] },
-  { target: 'Counteraction', text: 'Let the way be long as it likes, swore {hero}, he would walk it to the end and bring {princess}, {princessEpithet}, home again.', binds: [refHero(), refPrincess()] },
+  {
+    target: 'Counteraction',
+    weight: 2,
+    text: '{hero}, {heroEpithet}, struck the table with his fist and swore he would not eat bread nor sleep beneath a roof until the wrong was undone.',
+    binds: [refHero()],
+  },
+  {
+    target: 'Counteraction',
+    text: 'Then {hero} bowed to the four corners of the world and vowed aloud to bring back {princess}, {princessEpithet}, or never to return at all.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Counteraction',
+    weight: 2,
+    text: '"Better my head should fall than that I sit idle," said {hero}, {heroEpithet}, and so he resolved to go.',
+    binds: [refHero()],
+  },
+  {
+    target: 'Counteraction',
+    text: '{hero}, {heroEpithet}, girded himself in silence, for he had set his heart on the road and no word could turn him from it.',
+    binds: [refHero()],
+  },
+  {
+    target: 'Counteraction',
+    text: 'Let the way be long as it likes, swore {hero}, he would walk it to the end and bring {princess}, {princessEpithet}, home again.',
+    binds: [refHero(), refPrincess()],
+  },
 
   // ↑ , Departure: the hero leaves home (the first leg, home → gateway).
-  { target: 'Departure', weight: 2, text: 'At first light {hero}, {heroEpithet}, bowed to {home} and rode out by {gateway}, {gatewayEpithet}, into the open road.', binds: [refHero(), refHome(), refGateway('traverses')] },
-  { target: 'Departure', text: '{hero} passed out through {gateway}, {gatewayEpithet}, and turned his face toward the unknown, and {home} sank below the rim of the world behind him.', binds: [refHero(), refHome(), refGateway('traverses')] },
-  { target: 'Departure', weight: 2, text: 'So {hero}, {heroEpithet}, left {home} and took the road past {gateway}, where no traveller had told the way.', binds: [refHero(), refHome(), refGateway('traverses')] },
-  { target: 'Departure', text: 'Without a backward glance {hero} crossed {gateway}, {gatewayEpithet}, and went on into the wide and roadless world.', binds: [refHero(), refGateway('traverses')] },
+  {
+    target: 'Departure',
+    weight: 2,
+    text: 'At first light {hero}, {heroEpithet}, bowed to {home} and rode out by {gateway}, {gatewayEpithet}, into the open road.',
+    binds: [refHero(), refHome(), refGateway('traverses')],
+  },
+  {
+    target: 'Departure',
+    text: '{hero} passed out through {gateway}, {gatewayEpithet}, and turned his face toward the unknown, and {home} sank below the rim of the world behind him.',
+    binds: [refHero(), refHome(), refGateway('traverses')],
+  },
+  {
+    target: 'Departure',
+    weight: 2,
+    text: 'So {hero}, {heroEpithet}, left {home} and took the road past {gateway}, where no traveller had told the way.',
+    binds: [refHero(), refHome(), refGateway('traverses')],
+  },
+  {
+    target: 'Departure',
+    text: 'Without a backward glance {hero} crossed {gateway}, {gatewayEpithet}, and went on into the wide and roadless world.',
+    binds: [refHero(), refGateway('traverses')],
+  },
 ]
 
 // --- TRIALS: F receipt · G guidance · H struggle · J victory · M/N task ---
 // (Authored in the voice of a wandering minstrel.)
 const TRIALS_SCENARIOS: Scenario[] = [
   // F , Receipt of the magical agent (the donor sequence). Every variant names the agent.
-  { target: 'ReceiveAgent', weight: 1, text: "By a crooked road {hero} came on {donor}, {donorEpithet}, who said, 'Feed me, warm me, speak me kindly,' and, being well served, pressed {agent}, {agentEpithet}, into the hero's hand.", binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder'] })] },
-  { target: 'ReceiveAgent', weight: 1, text: '{donor}, {donorEpithet}, set three riddles before {hero}, and when each was answered true gave over {agent}, {agentEpithet}, won by wit and not by chance.', binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder', 'priest'] })] },
-  { target: 'ReceiveAgent', weight: 1, text: 'An old crone barred the way until {hero} swept her hut and tended her fire; only then did she yield {agent}, {agentEpithet}, from beneath the stove.', binds: [refHero(), refAgent()] },
-  { target: 'ReceiveAgent', weight: 1, text: '{hero} drew a thorn from the paw of a grey beast on the road, and in thanks it bore back {agent}, {agentEpithet}, in its jaws.', binds: [refHero(), refAgent()] },
-  { target: 'ReceiveAgent', weight: 1, text: '{donor}, {donorEpithet}, watched how {hero} shared the last crust with a stranger, and so judged the hero worthy of {agent}, {agentEpithet}.', binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['commoner', 'elder'] })] },
-  { target: 'ReceiveAgent', weight: 1, text: 'Deep in a smoking forge {hero} laboured a year and a day for {donor}, {donorEpithet}, and at the term was paid not in coin but in {agent}, {agentEpithet}.', binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder', 'commoner'] })] },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: "By a crooked road {hero} came on {donor}, {donorEpithet}, who said, 'Feed me, warm me, speak me kindly,' and, being well served, pressed {agent}, {agentEpithet}, into the hero's hand.",
+    binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder'] })],
+  },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: '{donor}, {donorEpithet}, set three riddles before {hero}, and when each was answered true gave over {agent}, {agentEpithet}, won by wit and not by chance.',
+    binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder', 'priest'] })],
+  },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: 'An old crone barred the way until {hero} swept her hut and tended her fire; only then did she yield {agent}, {agentEpithet}, from beneath the stove.',
+    binds: [refHero(), refAgent()],
+  },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: '{hero} drew a thorn from the paw of a grey beast on the road, and in thanks it bore back {agent}, {agentEpithet}, in its jaws.',
+    binds: [refHero(), refAgent()],
+  },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: '{donor}, {donorEpithet}, watched how {hero} shared the last crust with a stranger, and so judged the hero worthy of {agent}, {agentEpithet}.',
+    binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['commoner', 'elder'] })],
+  },
+  {
+    target: 'ReceiveAgent',
+    weight: 1,
+    text: 'Deep in a smoking forge {hero} laboured a year and a day for {donor}, {donorEpithet}, and at the term was paid not in coin but in {agent}, {agentEpithet}.',
+    binds: [refHero(), refAgent(), bindMinor('donor', { roles: ['elder', 'commoner'] })],
+  },
 
   // G , Guidance: the hero is led across the wilds to the villain's lair.
-  { target: 'Guidance', weight: 1, text: 'Through {wilds}, {wildsEpithet}, {hero} pressed on until the road ended at {lair}, {lairEpithet}, where the villain kept its hoard.', binds: [refHero(), refWilds(), refLair('traverses')] },
-  { target: 'Guidance', weight: 1, text: 'A grey wolf took {hero} on its back across {wilds} and set the hero down at {lair}, {lairEpithet}.', binds: [refHero(), refWilds(), refLair('traverses')] },
-  { target: 'Guidance', weight: 1, text: 'A ball of yarn rolled before {hero} through {wilds}, {wildsEpithet}, and where it unwound to nothing stood {lair}, {lairEpithet}.', binds: [refHero(), refWilds(), refLair('traverses')] },
-  { target: 'Guidance', weight: 1, text: 'On the back of an eagle {hero} flew above {wilds} and dropped at last beside {lair}, {lairEpithet}.', binds: [refHero(), refWilds(), refLair('traverses')] },
-  { target: 'Guidance', weight: 1, text: 'Over three-nine lands and through {wilds} {hero} walked, until the way ended at {lair}, {lairEpithet}.', binds: [refHero(), refWilds(), refLair('traverses')] },
+  {
+    target: 'Guidance',
+    weight: 1,
+    text: 'Through {wilds}, {wildsEpithet}, {hero} pressed on until the road ended at {lair}, {lairEpithet}, where the villain kept its hoard.',
+    binds: [refHero(), refWilds(), refLair('traverses')],
+  },
+  {
+    target: 'Guidance',
+    weight: 1,
+    text: 'A grey wolf took {hero} on its back across {wilds} and set the hero down at {lair}, {lairEpithet}.',
+    binds: [refHero(), refWilds(), refLair('traverses')],
+  },
+  {
+    target: 'Guidance',
+    weight: 1,
+    text: 'A ball of yarn rolled before {hero} through {wilds}, {wildsEpithet}, and where it unwound to nothing stood {lair}, {lairEpithet}.',
+    binds: [refHero(), refWilds(), refLair('traverses')],
+  },
+  {
+    target: 'Guidance',
+    weight: 1,
+    text: 'On the back of an eagle {hero} flew above {wilds} and dropped at last beside {lair}, {lairEpithet}.',
+    binds: [refHero(), refWilds(), refLair('traverses')],
+  },
+  {
+    target: 'Guidance',
+    weight: 1,
+    text: 'Over three-nine lands and through {wilds} {hero} walked, until the way ended at {lair}, {lairEpithet}.',
+    binds: [refHero(), refWilds(), refLair('traverses')],
+  },
 
   // H , Struggle: direct combat (never references the agent).
-  { target: 'Struggle', weight: 1, text: '{hero} and {villain}, {villainEpithet}, closed in battle, and the dust they raised hid sun and moon for three days.', binds: [refHero(), refVillain()] },
-  { target: 'Struggle', weight: 1, text: 'Sleeves rolled to the elbow, {hero} fell upon {villain}, {villainEpithet}, and they wrestled till the black earth groaned beneath them.', binds: [refHero(), refVillain()] },
-  { target: 'Struggle', weight: 1, text: '{villain}, {villainEpithet}, breathed fire across the field, but {hero} stood the flame and gave blow for blow.', binds: [refHero(), refVillain()] },
-  { target: 'Struggle', weight: 1, text: 'They struck the first time and the earth shook; they struck the second and the waters churned; at the third {hero} and {villain}, {villainEpithet}, were locked beyond parting.', binds: [refHero(), refVillain()] },
-  { target: 'Struggle', weight: 1, text: "{hero} sank to the knees in the trampled ground, yet rose again to grapple {villain}, {villainEpithet}, neither yielding a hand's breadth.", binds: [refHero(), refVillain()] },
-  { target: 'Struggle', weight: 1, text: 'From dawn to dusk {hero} traded strokes with {villain}, {villainEpithet}, and the ravens gathered to wait the end.', binds: [refHero(), refVillain()] },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: '{hero} and {villain}, {villainEpithet}, closed in battle, and the dust they raised hid sun and moon for three days.',
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: 'Sleeves rolled to the elbow, {hero} fell upon {villain}, {villainEpithet}, and they wrestled till the black earth groaned beneath them.',
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: '{villain}, {villainEpithet}, breathed fire across the field, but {hero} stood the flame and gave blow for blow.',
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: 'They struck the first time and the earth shook; they struck the second and the waters churned; at the third {hero} and {villain}, {villainEpithet}, were locked beyond parting.',
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: "{hero} sank to the knees in the trampled ground, yet rose again to grapple {villain}, {villainEpithet}, neither yielding a hand's breadth.",
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Struggle',
+    weight: 1,
+    text: 'From dawn to dusk {hero} traded strokes with {villain}, {villainEpithet}, and the ravens gathered to wait the end.',
+    binds: [refHero(), refVillain()],
+  },
 
   // J , Victory (with the agent , the gun fires).
-  { target: 'Victory', weight: 1, text: 'At the last {hero} loosed {agent}, {agentEpithet}, and {villain}, {villainEpithet}, was thrown down and beaten.', binds: [refHero(), refVillain(), refAgent()] },
-  { target: 'Victory', weight: 1, text: '{hero} raised {agent}, {agentEpithet}, and at its touch the strength ran out of {villain}, {villainEpithet}, like water from a cracked jug.', binds: [refHero(), refVillain(), refAgent()] },
-  { target: 'Victory', weight: 1, text: 'With {agent}, {agentEpithet}, {hero} struck once and clean, and {villain}, {villainEpithet}, fell where it stood and rose no more.', binds: [refHero(), refVillain(), refAgent()] },
-  { target: 'Victory', weight: 1, text: "{agent}, {agentEpithet}, blazed up in the hero's grip, and {villain}, {villainEpithet}, shrank back and was undone before {hero}.", binds: [refHero(), refVillain(), refAgent()] },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: 'At the last {hero} loosed {agent}, {agentEpithet}, and {villain}, {villainEpithet}, was thrown down and beaten.',
+    binds: [refHero(), refVillain(), refAgent()],
+  },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: '{hero} raised {agent}, {agentEpithet}, and at its touch the strength ran out of {villain}, {villainEpithet}, like water from a cracked jug.',
+    binds: [refHero(), refVillain(), refAgent()],
+  },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: 'With {agent}, {agentEpithet}, {hero} struck once and clean, and {villain}, {villainEpithet}, fell where it stood and rose no more.',
+    binds: [refHero(), refVillain(), refAgent()],
+  },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: "{agent}, {agentEpithet}, blazed up in the hero's grip, and {villain}, {villainEpithet}, shrank back and was undone before {hero}.",
+    binds: [refHero(), refVillain(), refAgent()],
+  },
 
   // J , Victory (bare-handed , gated on "no Agent present").
-  { target: 'Victory', weight: 1, text: '{hero} caught {villain}, {villainEpithet}, by the heel, swung it thrice about, and dashed it against the bare earth.', binds: [refHero(), refVillain()], forbid: [{ label: 'Agent' }] },
-  { target: 'Victory', weight: 1, text: "By a cunning word {hero} turned the villain's own strength against it, and {villain}, {villainEpithet}, was tricked into its own ruin.", binds: [refHero(), refVillain()], forbid: [{ label: 'Agent' }] },
-  { target: 'Victory', weight: 1, text: '{hero} found the one cold spot beneath the scales, set a thumb upon it, and {villain}, {villainEpithet}, gave a great cry and was no more.', binds: [refHero(), refVillain()], forbid: [{ label: 'Agent' }] },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: '{hero} caught {villain}, {villainEpithet}, by the heel, swung it thrice about, and dashed it against the bare earth.',
+    binds: [refHero(), refVillain()],
+    forbid: [{ label: 'Agent' }],
+  },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: "By a cunning word {hero} turned the villain's own strength against it, and {villain}, {villainEpithet}, was tricked into its own ruin.",
+    binds: [refHero(), refVillain()],
+    forbid: [{ label: 'Agent' }],
+  },
+  {
+    target: 'Victory',
+    weight: 1,
+    text: '{hero} found the one cold spot beneath the scales, set a thumb upon it, and {villain}, {villainEpithet}, gave a great cry and was no more.',
+    binds: [refHero(), refVillain()],
+    forbid: [{ label: 'Agent' }],
+  },
 
   // M , Difficult task (the no-agent development).
-  { target: 'DifficultTask', weight: 1, text: '{setter}, {setterEpithet}, poured wheat and chaff together in a heap and bade {hero} sort every grain before the cock should crow.', binds: [refHero(), bindMinor('setter', { roles: ['elder', 'guardian'] })] },
-  { target: 'DifficultTask', weight: 1, text: 'Twelve maidens stood alike as drops of rain, and {hero} was charged to name the true bride among them or lose the head.', binds: [refHero()] },
-  { target: 'DifficultTask', weight: 1, text: '{setter}, {setterEpithet}, led out a horse no man had backed, and told {hero} to ride it from dawn to dark and never be thrown.', binds: [refHero(), bindMinor('setter', { roles: ['guardian', 'elder'] })] },
-  { target: 'DifficultTask', weight: 1, text: 'Between {x}, {xEpithet}, and its sister well the waters warred, and {hero} was bidden fetch a brimming cup from each before nightfall.', binds: [refHero(), bindPlace('x', ['well', 'river'])] },
-  { target: 'DifficultTask', weight: 1, text: 'In a single night {hero} was set to raise a bridge of glass across {x}, {xEpithet}, or answer for it at dawn.', binds: [refHero(), bindPlace('x', ['river', 'bridge'])] },
-  { target: 'DifficultTask', weight: 1, text: 'An impossible task was laid on {hero}: to plough the wild field, sow it, reap it, and grind the bread, all between one sunset and the next.', binds: [refHero()] },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: '{setter}, {setterEpithet}, poured wheat and chaff together in a heap and bade {hero} sort every grain before the cock should crow.',
+    binds: [refHero(), bindMinor('setter', { roles: ['elder', 'guardian'] })],
+  },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: 'Twelve maidens stood alike as drops of rain, and {hero} was charged to name the true bride among them or lose the head.',
+    binds: [refHero()],
+  },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: '{setter}, {setterEpithet}, led out a horse no man had backed, and told {hero} to ride it from dawn to dark and never be thrown.',
+    binds: [refHero(), bindMinor('setter', { roles: ['guardian', 'elder'] })],
+  },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: 'Between {x}, {xEpithet}, and its sister well the waters warred, and {hero} was bidden fetch a brimming cup from each before nightfall.',
+    binds: [refHero(), bindPlace('x', ['well', 'river'])],
+  },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: 'In a single night {hero} was set to raise a bridge of glass across {x}, {xEpithet}, or answer for it at dawn.',
+    binds: [refHero(), bindPlace('x', ['river', 'bridge'])],
+  },
+  {
+    target: 'DifficultTask',
+    weight: 1,
+    text: 'An impossible task was laid on {hero}: to plough the wild field, sow it, reap it, and grind the bread, all between one sunset and the next.',
+    binds: [refHero()],
+  },
 
   // N , Solution.
-  { target: 'Solution', weight: 1, text: '{hero} laid {agent}, {agentEpithet}, upon the heap, and by morning every grain lay sorted to its own kind.', binds: [refHero(), refAgent()] },
-  { target: 'Solution', weight: 1, text: 'By the help of ants and birds beholden to a past kindness, {hero} saw the labour finished while the kingdom slept.', binds: [refHero()] },
-  { target: 'Solution', weight: 1, text: 'At the third pass {agent}, {agentEpithet}, showed {hero} the one maiden whose hand did not tremble, and so the true bride was named.', binds: [refHero(), refAgent()] },
-  { target: 'Solution', weight: 1, text: "{hero} marked beforehand a thread tied at the true bride's heel, and named her without a falter when the twelve stood forth.", binds: [refHero()] },
-  { target: 'Solution', weight: 1, text: "{hero} whispered the secret word into the wild horse's ear, and it grew gentle as a lamb and bore the hero till dark.", binds: [refHero()] },
-  { target: 'Solution', weight: 1, text: 'Where strength would have failed, {hero} thought it through by cunning, and the impossible task lay done by first light.', binds: [refHero()] },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: '{hero} laid {agent}, {agentEpithet}, upon the heap, and by morning every grain lay sorted to its own kind.',
+    binds: [refHero(), refAgent()],
+  },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: 'By the help of ants and birds beholden to a past kindness, {hero} saw the labour finished while the kingdom slept.',
+    binds: [refHero()],
+  },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: 'At the third pass {agent}, {agentEpithet}, showed {hero} the one maiden whose hand did not tremble, and so the true bride was named.',
+    binds: [refHero(), refAgent()],
+  },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: "{hero} marked beforehand a thread tied at the true bride's heel, and named her without a falter when the twelve stood forth.",
+    binds: [refHero()],
+  },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: "{hero} whispered the secret word into the wild horse's ear, and it grew gentle as a lamb and bore the hero till dark.",
+    binds: [refHero()],
+  },
+  {
+    target: 'Solution',
+    weight: 1,
+    text: 'Where strength would have failed, {hero} thought it through by cunning, and the impossible task lay done by first light.',
+    binds: [refHero()],
+  },
 ]
 
 // --- RESOLUTION: K · ↓ · Pr/Rs · L · Q · Ex · U · W ---
 // (Authored in the voice of a court poet.)
 const RESOLUTION_SCENARIOS: Scenario[] = [
   // K , Liquidation of the lack: the taken one is recovered.
-  { target: 'Liquidation', weight: 2, text: "{hero}, {heroEpithet}, struck the lock from the door, and {princess}, {hero}'s {princessRelation} long lost, stepped free into the light.", binds: [refHero(), refPrincess()] },
-  { target: 'Liquidation', text: '{hero} bore {princess}, {princessEpithet}, up out of the deep and into the living world once more.', binds: [refHero(), refPrincess()] },
-  { target: 'Liquidation', text: 'The chains fell from {princess}, {princessEpithet}, and {hero} took her hand to lead her home.', binds: [refHero(), refPrincess()] },
-  { target: 'Liquidation', text: '{hero}, {heroEpithet}, broke the spell that bound {princess}, and what was stolen was a stolen thing no longer.', binds: [refHero(), refPrincess()] },
-  { target: 'Liquidation', weight: 1, text: '{princess}, {princessEpithet}, woke as if from a long winter, free at last of the dark.', binds: [refPrincess()] },
+  {
+    target: 'Liquidation',
+    weight: 2,
+    text: "{hero}, {heroEpithet}, struck the lock from the door, and {princess}, {hero}'s {princessRelation} long lost, stepped free into the light.",
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Liquidation',
+    text: '{hero} bore {princess}, {princessEpithet}, up out of the deep and into the living world once more.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Liquidation',
+    text: 'The chains fell from {princess}, {princessEpithet}, and {hero} took her hand to lead her home.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Liquidation',
+    text: '{hero}, {heroEpithet}, broke the spell that bound {princess}, and what was stolen was a stolen thing no longer.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Liquidation',
+    weight: 1,
+    text: '{princess}, {princessEpithet}, woke as if from a long winter, free at last of the dark.',
+    binds: [refPrincess()],
+  },
 
   // ↓ , Return: the road back from the lair, through the wilds.
-  { target: 'Return', weight: 2, text: 'From {lair} {hero}, {heroEpithet}, turned homeward, and the long road folded short as he came again into {wilds}, {wildsEpithet}.', binds: [refHero(), refLair(), refWilds('traverses')] },
-  { target: 'Return', text: '{hero} bore {princess} out of {lair} and set their faces toward home, back across {wilds}, {wildsEpithet}.', binds: [refHero(), refPrincess(), refLair(), refWilds('traverses')] },
-  { target: 'Return', text: 'Leaving {lair} behind, {hero}, {heroEpithet}, struck out through {wilds} the way he had come.', binds: [refHero(), refLair(), refWilds('traverses')] },
+  {
+    target: 'Return',
+    weight: 2,
+    text: 'From {lair} {hero}, {heroEpithet}, turned homeward, and the long road folded short as he came again into {wilds}, {wildsEpithet}.',
+    binds: [refHero(), refLair(), refWilds('traverses')],
+  },
+  {
+    target: 'Return',
+    text: '{hero} bore {princess} out of {lair} and set their faces toward home, back across {wilds}, {wildsEpithet}.',
+    binds: [refHero(), refPrincess(), refLair(), refWilds('traverses')],
+  },
+  {
+    target: 'Return',
+    text: 'Leaving {lair} behind, {hero}, {heroEpithet}, struck out through {wilds} the way he had come.',
+    binds: [refHero(), refLair(), refWilds('traverses')],
+  },
 
   // Pr/Rs , Pursuit & rescue: chased across the wilds toward the gateway home.
-  { target: 'Pursuit & rescue', weight: 2, text: '{villain}, {villainEpithet}, sent its riders howling after {hero} across {wilds}, but he reached {gateway} and flung down a comb that sprang into a forest behind him.', binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')] },
-  { target: 'Pursuit & rescue', text: 'The host of {villain} came on like a storm through {wilds}, yet {hero}, {heroEpithet}, crossed {gateway} and burned the bridge behind him.', binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')] },
-  { target: 'Pursuit & rescue', text: 'Swift as wind {villain} pursued across {wilds}, but at {gateway} {hero}, {heroEpithet}, turned himself into a falcon and slipped clean away.', binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')] },
+  {
+    target: 'Pursuit & rescue',
+    weight: 2,
+    text: '{villain}, {villainEpithet}, sent its riders howling after {hero} across {wilds}, but he reached {gateway} and flung down a comb that sprang into a forest behind him.',
+    binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')],
+  },
+  {
+    target: 'Pursuit & rescue',
+    text: 'The host of {villain} came on like a storm through {wilds}, yet {hero}, {heroEpithet}, crossed {gateway} and burned the bridge behind him.',
+    binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')],
+  },
+  {
+    target: 'Pursuit & rescue',
+    text: 'Swift as wind {villain} pursued across {wilds}, but at {gateway} {hero}, {heroEpithet}, turned himself into a falcon and slipped clean away.',
+    binds: [refHero(), refVillain(), refWilds(), refGateway('traverses')],
+  },
 
   // L , False claim: the impostor claims the deed. Generic variants forbid a
   // rival with a social-web bondType, so the relationship-gated ones win when a
   // tie to the hero was drawn (the rival is his brother / boyhood rival).
-  { target: 'FalseClaim', weight: 2, text: '{rival}, {rivalEpithet}, rode up first to the tsar and swore that the great deed had been done by his own hand.', binds: [refRival()], forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }] },
-  { target: 'FalseClaim', text: '{rival} laid the proofs upon the table and claimed the victory, and the court believed him.', binds: [refRival()], forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }] },
-  { target: 'FalseClaim', text: '{rival}, {rivalEpithet}, had the true one cast aside and stepped forward to take the reward as his due.', binds: [refRival()], forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }] },
+  {
+    target: 'FalseClaim',
+    weight: 2,
+    text: '{rival}, {rivalEpithet}, rode up first to the tsar and swore that the great deed had been done by his own hand.',
+    binds: [refRival()],
+    forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
+  {
+    target: 'FalseClaim',
+    text: '{rival} laid the proofs upon the table and claimed the victory, and the court believed him.',
+    binds: [refRival()],
+    forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
+  {
+    target: 'FalseClaim',
+    text: '{rival}, {rivalEpithet}, had the true one cast aside and stepped forward to take the reward as his due.',
+    binds: [refRival()],
+    forbid: [{ label: 'FalseHero', where: [{ key: 'bondType', op: 'exists' }] }],
+  },
   // Relationship-gated: the betrayal stings because the rival is close to the hero.
-  { target: 'FalseClaim', weight: 2, text: "{rival}, {hero}'s own elder brother, rode up first and swore before the tsar that the deed had been his.", binds: [refRivalBond('sibling'), refHero()] },
-  { target: 'FalseClaim', weight: 2, text: "{rival}, {hero}'s rival since boyhood, thrust himself forward to claim the glory for his own.", binds: [refRivalBond('rival'), refHero()] },
+  {
+    target: 'FalseClaim',
+    weight: 2,
+    text: "{rival}, {hero}'s own elder brother, rode up first and swore before the tsar that the deed had been his.",
+    binds: [refRivalBond('sibling'), refHero()],
+  },
+  {
+    target: 'FalseClaim',
+    weight: 2,
+    text: "{rival}, {hero}'s rival since boyhood, thrust himself forward to claim the glory for his own.",
+    binds: [refRivalBond('rival'), refHero()],
+  },
 
   // Q , Recognition: the true hero is known (never references the rival).
-  { target: 'Recognition', weight: 2, text: '{princess}, {princessEpithet}, knew {hero} at once by the ring she had given him, and named him before them all.', binds: [refHero(), refPrincess()] },
-  { target: 'Recognition', text: 'When {hero} bared the old scar at his side, {princess} cried out that here, here was the one who had saved her.', binds: [refHero(), refPrincess()] },
-  { target: 'Recognition', text: '{hero}, {heroEpithet}, answered the riddle no other could, and {princess} knew him for the true one.', binds: [refHero(), refPrincess()] },
-  { target: 'Recognition', text: 'From the crowd {princess}, {princessEpithet}, picked out {hero} and set the half-token to her own to show them matched.', binds: [refHero(), refPrincess()] },
-  { target: 'Recognition', weight: 1, text: '{hero} drew forth the token he had kept, and {princess} wept to see it whole again.', binds: [refHero(), refPrincess()] },
+  {
+    target: 'Recognition',
+    weight: 2,
+    text: '{princess}, {princessEpithet}, knew {hero} at once by the ring she had given him, and named him before them all.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Recognition',
+    text: 'When {hero} bared the old scar at his side, {princess} cried out that here, here was the one who had saved her.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Recognition',
+    text: '{hero}, {heroEpithet}, answered the riddle no other could, and {princess} knew him for the true one.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Recognition',
+    text: 'From the crowd {princess}, {princessEpithet}, picked out {hero} and set the half-token to her own to show them matched.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Recognition',
+    weight: 1,
+    text: '{hero} drew forth the token he had kept, and {princess} wept to see it whole again.',
+    binds: [refHero(), refPrincess()],
+  },
 
   // Ex , Exposure: the impostor is unmasked.
-  { target: 'Exposure', weight: 2, text: '{rival}, {rivalEpithet}, could not answer the simplest question of the deed, and his whole boast crumbled before the court.', binds: [refRival()] },
-  { target: 'Exposure', text: 'Then {hero} produced the proof, and {rival}, {rivalEpithet}, stood unmasked as a liar before the tsar.', binds: [refRival(), refHero()] },
-  { target: 'Exposure', text: '{rival} went grey to the lips when the true token appeared, and his stolen glory fell away like ash.', binds: [refRival()] },
-  { target: 'Exposure', text: 'Loud as he had crowed, {rival}, {rivalEpithet}, had not a word left when {hero} stepped from the crowd.', binds: [refRival(), refHero()] },
-  { target: 'Exposure', weight: 1, text: 'The lie of {rival}, {rivalEpithet}, was laid bare, and he was driven from the hall in shame.', binds: [refRival()] },
+  {
+    target: 'Exposure',
+    weight: 2,
+    text: '{rival}, {rivalEpithet}, could not answer the simplest question of the deed, and his whole boast crumbled before the court.',
+    binds: [refRival()],
+  },
+  {
+    target: 'Exposure',
+    text: 'Then {hero} produced the proof, and {rival}, {rivalEpithet}, stood unmasked as a liar before the tsar.',
+    binds: [refRival(), refHero()],
+  },
+  {
+    target: 'Exposure',
+    text: '{rival} went grey to the lips when the true token appeared, and his stolen glory fell away like ash.',
+    binds: [refRival()],
+  },
+  {
+    target: 'Exposure',
+    text: 'Loud as he had crowed, {rival}, {rivalEpithet}, had not a word left when {hero} stepped from the crowd.',
+    binds: [refRival(), refHero()],
+  },
+  {
+    target: 'Exposure',
+    weight: 1,
+    text: 'The lie of {rival}, {rivalEpithet}, was laid bare, and he was driven from the hall in shame.',
+    binds: [refRival()],
+  },
 
   // U , Punishment of the villain.
-  { target: 'Punishment', weight: 2, text: '{villain}, {villainEpithet}, was given the end it had earned, and troubled the land no more.', binds: [refVillain()] },
-  { target: 'Punishment', text: '{hero} cast {villain}, {villainEpithet}, into the fire, and not even ash was left to remember it by.', binds: [refHero(), refVillain()] },
-  { target: 'Punishment', text: "The death of {villain} was found at last in the needle's point, and so it perished as it had lived, by cunning.", binds: [refVillain()] },
-  { target: 'Punishment', text: '{villain}, {villainEpithet}, was bound to wild horses and scattered to the four winds.', binds: [refVillain()] },
-  { target: 'Punishment', weight: 1, text: '{villain}, {villainEpithet}, met its end, and the people rang the bells for a week and a day.', binds: [refVillain()] },
+  {
+    target: 'Punishment',
+    weight: 2,
+    text: '{villain}, {villainEpithet}, was given the end it had earned, and troubled the land no more.',
+    binds: [refVillain()],
+  },
+  {
+    target: 'Punishment',
+    text: '{hero} cast {villain}, {villainEpithet}, into the fire, and not even ash was left to remember it by.',
+    binds: [refHero(), refVillain()],
+  },
+  {
+    target: 'Punishment',
+    text: "The death of {villain} was found at last in the needle's point, and so it perished as it had lived, by cunning.",
+    binds: [refVillain()],
+  },
+  {
+    target: 'Punishment',
+    text: '{villain}, {villainEpithet}, was bound to wild horses and scattered to the four winds.',
+    binds: [refVillain()],
+  },
+  {
+    target: 'Punishment',
+    weight: 1,
+    text: '{villain}, {villainEpithet}, met its end, and the people rang the bells for a week and a day.',
+    binds: [refVillain()],
+  },
 
   // W , Wedding / reward: the close, back home where the journey began.
-  { target: 'Wedding', weight: 2, text: '{hero} brought {princess}, {princessEpithet}, home to {home}, {homeEpithet}, and there they were wed, and the old tsar gave over the half of the kingdom.', binds: [refHero(), refPrincess(), refHome('traverses')] },
-  { target: 'Wedding', weight: 1, text: '{hero} wed {princess}, {princessEpithet}, and the old tsar gave over to him the half of the kingdom and the crown to follow.', binds: [refHero(), refPrincess()] },
-  { target: 'Wedding', text: 'In {x}, {xEpithet}, {hero} and {princess} were married, and the feasting lasted three days and three nights.', binds: [refHero(), refPrincess(), bindPlace('x', ['hall'])] },
-  { target: 'Wedding', text: '{hero}, {heroEpithet}, took {princess} to wife, and from that day they ruled in peace and plenty.', binds: [refHero(), refPrincess()] },
-  { target: 'Wedding', text: 'They crowned {hero} and {princess} together in {x}, {xEpithet}, and the whole land made merry.', binds: [refHero(), refPrincess(), bindPlace('x', ['hall'])] },
-  { target: 'Wedding', weight: 1, text: 'So {hero} married {princess}, {princessEpithet}, and there was a feast for all the world , and I was there too, and drank the mead and beer, and it ran down my beard but never passed my lips.', binds: [refHero(), refPrincess()] },
+  {
+    target: 'Wedding',
+    weight: 2,
+    text: '{hero} brought {princess}, {princessEpithet}, home to {home}, {homeEpithet}, and there they were wed, and the old tsar gave over the half of the kingdom.',
+    binds: [refHero(), refPrincess(), refHome('traverses')],
+  },
+  {
+    target: 'Wedding',
+    weight: 1,
+    text: '{hero} wed {princess}, {princessEpithet}, and the old tsar gave over to him the half of the kingdom and the crown to follow.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Wedding',
+    text: 'In {x}, {xEpithet}, {hero} and {princess} were married, and the feasting lasted three days and three nights.',
+    binds: [refHero(), refPrincess(), bindPlace('x', ['hall'])],
+  },
+  {
+    target: 'Wedding',
+    text: '{hero}, {heroEpithet}, took {princess} to wife, and from that day they ruled in peace and plenty.',
+    binds: [refHero(), refPrincess()],
+  },
+  {
+    target: 'Wedding',
+    text: 'They crowned {hero} and {princess} together in {x}, {xEpithet}, and the whole land made merry.',
+    binds: [refHero(), refPrincess(), bindPlace('x', ['hall'])],
+  },
+  {
+    target: 'Wedding',
+    weight: 1,
+    text: 'So {hero} married {princess}, {princessEpithet}, and there was a feast for all the world , and I was there too, and drank the mead and beer, and it ran down my beard but never passed my lips.',
+    binds: [refHero(), refPrincess()],
+  },
 ]
 
 const ALL_SCENARIOS: Scenario[] = [
@@ -505,7 +1148,7 @@ const ALL_SCENARIOS: Scenario[] = [
 // ===========================================================================
 // THE GRAMMAR.
 // ===========================================================================
-export function proppMorphologyV2 (): Grammar {
+export function proppMorphologyV2(): Grammar {
   const start = emptyGraph()
 
   // The hero anchor (named generically; casting will draw a concrete identity).
@@ -527,24 +1170,42 @@ export function proppMorphologyV2 (): Grammar {
   // together (this hero's own betrothed; the villain who covets her; the rival
   // who is the hero's brother), and the web stays visible beside the tale.
   const rel = (src: string, dst: string, kind: string) => {
-    const a = byName.get(src); const b = byName.get(dst)
+    const a = byName.get(src)
+    const b = byName.get(dst)
     if (a && b) start.edges.push(makeEdge(a.id, b.id, 'rel', true, { kind }))
   }
   // hero → (beloved | kin) → the taken one
-  rel('Ivan', 'Yelena', 'beloved'); rel('Ivan', 'Vasilisa', 'kin')
-  rel('Alyosha', 'Marya Morevna', 'beloved'); rel('Alyosha', 'Yelena', 'beloved')
-  rel('Dobrynya', 'Vasilisa', 'kin'); rel('Dobrynya', 'Marya Morevna', 'beloved')
+  rel('Ivan', 'Yelena', 'beloved')
+  rel('Ivan', 'Vasilisa', 'kin')
+  rel('Alyosha', 'Marya Morevna', 'beloved')
+  rel('Alyosha', 'Yelena', 'beloved')
+  rel('Dobrynya', 'Vasilisa', 'kin')
+  rel('Dobrynya', 'Marya Morevna', 'beloved')
   // villain → (covets | claims | kin) → the taken one
-  rel('Koschei the Deathless', 'Yelena', 'covets'); rel('Koschei the Deathless', 'Marya Morevna', 'covets')
+  rel('Koschei the Deathless', 'Yelena', 'covets')
+  rel('Koschei the Deathless', 'Marya Morevna', 'covets')
   rel('the Sea-Tsar', 'Marya Morevna', 'claims')
   rel('Baba Yaga', 'Vasilisa', 'kin')
-  rel('the Dragon Gorynych', 'Yelena', 'covets'); rel('the Dragon Gorynych', 'Vasilisa', 'covets')
+  rel('the Dragon Gorynych', 'Yelena', 'covets')
+  rel('the Dragon Gorynych', 'Vasilisa', 'covets')
   // rival → (sibling | rival) → the hero
-  rel("the boyar's son", 'Ivan', 'sibling'); rel('the cook', 'Alyosha', 'sibling')
-  rel('the water-carrier', 'Dobrynya', 'rival'); rel("the boyar's son", 'Dobrynya', 'rival'); rel('the cook', 'Ivan', 'rival')
+  rel("the boyar's son", 'Ivan', 'sibling')
+  rel('the cook', 'Alyosha', 'sibling')
+  rel('the water-carrier', 'Dobrynya', 'rival')
+  rel("the boyar's son", 'Dobrynya', 'rival')
+  rel('the cook', 'Ivan', 'rival')
 
   // ----- PASS 1: structural rules (v1), pass-1 generic helpers --------------
-  function fn (from: string, to: string, label: string, sym: string, color: string, group: string, desc: string, weight = 1): Rule {
+  function fn(
+    from: string,
+    to: string,
+    label: string,
+    sym: string,
+    color: string,
+    group: string,
+    desc: string,
+    weight = 1,
+  ): Rule {
     return rule({
       name: `${sym} · ${label}`,
       description: desc,
@@ -552,7 +1213,10 @@ export function proppMorphologyV2 (): Grammar {
       group,
       weight,
       lhs: {
-        nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: from }] })],
+        nodes: [
+          pn('s', '*', { wildcard: true }),
+          pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: from }] }),
+        ],
         edges: [pe('e', 's', 't', { label: 'next', directed: true })],
       },
       rhs: {
@@ -561,11 +1225,14 @@ export function proppMorphologyV2 (): Grammar {
           rn('f', label, { setProps: { sym: lit(sym), n: counter() } }),
           rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(to) } }),
         ],
-        edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+        edges: [
+          re('th', 's', 'f', { label: 'then', directed: true }),
+          re('nx', 'f', 't', { label: 'next', directed: true }),
+        ],
       },
     })
   }
-  function skip (from: string, to: string, name: string, group: string, desc: string, weight = 1): Rule {
+  function skip(from: string, to: string, name: string, group: string, desc: string, weight = 1): Rule {
     return rule({
       name,
       description: desc,
@@ -577,7 +1244,12 @@ export function proppMorphologyV2 (): Grammar {
     })
   }
 
-  const PREP = 'Preparation'; const COMP = 'Complication'; const DONO = 'Donor'; const CLIM = 'Climax'; const RESO = 'Resolution'; const FRAME = 'Frame'
+  const PREP = 'Preparation'
+  const COMP = 'Complication'
+  const DONO = 'Donor'
+  const CLIM = 'Climax'
+  const RESO = 'Resolution'
+  const FRAME = 'Frame'
 
   const initial = rule({
     name: 'α · Initial situation',
@@ -593,22 +1265,47 @@ export function proppMorphologyV2 (): Grammar {
         rn('f', 'InitialSituation', { setProps: { sym: lit('α'), n: counter() } }),
         rn('t', 'Tale', { setProps: { phase: lit(P.absent) } }),
       ],
-      edges: [re('st', 'h', 'f', { label: 'stars', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('st', 'h', 'f', { label: 'stars', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
   })
 
-  const absent = fn(P.absent, P.interdict, 'Absentation', 'β', '#f59f00', PREP, 'A family member absents themselves. Optional.', 2)
+  const absent = fn(
+    P.absent,
+    P.interdict,
+    'Absentation',
+    'β',
+    '#f59f00',
+    PREP,
+    'A family member absents themselves. Optional.',
+    2,
+  )
   const noAbsent = skip(P.absent, P.interdict, '(skip absentation)', PREP, 'Omit β.', 1)
-  const interdict = fn(P.interdict, P.recon, 'Interdiction', 'γ/δ', '#f59f00', PREP, 'An interdiction is given and then violated (γ + δ). Optional.', 2)
+  const interdict = fn(
+    P.interdict,
+    P.recon,
+    'Interdiction',
+    'γ/δ',
+    '#f59f00',
+    PREP,
+    'An interdiction is given and then violated (γ + δ). Optional.',
+    2,
+  )
   const noInterdict = skip(P.interdict, P.recon, '(skip interdiction)', PREP, 'Omit the γ/δ pair.', 1)
 
   const recon = rule({
     name: 'ε · Reconnaissance , the villain appears',
-    description: 'The villain enters and scouts the hero/family. Early antagonist introduction; persists to act, be defeated, and be punished.',
+    description:
+      'The villain enters and scouts the hero/family. Early antagonist introduction; persists to act, be defeated, and be punished.',
     color: '#fa5252',
     group: PREP,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recon }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recon }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -628,7 +1325,8 @@ export function proppMorphologyV2 (): Grammar {
 
   const villainy = rule({
     name: 'A · Villainy , the villain strikes',
-    description: 'The villain causes harm and a Lack is created. The same Villain from ε, now acting. The Lack pays off at K.',
+    description:
+      'The villain causes harm and a Lack is created. The same Villain from ε, now acting. The Lack pays off at K.',
     color: '#e03131',
     group: COMP,
     lhs: {
@@ -656,17 +1354,46 @@ export function proppMorphologyV2 (): Grammar {
     },
   })
 
-  const mediation = fn(P.mediation, P.counter, 'Mediation', 'B', '#e8590c', COMP, 'The misfortune is made known; the hero is dispatched (B). Obligatory.')
-  const counteraction = fn(P.counter, P.departure, 'Counteraction', 'C', '#e8590c', COMP, 'The hero agrees to counteraction (C). Obligatory.')
-  const departureAlone = fn(P.departure, P.donor, 'Departure', '↑', '#4dabf7', COMP, 'The hero leaves home alone (↑). Obligatory.', 2)
+  const mediation = fn(
+    P.mediation,
+    P.counter,
+    'Mediation',
+    'B',
+    '#e8590c',
+    COMP,
+    'The misfortune is made known; the hero is dispatched (B). Obligatory.',
+  )
+  const counteraction = fn(
+    P.counter,
+    P.departure,
+    'Counteraction',
+    'C',
+    '#e8590c',
+    COMP,
+    'The hero agrees to counteraction (C). Obligatory.',
+  )
+  const departureAlone = fn(
+    P.departure,
+    P.donor,
+    'Departure',
+    '↑',
+    '#4dabf7',
+    COMP,
+    'The hero leaves home alone (↑). Obligatory.',
+    2,
+  )
   const departureRival = rule({
     name: '↑ · Departure , a rival sets out too',
-    description: 'The hero leaves AND a rival/false hero sets out , seeded early, exposed late at the recognition section. Optional.',
+    description:
+      'The hero leaves AND a rival/false hero sets out , seeded early, exposed late at the recognition section. Optional.',
     color: '#d6336c',
     group: COMP,
     weight: 1,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.departure }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.departure }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -686,7 +1413,8 @@ export function proppMorphologyV2 (): Grammar {
 
   const receive = rule({
     name: 'F · Receipt of a magical agent',
-    description: "The donor sequence (D-E-F folded): the hero acquires and wields a magical agent , Chekhov's gun. If it fires, the climax must use it.",
+    description:
+      "The donor sequence (D-E-F folded): the hero acquires and wields a magical agent , Chekhov's gun. If it fires, the climax must use it.",
     color: '#2f9e44',
     group: DONO,
     weight: 3,
@@ -713,13 +1441,29 @@ export function proppMorphologyV2 (): Grammar {
       ],
     },
   })
-  const noReceive = skip(P.donor, P.guidance, '(skip donor)', DONO, 'Omit the donor sequence , no agent, so the climax falls to a bare struggle or a difficult task.', 1)
+  const noReceive = skip(
+    P.donor,
+    P.guidance,
+    '(skip donor)',
+    DONO,
+    'Omit the donor sequence , no agent, so the climax falls to a bare struggle or a difficult task.',
+    1,
+  )
 
-  const guidance = fn(P.guidance, P.climax, 'Guidance', 'G', '#4dabf7', COMP, 'The hero is led to the object of the search (G). Obligatory.')
+  const guidance = fn(
+    P.guidance,
+    P.climax,
+    'Guidance',
+    'G',
+    '#4dabf7',
+    COMP,
+    'The hero is led to the object of the search (G). Obligatory.',
+  )
 
   const struggleAgent = rule({
     name: 'H/J · Struggle & victory (with the agent)',
-    description: 'Combat (H) + victory (J) BY USING THE AGENT. The only climax that matches when an Agent exists, so a received agent is guaranteed to be used.',
+    description:
+      'Combat (H) + victory (J) BY USING THE AGENT. The only climax that matches when an Agent exists, so a received agent is guaranteed to be used.',
     color: '#7048e8',
     group: CLIM,
     weight: 1,
@@ -731,7 +1475,10 @@ export function proppMorphologyV2 (): Grammar {
         pn('a', 'Agent'),
         pn('v', 'Villain'),
       ],
-      edges: [pe('e', 's', 't', { label: 'next', directed: true }), pe('w', 'h', 'a', { label: 'wields', directed: true })],
+      edges: [
+        pe('e', 's', 't', { label: 'next', directed: true }),
+        pe('w', 'h', 'a', { label: 'wields', directed: true }),
+      ],
     },
     rhs: {
       nodes: [
@@ -787,12 +1534,16 @@ export function proppMorphologyV2 (): Grammar {
 
   const task = rule({
     name: 'M/N · Difficult task & solution',
-    description: "Propp's other development: a difficult task (M) is set and solved (N) instead of combat. NAC'd on Agent. The villain survives to U.",
+    description:
+      "Propp's other development: a difficult task (M) is set and solved (N) instead of combat. NAC'd on Agent. The villain survives to U.",
     color: '#9775fa',
     group: CLIM,
     weight: 1,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.climax }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.climax }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -815,7 +1566,8 @@ export function proppMorphologyV2 (): Grammar {
   // still name the rescued victim.
   const liquidation = rule({
     name: 'K · Liquidation of the lack',
-    description: 'The lack is liquidated , the taken one recovered. v2: the Lack is MARKED `liquidated` rather than deleted, so the rescued victim survives to be named in pass 2.',
+    description:
+      'The lack is liquidated , the taken one recovered. v2: the Lack is MARKED `liquidated` rather than deleted, so the rescued victim survives to be named in pass 2.',
     color: '#0ca678',
     group: RESO,
     lhs: {
@@ -842,13 +1594,23 @@ export function proppMorphologyV2 (): Grammar {
   })
 
   const rtn = fn(P.rtn, P.pursuit, 'Return', '↓', '#4dabf7', RESO, 'The hero returns (↓). Obligatory.')
-  const pursuit = fn(P.pursuit, P.recognition, 'Pursuit & rescue', 'Pr/Rs', '#f59f00', RESO, 'The hero is pursued and rescued (Pr/Rs). Optional.', 2)
+  const pursuit = fn(
+    P.pursuit,
+    P.recognition,
+    'Pursuit & rescue',
+    'Pr/Rs',
+    '#f59f00',
+    RESO,
+    'The hero is pursued and rescued (Pr/Rs). Optional.',
+    2,
+  )
   const noPursuit = skip(P.pursuit, P.recognition, '(skip pursuit)', RESO, 'Omit pursuit/rescue.', 1)
 
   // L/Q/Ex , expose the rival. v2: KEEP the FalseHero (mark `exposed`).
   const expose = rule({
     name: 'L/Q/Ex · Expose the false hero',
-    description: 'A false hero claims the deed (L); the true hero is recognised (Q); the impostor is exposed (Ex). v2: the FalseHero is MARKED `exposed`, not deleted.',
+    description:
+      'A false hero claims the deed (L); the true hero is recognised (Q); the impostor is exposed (Ex). v2: the FalseHero is MARKED `exposed`, not deleted.',
     color: '#d6336c',
     group: RESO,
     lhs: {
@@ -879,12 +1641,16 @@ export function proppMorphologyV2 (): Grammar {
   })
   const recognition = rule({
     name: 'Q · Recognition (no rival)',
-    description: "The true hero is recognised (Q). NAC'd on un-exposed FalseHero, so a seeded rival must be exposed first. Optional.",
+    description:
+      "The true hero is recognised (Q). NAC'd on un-exposed FalseHero, so a seeded rival must be exposed first. Optional.",
     color: '#f59f00',
     group: RESO,
     weight: 2,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recognition }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recognition }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -893,7 +1659,10 @@ export function proppMorphologyV2 (): Grammar {
         rn('f', 'Recognition', { setProps: { sym: lit('Q'), n: counter() } }),
         rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(P.punishment) } }),
       ],
-      edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'f', { label: 'then', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
     nac: [{ nodes: [pn('x', 'FalseHero', { predicates: [{ key: 'exposed', op: 'absent' }] })], edges: [] }],
   })
@@ -911,7 +1680,8 @@ export function proppMorphologyV2 (): Grammar {
   // U , Punishment. v2: KEEP the Villain (mark `punished`).
   const punishment = rule({
     name: 'U · Punishment of the villain',
-    description: 'The villain is punished. v2: the Villain is MARKED `punished` rather than deleted, so it can still be named in pass 2.',
+    description:
+      'The villain is punished. v2: the Villain is MARKED `punished` rather than deleted, so it can still be named in pass 2.',
     color: '#e03131',
     group: RESO,
     lhs: {
@@ -968,11 +1738,15 @@ export function proppMorphologyV2 (): Grammar {
   // Ω , tear down the frontier so pass 1 halts and pass 2 (NAC'd on Tale) opens.
   const close = rule({
     name: 'Ω · Structure complete → unlock concretization',
-    description: "The frontier reached `done`: remove the Tale node. Pass 1 is over; with no Tale present, every pass-2 casting & fleshing rule (each NAC'd on Tale) becomes eligible.",
+    description:
+      "The frontier reached `done`: remove the Tale node. Pass 1 is over; with no Tale present, every pass-2 casting & fleshing rule (each NAC'd on Tale) becomes eligible.",
     color: '#868e96',
     group: FRAME,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.done }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.done }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: { nodes: [rn('s', '*', { mapFrom: 's' })], edges: [] },
@@ -986,7 +1760,7 @@ export function proppMorphologyV2 (): Grammar {
 
   // -- Locations: cast the four journey stops from the place pool, then pave the
   //    road home → gateway → wilds → lair so the itinerary is visible. ---------
-  function castStop (role: string, kinds: string[]): Rule {
+  function castStop(role: string, kinds: string[]): Rule {
     return rule({
       name: `⌖ Cast the ${role}`,
       description: `Draw the journey's ${role} stop from the place pool (a ${kinds.join('/')}), creating a Location and consuming the place. NAC'd on an existing ${role} stop, so it fires once.`,
@@ -994,10 +1768,22 @@ export function proppMorphologyV2 (): Grammar {
       group: 'Locations',
       lhs: { nodes: [pn('c', 'CastPlace', { predicates: [{ key: 'kind', op: 'in', value: kinds }] })], edges: [] },
       rhs: {
-        nodes: [rn('loc', 'Location', { setProps: { role: lit(role), name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) } })],
+        nodes: [
+          rn('loc', 'Location', {
+            setProps: {
+              role: lit(role),
+              name: copyProp('c', 'name'),
+              epithet: copyProp('c', 'epithet'),
+              cast: lit(true),
+            },
+          }),
+        ],
         edges: [],
       },
-      nac: [TALE_NAC, { nodes: [pn('x', 'Location', { predicates: [{ key: 'role', op: 'eq', value: role }] })], edges: [] }],
+      nac: [
+        TALE_NAC,
+        { nodes: [pn('x', 'Location', { predicates: [{ key: 'role', op: 'eq', value: role }] })], edges: [] },
+      ],
       embedding: [emb('c', 'remove')],
     })
   }
@@ -1008,13 +1794,19 @@ export function proppMorphologyV2 (): Grammar {
 
   const paveRoad = rule({
     name: '⌖ Pave the road (home → gateway → wilds → lair)',
-    description: 'Once all four stops are cast, join them with directed `road` edges and place the Hero `at` home , the visible itinerary the travel beats traverse. Fires once (home is marked `paved`).',
+    description:
+      'Once all four stops are cast, join them with directed `road` edges and place the Hero `at` home , the visible itinerary the travel beats traverse. Fires once (home is marked `paved`).',
     color: '#37b24d',
     group: 'Locations',
     lhs: {
       nodes: [
         pn('h', 'Hero'),
-        pn('a', 'Location', { predicates: [{ key: 'role', op: 'eq', value: 'home' }, { key: 'paved', op: 'absent' }] }),
+        pn('a', 'Location', {
+          predicates: [
+            { key: 'role', op: 'eq', value: 'home' },
+            { key: 'paved', op: 'absent' },
+          ],
+        }),
         pn('b', 'Location', { predicates: [{ key: 'role', op: 'eq', value: 'gateway' }] }),
         pn('c', 'Location', { predicates: [{ key: 'role', op: 'eq', value: 'wilds' }] }),
         pn('d', 'Location', { predicates: [{ key: 'role', op: 'eq', value: 'lair' }] }),
@@ -1043,19 +1835,28 @@ export function proppMorphologyV2 (): Grammar {
   //    its social-web ties stay reachable when casting the rest. ---------------
   const castHero = rule({
     name: '⊙ Cast the hero',
-    description: 'Draw a protagonist from the pool, name the Hero, and keep the CastChar linked by `plays` so its social-web ties drive who else is cast.',
+    description:
+      'Draw a protagonist from the pool, name the Hero, and keep the CastChar linked by `plays` so its social-web ties drive who else is cast.',
     color: '#1971c2',
     group: 'Casting',
     lhs: {
       nodes: [
         pn('e', 'Hero', { predicates: [{ key: 'cast', op: 'absent' }] }),
-        pn('c', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: 'hero' }, { key: 'cast', op: 'absent' }] }),
+        pn('c', 'CastChar', {
+          predicates: [
+            { key: 'role', op: 'eq', value: 'hero' },
+            { key: 'cast', op: 'absent' },
+          ],
+        }),
       ],
       edges: [],
     },
     rhs: {
       nodes: [
-        rn('e', 'Hero', { mapFrom: 'e', setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) } }),
+        rn('e', 'Hero', {
+          mapFrom: 'e',
+          setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) },
+        }),
         rn('c', 'CastChar', { mapFrom: 'c', setProps: { cast: lit(true) } }),
       ],
       edges: [re('pl', 'e', 'c', { label: 'plays', directed: true })],
@@ -1067,7 +1868,8 @@ export function proppMorphologyV2 (): Grammar {
   //    or kin); fall back to any victim if none is linked. ---------------------
   const castVictimRel = rule({
     name: "⊙ Cast the taken one (the hero's own)",
-    description: 'Prefer a victim the hero is tied to in the social web (beloved/kin); name the Lack, link Lack→victim by `plays`, and draw a visible `kin` edge Hero→Lack.',
+    description:
+      'Prefer a victim the hero is tied to in the social web (beloved/kin); name the Lack, link Lack→victim by `plays`, and draw a visible `kin` edge Hero→Lack.',
     color: '#ae3ec9',
     group: 'Casting',
     lhs: {
@@ -1075,16 +1877,33 @@ export function proppMorphologyV2 (): Grammar {
         pn('e', 'Lack', { predicates: [{ key: 'cast', op: 'absent' }] }),
         pn('h', 'Hero', { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
         pn('hc', 'CastChar'),
-        pn('c', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: 'victim' }, { key: 'cast', op: 'absent' }] }),
+        pn('c', 'CastChar', {
+          predicates: [
+            { key: 'role', op: 'eq', value: 'victim' },
+            { key: 'cast', op: 'absent' },
+          ],
+        }),
       ],
       edges: [
         pe('hp', 'h', 'hc', { label: 'plays', directed: true }),
-        pe('rel', 'hc', 'c', { label: 'rel', directed: true, predicates: [{ key: 'kind', op: 'in', value: ['beloved', 'kin'] }] }),
+        pe('rel', 'hc', 'c', {
+          label: 'rel',
+          directed: true,
+          predicates: [{ key: 'kind', op: 'in', value: ['beloved', 'kin'] }],
+        }),
       ],
     },
     rhs: {
       nodes: [
-        rn('e', 'Lack', { mapFrom: 'e', setProps: { of: copyProp('c', 'name'), victimEpithet: copyProp('c', 'epithet'), victimRelation: copyProp('c', 'relation'), cast: lit(true) } }),
+        rn('e', 'Lack', {
+          mapFrom: 'e',
+          setProps: {
+            of: copyProp('c', 'name'),
+            victimEpithet: copyProp('c', 'epithet'),
+            victimRelation: copyProp('c', 'relation'),
+            cast: lit(true),
+          },
+        }),
         rn('h', 'Hero', { mapFrom: 'h' }),
         rn('hc', 'CastChar', { mapFrom: 'hc' }),
         rn('c', 'CastChar', { mapFrom: 'c', setProps: { cast: lit(true) } }),
@@ -1100,20 +1919,34 @@ export function proppMorphologyV2 (): Grammar {
   })
   const castVictimAny = rule({
     name: '⊙ Cast the taken one (any)',
-    description: "Fallback: no social-web tie to the hero , cast any victim. NAC'd on the existence of a related victim, so the related rule is always preferred.",
+    description:
+      "Fallback: no social-web tie to the hero , cast any victim. NAC'd on the existence of a related victim, so the related rule is always preferred.",
     color: '#ae3ec9',
     group: 'Casting',
     lhs: {
       nodes: [
         pn('e', 'Lack', { predicates: [{ key: 'cast', op: 'absent' }] }),
         pn('h', 'Hero', { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
-        pn('c', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: 'victim' }, { key: 'cast', op: 'absent' }] }),
+        pn('c', 'CastChar', {
+          predicates: [
+            { key: 'role', op: 'eq', value: 'victim' },
+            { key: 'cast', op: 'absent' },
+          ],
+        }),
       ],
       edges: [],
     },
     rhs: {
       nodes: [
-        rn('e', 'Lack', { mapFrom: 'e', setProps: { of: copyProp('c', 'name'), victimEpithet: copyProp('c', 'epithet'), victimRelation: copyProp('c', 'relation'), cast: lit(true) } }),
+        rn('e', 'Lack', {
+          mapFrom: 'e',
+          setProps: {
+            of: copyProp('c', 'name'),
+            victimEpithet: copyProp('c', 'epithet'),
+            victimRelation: copyProp('c', 'relation'),
+            cast: lit(true),
+          },
+        }),
         rn('h', 'Hero', { mapFrom: 'h' }),
         rn('c', 'CastChar', { mapFrom: 'c', setProps: { cast: lit(true) } }),
       ],
@@ -1125,11 +1958,20 @@ export function proppMorphologyV2 (): Grammar {
         nodes: [
           pn('h2', 'Hero', { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
           pn('hc2', 'CastChar'),
-          pn('vc2', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: 'victim' }, { key: 'cast', op: 'absent' }] }),
+          pn('vc2', 'CastChar', {
+            predicates: [
+              { key: 'role', op: 'eq', value: 'victim' },
+              { key: 'cast', op: 'absent' },
+            ],
+          }),
         ],
         edges: [
           pe('hp2', 'h2', 'hc2', { label: 'plays', directed: true }),
-          pe('rel2', 'hc2', 'vc2', { label: 'rel', directed: true, predicates: [{ key: 'kind', op: 'in', value: ['beloved', 'kin'] }] }),
+          pe('rel2', 'hc2', 'vc2', {
+            label: 'rel',
+            directed: true,
+            predicates: [{ key: 'kind', op: 'in', value: ['beloved', 'kin'] }],
+          }),
         ],
       },
     ],
@@ -1139,7 +1981,7 @@ export function proppMorphologyV2 (): Grammar {
   //    already-cast anchor entity, recording the tie as `bondType` (for the
   //    prose) and a visible `kin` edge. Used for the villain (anchored on the
   //    taken one) and the rival (anchored on the hero). ----------------------
-  function castBond (name: string, entity: string, role: string, anchor: string, kind: string, color: string): Rule {
+  function castBond(name: string, entity: string, role: string, anchor: string, kind: string, color: string): Rule {
     return rule({
       name,
       description: `Prefer a ${role} tied as '${kind}' to the ${anchor === 'Lack' ? 'taken one' : 'hero'}; set bondType='${kind}' (for the prose) and add a kin edge.`,
@@ -1150,7 +1992,12 @@ export function proppMorphologyV2 (): Grammar {
           pn('e', entity, { predicates: [{ key: 'cast', op: 'absent' }] }),
           pn('a', anchor, { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
           pn('ac', 'CastChar'),
-          pn('c', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: role }, { key: 'cast', op: 'absent' }] }),
+          pn('c', 'CastChar', {
+            predicates: [
+              { key: 'role', op: 'eq', value: role },
+              { key: 'cast', op: 'absent' },
+            ],
+          }),
         ],
         edges: [
           pe('ap', 'a', 'ac', { label: 'plays', directed: true }),
@@ -1159,7 +2006,15 @@ export function proppMorphologyV2 (): Grammar {
       },
       rhs: {
         nodes: [
-          rn('e', entity, { mapFrom: 'e', setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), bondType: lit(kind), cast: lit(true) } }),
+          rn('e', entity, {
+            mapFrom: 'e',
+            setProps: {
+              name: copyProp('c', 'name'),
+              epithet: copyProp('c', 'epithet'),
+              bondType: lit(kind),
+              cast: lit(true),
+            },
+          }),
           rn('a', anchor, { mapFrom: 'a' }),
           rn('ac', 'CastChar', { mapFrom: 'ac' }),
           rn('c', 'CastChar', { mapFrom: 'c', setProps: { cast: lit(true) } }),
@@ -1177,7 +2032,7 @@ export function proppMorphologyV2 (): Grammar {
   // Fallback caster: any member of `role`, only when no web-tied candidate to
   // `anchor` (via any of `kinds`) exists. Keeps `entity` from being cast
   // unrelated while a related option is still available.
-  function castAny (name: string, entity: string, role: string, anchor: string, kinds: string[], color: string): Rule {
+  function castAny(name: string, entity: string, role: string, anchor: string, kinds: string[], color: string): Rule {
     return rule({
       name,
       description: `Fallback: cast any ${role}. NAC'd on a web-tied candidate, so the bonded casters are preferred.`,
@@ -1187,13 +2042,21 @@ export function proppMorphologyV2 (): Grammar {
         nodes: [
           pn('e', entity, { predicates: [{ key: 'cast', op: 'absent' }] }),
           pn('a', anchor, { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
-          pn('c', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: role }, { key: 'cast', op: 'absent' }] }),
+          pn('c', 'CastChar', {
+            predicates: [
+              { key: 'role', op: 'eq', value: role },
+              { key: 'cast', op: 'absent' },
+            ],
+          }),
         ],
         edges: [],
       },
       rhs: {
         nodes: [
-          rn('e', entity, { mapFrom: 'e', setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) } }),
+          rn('e', entity, {
+            mapFrom: 'e',
+            setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) },
+          }),
           rn('a', anchor, { mapFrom: 'a' }),
           rn('c', 'CastChar', { mapFrom: 'c', setProps: { cast: lit(true) } }),
         ],
@@ -1205,11 +2068,20 @@ export function proppMorphologyV2 (): Grammar {
           nodes: [
             pn('a2', anchor, { predicates: [{ key: 'cast', op: 'eq', value: true }] }),
             pn('ac2', 'CastChar'),
-            pn('c2', 'CastChar', { predicates: [{ key: 'role', op: 'eq', value: role }, { key: 'cast', op: 'absent' }] }),
+            pn('c2', 'CastChar', {
+              predicates: [
+                { key: 'role', op: 'eq', value: role },
+                { key: 'cast', op: 'absent' },
+              ],
+            }),
           ],
           edges: [
             pe('ap2', 'a2', 'ac2', { label: 'plays', directed: true }),
-            pe('rel2', 'c2', 'ac2', { label: 'rel', directed: true, predicates: [{ key: 'kind', op: 'in', value: kinds }] }),
+            pe('rel2', 'c2', 'ac2', {
+              label: 'rel',
+              directed: true,
+              predicates: [{ key: 'kind', op: 'in', value: kinds }],
+            }),
           ],
         },
       ],
@@ -1219,10 +2091,31 @@ export function proppMorphologyV2 (): Grammar {
   // The villain is anchored on the taken one (so it casts after the victim);
   // the rival on the hero. One bonded caster per relationship kind + a fallback.
   const castVilCovets = castBond('⊙ Cast the villain (covets her)', 'Villain', 'villain', 'Lack', 'covets', '#c92a2a')
-  const castVilClaims = castBond('⊙ Cast the villain (claims her by bargain)', 'Villain', 'villain', 'Lack', 'claims', '#c92a2a')
+  const castVilClaims = castBond(
+    '⊙ Cast the villain (claims her by bargain)',
+    'Villain',
+    'villain',
+    'Lack',
+    'claims',
+    '#c92a2a',
+  )
   const castVilKin = castBond('⊙ Cast the villain (her faithless kin)', 'Villain', 'villain', 'Lack', 'kin', '#c92a2a')
-  const castVillainAny = castAny('⊙ Cast the villain (any)', 'Villain', 'villain', 'Lack', ['covets', 'claims', 'kin'], '#c92a2a')
-  const castRivSibling = castBond("⊙ Cast the rival (the hero's brother)", 'FalseHero', 'rival', 'Hero', 'sibling', '#e64980')
+  const castVillainAny = castAny(
+    '⊙ Cast the villain (any)',
+    'Villain',
+    'villain',
+    'Lack',
+    ['covets', 'claims', 'kin'],
+    '#c92a2a',
+  )
+  const castRivSibling = castBond(
+    "⊙ Cast the rival (the hero's brother)",
+    'FalseHero',
+    'rival',
+    'Hero',
+    'sibling',
+    '#e64980',
+  )
   const castRivRival = castBond('⊙ Cast the rival (a boyhood rival)', 'FalseHero', 'rival', 'Hero', 'rival', '#e64980')
   const castRivalAny = castAny('⊙ Cast the rival (any)', 'FalseHero', 'rival', 'Hero', ['sibling', 'rival'], '#e64980')
 
@@ -1240,7 +2133,12 @@ export function proppMorphologyV2 (): Grammar {
       edges: [],
     },
     rhs: {
-      nodes: [rn('e', 'Agent', { mapFrom: 'e', setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) } })],
+      nodes: [
+        rn('e', 'Agent', {
+          mapFrom: 'e',
+          setProps: { name: copyProp('c', 'name'), epithet: copyProp('c', 'epithet'), cast: lit(true) },
+        }),
+      ],
       edges: [],
     },
     nac: [TALE_NAC],
@@ -1255,38 +2153,61 @@ export function proppMorphologyV2 (): Grammar {
     [
       // pass 1: structure
       initial,
-      absent, noAbsent,
-      interdict, noInterdict,
+      absent,
+      noAbsent,
+      interdict,
+      noInterdict,
       recon,
-      villainy, mediation, counteraction,
-      departureAlone, departureRival,
-      receive, noReceive,
+      villainy,
+      mediation,
+      counteraction,
+      departureAlone,
+      departureRival,
+      receive,
+      noReceive,
       guidance,
-      struggleAgent, struggleBare, task,
-      liquidation, rtn,
-      pursuit, noPursuit,
-      expose, recognition, noRecognition,
-      punishment, wedding,
+      struggleAgent,
+      struggleBare,
+      task,
+      liquidation,
+      rtn,
+      pursuit,
+      noPursuit,
+      expose,
+      recognition,
+      noRecognition,
+      punishment,
+      wedding,
       close,
       // pass 2a: locations (route) + casting (social web)
-      castHome, castGateway, castWilds, castLair, paveRoad,
+      castHome,
+      castGateway,
+      castWilds,
+      castLair,
+      paveRoad,
       castHero,
-      castVictimRel, castVictimAny,
-      castVilCovets, castVilClaims, castVilKin, castVillainAny,
-      castRivSibling, castRivRival, castRivalAny,
+      castVictimRel,
+      castVictimAny,
+      castVilCovets,
+      castVilClaims,
+      castVilKin,
+      castVillainAny,
+      castRivSibling,
+      castRivRival,
+      castRivalAny,
       castAgent,
       // pass 2b: fleshing
       ...fleshRules,
     ],
     start,
-    { strategy: 'random', maxSteps: -1, maxNodes: 400, seed: 7 }
+    { strategy: 'random', maxSteps: -1, maxNodes: 400, seed: 7 },
   )
 }
 
 // ===========================================================================
 // narrateTale , render the finished `then`-chain as concrete prose.
 // ===========================================================================
-export function fillTemplate (text: string, props: Record<string, unknown>): string {
+export function fillTemplate(text: string, props: Record<string, unknown>): string {
   return text.replace(/\{(\w+)\}/g, (_, k: string) => {
     const v = props[k]
     return v === undefined || v === null ? `{${k}}` : String(v)
@@ -1297,7 +2218,7 @@ export const capitalizeFirst = (s: string): string => s.replace(/[a-zA-Z]/, (c) 
 
 /** Walk the tale in canonical (`n`) order and return the fleshed prose. Each
  *  step is capitalized so templates may safely begin with a {slot}. */
-export function narrateTale (g: Graph): string {
+export function narrateTale(g: Graph): string {
   const steps = g.nodes
     .filter((n) => typeof n.props?.n === 'number' && typeof n.props?.text === 'string')
     .sort((a, b) => (a.props.n as number) - (b.props.n as number))
@@ -1309,43 +2230,69 @@ export function narrateTale (g: Graph): string {
 // completeness (every function fleshed, every entity cast, no leftover {slot}).
 // ===========================================================================
 export interface TaleViolation {
-  kind: string;
-  detail: string;
+  kind: string
+  detail: string
 }
 
-export function validateTale (g: Graph): { ok: boolean; violations: TaleViolation[] } {
+export function validateTale(g: Graph): { ok: boolean; violations: TaleViolation[] } {
   const v: TaleViolation[] = []
   const byLabel = (l: string) => g.nodes.filter((n) => n.label === l)
 
-  if (byLabel('Tale').length) v.push({ kind: 'unfinished', detail: 'Tale frontier still present , structure did not reach `done`.' })
+  if (byLabel('Tale').length)
+    v.push({ kind: 'unfinished', detail: 'Tale frontier still present , structure did not reach `done`.' })
 
   // Resolution markers (v2 keeps the entities but must mark them resolved).
-  for (const n of byLabel('Lack')) if (n.props.liquidated !== true) v.push({ kind: 'unliquidated-lack', detail: `Lack of '${n.props.of ?? '?'}' was never liquidated (missing K).` })
-  for (const n of byLabel('Villain')) if (n.props.punished !== true) v.push({ kind: 'unpunished-villain', detail: `Villain '${n.props.name ?? '?'}' was never punished (missing U).` })
-  for (const n of byLabel('FalseHero')) if (n.props.exposed !== true) v.push({ kind: 'unexposed-false-hero', detail: `FalseHero '${n.props.name ?? '?'}' was never exposed (missing Ex).` })
+  for (const n of byLabel('Lack'))
+    if (n.props.liquidated !== true)
+      v.push({ kind: 'unliquidated-lack', detail: `Lack of '${n.props.of ?? '?'}' was never liquidated (missing K).` })
+  for (const n of byLabel('Villain'))
+    if (n.props.punished !== true)
+      v.push({ kind: 'unpunished-villain', detail: `Villain '${n.props.name ?? '?'}' was never punished (missing U).` })
+  for (const n of byLabel('FalseHero'))
+    if (n.props.exposed !== true)
+      v.push({
+        kind: 'unexposed-false-hero',
+        detail: `FalseHero '${n.props.name ?? '?'}' was never exposed (missing Ex).`,
+      })
 
   // Chekhov's gun: a received Agent must be used at the climax.
   const used = new Set<string>()
-  for (const e of g.edges) if (e.label === 'uses') { used.add(e.source); used.add(e.target) }
-  for (const n of byLabel('Agent')) if (!used.has(n.id)) v.push({ kind: 'unfired-gun', detail: `Agent '${n.props.name ?? '?'}' was received but never used.` })
+  for (const e of g.edges)
+    if (e.label === 'uses') {
+      used.add(e.source)
+      used.add(e.target)
+    }
+  for (const n of byLabel('Agent'))
+    if (!used.has(n.id))
+      v.push({ kind: 'unfired-gun', detail: `Agent '${n.props.name ?? '?'}' was received but never used.` })
 
   // Obligatory spine.
   const syms = new Set(g.nodes.map((n) => n.props?.sym).filter(Boolean))
-  for (const s of ['α', 'A', 'K', 'W'] as const) if (!syms.has(s)) v.push({ kind: 'missing-core', detail: `Obligatory function ${s} is absent.` })
+  for (const s of ['α', 'A', 'K', 'W'] as const)
+    if (!syms.has(s)) v.push({ kind: 'missing-core', detail: `Obligatory function ${s} is absent.` })
 
   // v2 concretization completeness.
-  for (const e of ['Hero', 'Villain'] as const) for (const n of byLabel(e)) if (n.props.cast !== true) v.push({ kind: 'uncast-entity', detail: `${e} was never cast (no concrete identity).` })
+  for (const e of ['Hero', 'Villain'] as const)
+    for (const n of byLabel(e))
+      if (n.props.cast !== true)
+        v.push({ kind: 'uncast-entity', detail: `${e} was never cast (no concrete identity).` })
 
   // v2.1 itinerary completeness: all four journey stops cast, and the road paved.
   for (const role of ['home', 'gateway', 'wilds', 'lair']) {
-    if (!g.nodes.some((n) => n.label === 'Location' && n.props.role === role && n.props.cast === true)) { v.push({ kind: 'incomplete-itinerary', detail: `Journey stop '${role}' was never cast.` }) }
+    if (!g.nodes.some((n) => n.label === 'Location' && n.props.role === role && n.props.cast === true)) {
+      v.push({ kind: 'incomplete-itinerary', detail: `Journey stop '${role}' was never cast.` })
+    }
   }
-  if (byLabel('Location').length && !g.edges.some((e) => e.label === 'road')) { v.push({ kind: 'unpaved-route', detail: 'Journey stops exist but the road between them was never paved.' }) }
+  if (byLabel('Location').length && !g.edges.some((e) => e.label === 'road')) {
+    v.push({ kind: 'unpaved-route', detail: 'Journey stops exist but the road between them was never paved.' })
+  }
   for (const n of g.nodes) {
-    if (typeof n.props?.sym === 'string' && typeof n.props.text !== 'string') v.push({ kind: 'unfleshed-step', detail: `Function ${n.props.sym} (${n.label}) has no concrete prose.` })
+    if (typeof n.props?.sym === 'string' && typeof n.props.text !== 'string')
+      v.push({ kind: 'unfleshed-step', detail: `Function ${n.props.sym} (${n.label}) has no concrete prose.` })
     if (typeof n.props?.text === 'string' && /\{[a-zA-Z]\w*\}/.test(n.props.text as string)) {
       const rendered = fillTemplate(n.props.text as string, n.props)
-      if (/\{[a-zA-Z]\w*\}/.test(rendered)) v.push({ kind: 'unfilled-slot', detail: `Step ${n.props.sym ?? n.label} has an unfilled slot: "${rendered}".` })
+      if (/\{[a-zA-Z]\w*\}/.test(rendered))
+        v.push({ kind: 'unfilled-slot', detail: `Step ${n.props.sym ?? n.label} has an unfilled slot: "${rendered}".` })
     }
   }
 

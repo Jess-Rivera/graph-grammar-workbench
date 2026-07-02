@@ -45,12 +45,12 @@ TypeScript engine by the [conformance suite](#conformance).
 
 Generated header: [`include/graph_grammar.h`](include/graph_grammar.h) (via cbindgen).
 
-| Function | Purpose |
-| --- | --- |
-| `const char* gg_version(void)` | Library version. Pointer owned by the lib ,do **not** free. |
-| `int gg_apply_rule(const char* rule_json, const char* graph_json, char** out_json)` | Apply one rule to one graph, deterministically (no RNG). Writes a newly-allocated result to `*out_json`. |
+| Function                                                                                                  | Purpose                                                                                                   |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `const char* gg_version(void)`                                                                            | Library version. Pointer owned by the lib ,do **not** free.                                               |
+| `int gg_apply_rule(const char* rule_json, const char* graph_json, char** out_json)`                       | Apply one rule to one graph, deterministically (no RNG). Writes a newly-allocated result to `*out_json`.  |
 | `int gg_apply_rule_seeded(const char* rule_json, const char* graph_json, uint32_t seed, char** out_json)` | Same, but with a seeded RNG: stochastic match selection + random PropExprs, bit-for-bit vs the TS engine. |
-| `void gg_string_free(char* s)` | Release a string returned via an `out_json` out-parameter. |
+| `void gg_string_free(char* s)`                                                                            | Release a string returned via an `out_json` out-parameter.                                                |
 
 ### Stateful engine handle
 
@@ -58,13 +58,13 @@ For multi-step runs, `gg_engine_new` returns an opaque `Engine*` (seeded from
 `config.seed`) that must be released exactly once with `gg_engine_free`. Not
 thread-safe.
 
-| Function | Purpose |
-| --- | --- |
+| Function                                                                                        | Purpose                                                                                                          |
+| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `Engine* gg_engine_new(const char* grammar_json, const char* start_graph_json, char** err_out)` | Build an engine. `start_graph_json` may be NULL (use the grammar's `start`). Returns NULL + `*err_out` on error. |
-| `int gg_engine_step(Engine*, char** out_json)` | Advance one step; writes `{ applied, ruleId?, createdNodes, … }`. |
-| `int gg_engine_run(Engine*, int32_t max_steps, char** out_json)` | Run to a fixpoint/bound (`max_steps < 0` ⇒ use `config.maxSteps`); writes `{ "applied": <count> }`. |
-| `int gg_engine_graph(Engine*, char** out_json)` | Snapshot the current host graph as `{ nodes, edges }`. |
-| `void gg_engine_free(Engine*)` | Release the handle. |
+| `int gg_engine_step(Engine*, char** out_json)`                                                  | Advance one step; writes `{ applied, ruleId?, createdNodes, … }`.                                                |
+| `int gg_engine_run(Engine*, int32_t max_steps, char** out_json)`                                | Run to a fixpoint/bound (`max_steps < 0` ⇒ use `config.maxSteps`); writes `{ "applied": <count> }`.              |
+| `int gg_engine_graph(Engine*, char** out_json)`                                                 | Snapshot the current host graph as `{ nodes, edges }`.                                                           |
+| `void gg_engine_free(Engine*)`                                                                  | Release the handle.                                                                                              |
 
 All four strategies (`random` / `priority` / `sequential` / `maximal`),
 probability gates, `maxNodes`/`maxApplications` budgets, and NACs are reproduced;
@@ -87,17 +87,17 @@ Every returned `out_json` must be released with `gg_string_free`.
 `src/` is split by concern (each module's visibility is `pub(crate)`; only the
 `api`/`engine` entry points and the `ffi` symbols are public):
 
-| Module | Responsibility |
-| --- | --- |
-| `types` | serde data model (graph, rule, grammar) + `ApiError` |
-| `rng` | Mulberry32 RNG, ported call-for-call from `util.ts` |
-| `schema` | JSON-Schema validation at the boundary (the single contract) |
-| `graph` | the mutable `Host` store (mirrors `GraphIndex`) |
-| `matching` | VF2++ subgraph matcher (`match.ts`) |
-| `rewrite` | single-rule application (`rewrite.ts`) |
-| `engine` | the stateful `step`/`run` loop (`engine.ts`) |
-| `api` | one-shot apply entry points (deterministic + seeded) |
-| `ffi` | the `gg_*` C ABI |
+| Module     | Responsibility                                               |
+| ---------- | ------------------------------------------------------------ |
+| `types`    | serde data model (graph, rule, grammar) + `ApiError`         |
+| `rng`      | Mulberry32 RNG, ported call-for-call from `util.ts`          |
+| `schema`   | JSON-Schema validation at the boundary (the single contract) |
+| `graph`    | the mutable `Host` store (mirrors `GraphIndex`)              |
+| `matching` | VF2++ subgraph matcher (`match.ts`)                          |
+| `rewrite`  | single-rule application (`rewrite.ts`)                       |
+| `engine`   | the stateful `step`/`run` loop (`engine.ts`)                 |
+| `api`      | one-shot apply entry points (deterministic + seeded)         |
+| `ffi`      | the `gg_*` C ABI                                             |
 
 ## Build
 

@@ -84,7 +84,7 @@ const P = {
   done: 'done',
 } as const
 
-export function proppMorphology (): Grammar {
+export function proppMorphology(): Grammar {
   const start = emptyGraph()
   // The hero of the tale , the persistent anchor everything hangs off. Stays in
   // the graph for the whole run (receives the agent, wins the fight, weds).
@@ -93,7 +93,7 @@ export function proppMorphology (): Grammar {
   // -- A plain function: splice one Step labelled with its Propp symbol behind
   //    the frontier and advance the read-head. This is the workhorse used for
   //    every function whose only effect is to appear in the tale's order.
-  function fn (
+  function fn(
     from: string,
     to: string,
     label: string,
@@ -101,7 +101,7 @@ export function proppMorphology (): Grammar {
     color: string,
     group: string,
     desc: string,
-    weight = 1
+    weight = 1,
   ): Rule {
     return rule({
       name: `${sym} · ${label}`,
@@ -110,7 +110,10 @@ export function proppMorphology (): Grammar {
       group,
       weight,
       lhs: {
-        nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: from }] })],
+        nodes: [
+          pn('s', '*', { wildcard: true }),
+          pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: from }] }),
+        ],
         edges: [pe('e', 's', 't', { label: 'next', directed: true })],
       },
       rhs: {
@@ -119,7 +122,10 @@ export function proppMorphology (): Grammar {
           rn('f', label, { setProps: { sym: lit(sym), n: counter() } }),
           rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(to) } }),
         ],
-        edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+        edges: [
+          re('th', 's', 'f', { label: 'then', directed: true }),
+          re('nx', 'f', 't', { label: 'next', directed: true }),
+        ],
       },
     })
   }
@@ -127,7 +133,7 @@ export function proppMorphology (): Grammar {
   // -- Skip an optional function: advance the read-head, lay nothing. Lower
   //    weight than its paired `fn`, so the function usually appears but
   //    sometimes is omitted , Propp's skippability.
-  function skip (from: string, to: string, name: string, group: string, desc: string, weight = 1): Rule {
+  function skip(from: string, to: string, name: string, group: string, desc: string, weight = 1): Rule {
     return rule({
       name,
       description: desc,
@@ -162,17 +168,43 @@ export function proppMorphology (): Grammar {
         rn('f', 'InitialSituation', { setProps: { sym: lit('α'), n: counter() } }),
         rn('t', 'Tale', { setProps: { phase: lit(P.absent) } }),
       ],
-      edges: [re('st', 'h', 'f', { label: 'stars', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('st', 'h', 'f', { label: 'stars', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
   })
 
   // === PREPARATION: optional functions β..θ (here β, γ/δ, and ε). ============
-  const absent = fn(P.absent, P.interdict, 'Absentation', 'β', '#f59f00', PREP,
-    'A family member absents themselves (the elder leaves). Optional , paired with a skip.', 2)
-  const noAbsent = skip(P.absent, P.interdict, '(skip absentation)', PREP, 'Omit β and move straight to the interdiction phase.', 1)
+  const absent = fn(
+    P.absent,
+    P.interdict,
+    'Absentation',
+    'β',
+    '#f59f00',
+    PREP,
+    'A family member absents themselves (the elder leaves). Optional , paired with a skip.',
+    2,
+  )
+  const noAbsent = skip(
+    P.absent,
+    P.interdict,
+    '(skip absentation)',
+    PREP,
+    'Omit β and move straight to the interdiction phase.',
+    1,
+  )
 
-  const interdict = fn(P.interdict, P.recon, 'Interdiction', 'γ/δ', '#f59f00', PREP,
-    'An interdiction is addressed to the hero and then violated (γ + δ, folded). The violation is what lets misfortune in. Optional.', 2)
+  const interdict = fn(
+    P.interdict,
+    P.recon,
+    'Interdiction',
+    'γ/δ',
+    '#f59f00',
+    PREP,
+    'An interdiction is addressed to the hero and then violated (γ + δ, folded). The violation is what lets misfortune in. Optional.',
+    2,
+  )
   const noInterdict = skip(P.interdict, P.recon, '(skip interdiction)', PREP, 'Omit the γ/δ pair.', 1)
 
   // ε , Reconnaissance INTRODUCES THE VILLAIN (antagonist, early). Obligatory in
@@ -185,7 +217,10 @@ export function proppMorphology (): Grammar {
     color: '#fa5252',
     group: PREP,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recon }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recon }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -237,16 +272,38 @@ export function proppMorphology (): Grammar {
     },
   })
 
-  const mediation = fn(P.mediation, P.counter, 'Mediation', 'B', '#e8590c', COMP,
-    'The misfortune is made known and the hero is dispatched or allowed to go (B). Obligatory.')
-  const counteraction = fn(P.counter, P.departure, 'Counteraction', 'C', '#e8590c', COMP,
-    'The seeker-hero agrees to / decides upon counteraction (C). Obligatory.')
+  const mediation = fn(
+    P.mediation,
+    P.counter,
+    'Mediation',
+    'B',
+    '#e8590c',
+    COMP,
+    'The misfortune is made known and the hero is dispatched or allowed to go (B). Obligatory.',
+  )
+  const counteraction = fn(
+    P.counter,
+    P.departure,
+    'Counteraction',
+    'C',
+    '#e8590c',
+    COMP,
+    'The seeker-hero agrees to / decides upon counteraction (C). Obligatory.',
+  )
   // ↑ , Departure. Obligatory, but with an optional twist: a RIVAL may set out
   // too. That FalseHero is Chekhov's gun #3 , seeded here, early, and (like the
   // villain) guaranteed to pay off: if one exists, the recognition section MUST
   // expose it (the plain/skip recognition rules are NAC'd on FalseHero).
-  const departureAlone = fn(P.departure, P.donor, 'Departure', '↑', '#4dabf7', COMP,
-    'The hero leaves home (↑). Obligatory. This variant: the hero sets out alone.', 2)
+  const departureAlone = fn(
+    P.departure,
+    P.donor,
+    'Departure',
+    '↑',
+    '#4dabf7',
+    COMP,
+    'The hero leaves home (↑). Obligatory. This variant: the hero sets out alone.',
+    2,
+  )
   const departureRival = rule({
     name: '↑ · Departure , a rival sets out too',
     description:
@@ -255,7 +312,10 @@ export function proppMorphology (): Grammar {
     group: COMP,
     weight: 1,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.departure }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.departure }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -305,11 +365,24 @@ export function proppMorphology (): Grammar {
       ],
     },
   })
-  const noReceive = skip(P.donor, P.guidance, '(skip donor)', DONO,
-    'Omit the donor sequence , the hero gets no magical agent, so the climax falls to a bare struggle or a difficult task.', 1)
+  const noReceive = skip(
+    P.donor,
+    P.guidance,
+    '(skip donor)',
+    DONO,
+    'Omit the donor sequence , the hero gets no magical agent, so the climax falls to a bare struggle or a difficult task.',
+    1,
+  )
 
-  const guidance = fn(P.guidance, P.climax, 'Guidance', 'G', '#4dabf7', COMP,
-    'The hero is transferred, delivered, or led to the object of the search (G). Obligatory.')
+  const guidance = fn(
+    P.guidance,
+    P.climax,
+    'Guidance',
+    'G',
+    '#4dabf7',
+    COMP,
+    'The hero is transferred, delivered, or led to the object of the search (G). Obligatory.',
+  )
 
   // === CLIMAX: three mutually-exclusive developments. ========================
   // 1) Struggle that USES the agent , the only rule that matches when an Agent
@@ -329,7 +402,10 @@ export function proppMorphology (): Grammar {
         pn('a', 'Agent'),
         pn('v', 'Villain'),
       ],
-      edges: [pe('e', 's', 't', { label: 'next', directed: true }), pe('w', 'h', 'a', { label: 'wields', directed: true })],
+      edges: [
+        pe('e', 's', 't', { label: 'next', directed: true }),
+        pe('w', 'h', 'a', { label: 'wields', directed: true }),
+      ],
     },
     rhs: {
       nodes: [
@@ -396,7 +472,10 @@ export function proppMorphology (): Grammar {
     group: CLIM,
     weight: 1,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.climax }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.climax }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -438,17 +517,27 @@ export function proppMorphology (): Grammar {
         rn('f', 'Liquidation', { setProps: { sym: lit('K'), n: counter() } }),
         rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(P.rtn) } }),
       ],
-      edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'f', { label: 'then', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('l', 'remove')],
   })
 
-  const rtn = fn(P.rtn, P.pursuit, 'Return', '↓', '#4dabf7', RESO,
-    'The hero returns (↓). Obligatory.')
+  const rtn = fn(P.rtn, P.pursuit, 'Return', '↓', '#4dabf7', RESO, 'The hero returns (↓). Obligatory.')
 
   // Pr/Rs , pursuit & rescue, optional.
-  const pursuit = fn(P.pursuit, P.recognition, 'Pursuit & rescue', 'Pr/Rs', '#f59f00', RESO,
-    'The hero is pursued (Pr) and rescued from pursuit (Rs). Optional , paired with a skip.', 2)
+  const pursuit = fn(
+    P.pursuit,
+    P.recognition,
+    'Pursuit & rescue',
+    'Pr/Rs',
+    '#f59f00',
+    RESO,
+    'The hero is pursued (Pr) and rescued from pursuit (Rs). Optional , paired with a skip.',
+    2,
+  )
   const noPursuit = skip(P.pursuit, P.recognition, '(skip pursuit)', RESO, 'Omit the pursuit/rescue pair.', 1)
 
   // Recognition section. Three rules, made mutually exclusive by the FalseHero:
@@ -495,7 +584,10 @@ export function proppMorphology (): Grammar {
     group: RESO,
     weight: 2,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recognition }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.recognition }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -504,13 +596,17 @@ export function proppMorphology (): Grammar {
         rn('f', 'Recognition', { setProps: { sym: lit('Q'), n: counter() } }),
         rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(P.punishment) } }),
       ],
-      edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'f', { label: 'then', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
     nac: [{ nodes: [pn('x', 'FalseHero')], edges: [] }],
   })
   const noRecognition = rule({
     name: '(skip recognition)',
-    description: "Omit the recognition sub-sequence. NAC'd on FalseHero , a seeded rival can never be silently skipped.",
+    description:
+      "Omit the recognition sub-sequence. NAC'd on FalseHero , a seeded rival can never be silently skipped.",
     color: '#adb5bd',
     group: RESO,
     weight: 1,
@@ -541,7 +637,10 @@ export function proppMorphology (): Grammar {
         rn('f', 'Punishment', { setProps: { sym: lit('U'), n: counter() } }),
         rn('t', 'Tale', { mapFrom: 't', setProps: { phase: lit(P.wedding) } }),
       ],
-      edges: [re('th', 's', 'f', { label: 'then', directed: true }), re('nx', 'f', 't', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'f', { label: 'then', directed: true }),
+        re('nx', 'f', 't', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('v', 'remove')],
   })
@@ -584,7 +683,10 @@ export function proppMorphology (): Grammar {
     color: '#868e96',
     group: FRAME,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.done }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('t', 'Tale', { predicates: [{ key: 'phase', op: 'eq', value: P.done }] }),
+      ],
       edges: [pe('e', 's', 't', { label: 'next', directed: true })],
     },
     rhs: { nodes: [rn('s', '*', { mapFrom: 's' })], edges: [] },
@@ -595,22 +697,35 @@ export function proppMorphology (): Grammar {
     "08 · Propp's Morphology of the Folktale",
     [
       initial,
-      absent, noAbsent,
-      interdict, noInterdict,
+      absent,
+      noAbsent,
+      interdict,
+      noInterdict,
       recon,
-      villainy, mediation, counteraction,
-      departureAlone, departureRival,
-      receive, noReceive,
+      villainy,
+      mediation,
+      counteraction,
+      departureAlone,
+      departureRival,
+      receive,
+      noReceive,
       guidance,
-      struggleAgent, struggleBare, task,
-      liquidation, rtn,
-      pursuit, noPursuit,
-      expose, recognition, noRecognition,
-      punishment, wedding,
+      struggleAgent,
+      struggleBare,
+      task,
+      liquidation,
+      rtn,
+      pursuit,
+      noPursuit,
+      expose,
+      recognition,
+      noRecognition,
+      punishment,
+      wedding,
       close,
     ],
     start,
-    { strategy: 'random', maxSteps: -1, maxNodes: 80, seed: 7 }
+    { strategy: 'random', maxSteps: -1, maxNodes: 80, seed: 7 },
   )
 }
 
@@ -623,38 +738,55 @@ export function proppMorphology (): Grammar {
 // promise that was left open.
 // ---------------------------------------------------------------------------
 export interface TaleViolation {
-  kind: string;
-  detail: string;
+  kind: string
+  detail: string
 }
 
-export function validateTale (g: Graph): { ok: boolean; violations: TaleViolation[] } {
+export function validateTale(g: Graph): { ok: boolean; violations: TaleViolation[] } {
   const v: TaleViolation[] = []
   const byLabel = (l: string) => g.nodes.filter((n) => n.label === l)
 
   // The generator never finished: a frontier is still on the board.
-  if (byLabel('Tale').length) v.push({ kind: 'unfinished', detail: 'Tale frontier still present , generation did not reach `done`.' })
+  if (byLabel('Tale').length)
+    v.push({ kind: 'unfinished', detail: 'Tale frontier still present , generation did not reach `done`.' })
 
   // A , the central obligation. Every Lack created at the Villainy must be
   // liquidated at K (which consumes it). A surviving Lack is the inciting
   // problem left unresolved.
-  for (const n of byLabel('Lack')) v.push({ kind: 'unliquidated-lack', detail: `Lack of '${n.props.of ?? '?'}' was never liquidated (missing K).` })
+  for (const n of byLabel('Lack'))
+    v.push({ kind: 'unliquidated-lack', detail: `Lack of '${n.props.of ?? '?'}' was never liquidated (missing K).` })
 
   // The antagonist threads must close: the villain punished (U) and any false
   // hero exposed (Ex). A surviving one is a loose thread / un-paid setup.
-  for (const n of byLabel('Villain')) v.push({ kind: 'unpunished-villain', detail: `Villain '${n.props.name ?? '?'}' was never punished (missing U).` })
-  for (const n of byLabel('FalseHero')) v.push({ kind: 'unexposed-false-hero', detail: `FalseHero '${n.props.name ?? '?'}' was never exposed (missing Ex).` })
+  for (const n of byLabel('Villain'))
+    v.push({ kind: 'unpunished-villain', detail: `Villain '${n.props.name ?? '?'}' was never punished (missing U).` })
+  for (const n of byLabel('FalseHero'))
+    v.push({
+      kind: 'unexposed-false-hero',
+      detail: `FalseHero '${n.props.name ?? '?'}' was never exposed (missing Ex).`,
+    })
 
   // Chekhov's gun: a received Agent must be used. We look for a `uses` edge
   // incident to each Agent; absence means a gun hung on the wall that never
   // fired.
   const used = new Set<string>()
-  for (const e of g.edges) if (e.label === 'uses') { used.add(e.source); used.add(e.target) }
-  for (const n of byLabel('Agent')) if (!used.has(n.id)) v.push({ kind: 'unfired-gun', detail: `Agent '${n.props.name ?? '?'}' was received but never used at the climax.` })
+  for (const e of g.edges)
+    if (e.label === 'uses') {
+      used.add(e.source)
+      used.add(e.target)
+    }
+  for (const n of byLabel('Agent'))
+    if (!used.has(n.id))
+      v.push({
+        kind: 'unfired-gun',
+        detail: `Agent '${n.props.name ?? '?'}' was received but never used at the climax.`,
+      })
 
   // The obligatory spine must be present (α initial, A villainy, K liquidation,
   // W wedding). A missing core function means the tale has no through-line.
   const syms = new Set(g.nodes.map((n) => n.props?.sym).filter(Boolean))
-  for (const s of ['α', 'A', 'K', 'W'] as const) if (!syms.has(s)) v.push({ kind: 'missing-core', detail: `Obligatory function ${s} is absent from the tale.` })
+  for (const s of ['α', 'A', 'K', 'W'] as const)
+    if (!syms.has(s)) v.push({ kind: 'missing-core', detail: `Obligatory function ${s} is absent from the tale.` })
 
   return { ok: v.length === 0, violations: v }
 }

@@ -153,6 +153,7 @@ export const EmbeddingRuleSchema = z.object({
   strategy: EmbeddingStrategySchema,
   targetRhsNodeId: z.string().nullable().optional(),
   edgeLabelFilter: z.string().nullable().optional(),
+  directionFilter: z.enum(['incoming', 'outgoing']).nullable().optional(),
   newEdgeLabel: z.string().nullable().optional(),
 })
 
@@ -231,5 +232,5 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof RuleSchema>, Rule>>,
   AssertSync<Exact<z.infer<typeof ApplicationStrategySchema>, ApplicationStrategy>>,
   AssertSync<Exact<z.infer<typeof GrammarConfigSchema>, GrammarConfig>>,
-  AssertSync<Exact<z.infer<typeof GrammarSchema>, Grammar>>
+  AssertSync<Exact<z.infer<typeof GrammarSchema>, Grammar>>,
 ]

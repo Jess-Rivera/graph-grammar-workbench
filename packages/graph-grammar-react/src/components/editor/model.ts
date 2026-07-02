@@ -10,7 +10,7 @@ import type { AppState } from '../../state.ts'
  * given rule's own labels. Sorted & de-duped. Offering these as a dropdown lets
  * rules be built from real labels instead of error-prone free typing.
  */
-export function hostLabels (app: AppState, rule?: Rule): string[] {
+export function hostLabels(app: AppState, rule?: Rule): string[] {
   const set = new Set<string>()
   for (const n of app.grammar.start.nodes) set.add(n.label)
   for (const [label, bucket] of app.engine.index.byLabel) if (bucket.size) set.add(label)
@@ -43,18 +43,23 @@ export const R = 22
 const LHS_GEOM = { x0: 12, y0: 50, w: 470, h: 470, title: 'LHS · Match pattern' }
 const RHS_GEOM = { x0: 558, y0: 50, w: 470, h: 470, title: 'RHS · Result' }
 // NAC panels sit in a row beneath the LHS/RHS row.
-const NAC_X0 = 12; const NAC_Y0 = 588; const NAC_W = 340; const NAC_H = 300; const NAC_GAP = 28
-const BASE_W = 1040; const BASE_H = 540
+const NAC_X0 = 12
+const NAC_Y0 = 588
+const NAC_W = 340
+const NAC_H = 300
+const NAC_GAP = 28
+const BASE_W = 1040
+const BASE_H = 540
 
 export interface PanelGeom {
-  x0: number;
-  y0: number;
-  w: number;
-  h: number;
-  title: string;
+  x0: number
+  y0: number
+  w: number
+  h: number
+  title: string
 }
 
-export function panelGeom (panel: PanelId): PanelGeom {
+export function panelGeom(panel: PanelId): PanelGeom {
   if (panel === 'lhs') return LHS_GEOM
   if (panel === 'rhs') return RHS_GEOM
   const i = nacIndex(panel)
@@ -62,7 +67,7 @@ export function panelGeom (panel: PanelId): PanelGeom {
 }
 
 /** Ordered list of panel ids for a rule: lhs, rhs, then one per NAC. */
-export function panelIds (rule: Rule): PanelId[] {
+export function panelIds(rule: Rule): PanelId[] {
   const n = rule.nac?.length ?? 0
   const ids: PanelId[] = ['lhs', 'rhs']
   for (let i = 0; i < n; i++) ids.push(nacId(i))
@@ -70,14 +75,14 @@ export function panelIds (rule: Rule): PanelId[] {
 }
 
 /** Short human label for headings ("LHS", "RHS", "NAC 1"). */
-export function panelLabel (panel: PanelId): string {
+export function panelLabel(panel: PanelId): string {
   if (panel === 'lhs') return 'LHS'
   if (panel === 'rhs') return 'RHS'
   return `NAC ${nacIndex(panel) + 1}`
 }
 
 /** Overall content size of the SVG (grows to fit the NAC row). */
-export function viewSize (rule: Rule): { w: number; h: number } {
+export function viewSize(rule: Rule): { w: number; h: number } {
   const n = rule.nac?.length ?? 0
   if (n === 0) return { w: BASE_W, h: BASE_H }
   const w = Math.max(BASE_W, NAC_X0 + n * (NAC_W + NAC_GAP) - NAC_GAP + NAC_X0)
@@ -85,14 +90,14 @@ export function viewSize (rule: Rule): { w: number; h: number } {
 }
 
 /** The nodes array for a panel (PatternNodes for lhs/nac, RhsNodes for rhs). */
-export function nodesOf (rule: Rule, p: PanelId): (PatternNode | RhsNode)[] {
+export function nodesOf(rule: Rule, p: PanelId): (PatternNode | RhsNode)[] {
   if (p === 'lhs') return rule.lhs.nodes
   if (p === 'rhs') return rule.rhs.nodes
   return rule.nac![nacIndex(p)].nodes
 }
 
 /** The edges array for a panel. */
-export function edgesOf (rule: Rule, p: PanelId): (PatternEdge | RhsEdge)[] {
+export function edgesOf(rule: Rule, p: PanelId): (PatternEdge | RhsEdge)[] {
   if (p === 'lhs') return rule.lhs.edges
   if (p === 'rhs') return rule.rhs.edges
   return rule.nac![nacIndex(p)].edges
@@ -104,7 +109,7 @@ export type Sel =
   | { kind: 'map'; rhsNodeId: string }
   | null
 
-export function panelAt (rule: Rule, x: number, y: number): PanelId | null {
+export function panelAt(rule: Rule, x: number, y: number): PanelId | null {
   for (const id of panelIds(rule)) {
     const p = panelGeom(id)
     if (x >= p.x0 && x <= p.x0 + p.w && y >= p.y0 && y <= p.y0 + p.h) return id
@@ -112,7 +117,7 @@ export function panelAt (rule: Rule, x: number, y: number): PanelId | null {
   return null
 }
 
-export function distToSeg (px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+export function distToSeg(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
   const dx = bx - ax
   const dy = by - ay
   const l2 = dx * dx + dy * dy
@@ -124,7 +129,7 @@ export function distToSeg (px: number, py: number, ax: number, ay: number, bx: n
 }
 
 /** Lay out any node lacking coordinates on a circle in its panel. Mutates. */
-export function ensureLayout (rule: Rule) {
+export function ensureLayout(rule: Rule) {
   for (const panel of panelIds(rule)) {
     const nodes = nodesOf(rule, panel)
     const missing = nodes.filter((n) => n.x == null || n.y == null)
@@ -147,13 +152,11 @@ export function ensureLayout (rule: Rule) {
 }
 
 /** Rebuild the explicit morphism list from RHS nodes' mapFrom pointers. */
-export function syncMorphism (rule: Rule) {
-  rule.morphism = rule.rhs.nodes
-    .filter((n) => n.mapFrom)
-    .map((n) => ({ lhsNodeId: n.mapFrom!, rhsNodeId: n.id }))
+export function syncMorphism(rule: Rule) {
+  rule.morphism = rule.rhs.nodes.filter((n) => n.mapFrom).map((n) => ({ lhsNodeId: n.mapFrom!, rhsNodeId: n.id }))
 }
 
-export function defaultExpr (kind: PropExpr['kind']): PropExpr {
+export function defaultExpr(kind: PropExpr['kind']): PropExpr {
   switch (kind) {
     case 'literal':
       return { kind: 'literal', value: '' }

@@ -109,6 +109,13 @@ impl Engine {
         }
         match self.grammar.config.strategy.as_str() {
             "priority" => {
+                // Priority wins ACROSS tiers — a higher-priority tier is fully
+                // exhausted before any lower one is considered. But within a tier of
+                // equal-priority PEERS we must not let slice order decide: an
+                // always-matching peer listed first would starve its equals forever.
+                // So among the peers of the highest tier that has a match we draw
+                // WEIGHT-BIASED (reproducibly, via the seeded rng), exactly as the
+                // `random` strategy does — just confined to one tier.
                 let mut sorted = rules;
                 // stable sort by priority desc (mirrors [...].sort((a,b)=>b.priority-a.priority))
                 sorted.sort_by(|&a, &b| {
@@ -117,10 +124,35 @@ impl Engine {
                         .partial_cmp(&self.grammar.rules[a].priority)
                         .unwrap_or(std::cmp::Ordering::Equal)
                 });
-                for ri in sorted {
-                    if let Some(m) = self.one_match(ri) {
-                        return Some((ri, m));
+                let mut i = 0;
+                while i < sorted.len() {
+                    let p = self.grammar.rules[sorted[i]].priority;
+                    let mut tier: Vec<usize> = Vec::new();
+                    while i < sorted.len() && self.grammar.rules[sorted[i]].priority == p {
+                        tier.push(sorted[i]);
+                        i += 1;
                     }
+                    if tier.len() == 1 {
+                        // Single rule in this tier: no peer draw, so the rng sequence
+                        // (and thus every grammar with all-distinct priorities) is
+                        // unchanged.
+                        if let Some(m) = self.one_match(tier[0]) {
+                            return Some((tier[0], m));
+                        }
+                        continue;
+                    }
+                    let mut weights: Vec<f64> =
+                        tier.iter().map(|&ri| self.grammar.rules[ri].weight).collect();
+                    while !tier.is_empty() {
+                        let idx = self.rng.weighted_index(&weights);
+                        let ri = tier[idx];
+                        if let Some(m) = self.one_match(ri) {
+                            return Some((ri, m));
+                        }
+                        tier.remove(idx);
+                        weights.remove(idx);
+                    }
+                    // No peer in this tier matched — descend to the next lower tier.
                 }
                 None
             }

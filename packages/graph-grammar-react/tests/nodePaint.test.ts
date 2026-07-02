@@ -3,7 +3,11 @@ import type { GNode } from 'graph-grammar'
 import type { NodeStyleResolver } from '../src/nodeStyle.ts'
 import { resolveNodeStyle, nodeShapeCorners, traceNodeShape, shapePolygonPoints } from '../src/nodePaint.ts'
 
-const node = (label: string, props: Record<string, unknown> = {}): GNode => ({ id: 'n1', label, props: props as GNode['props'] })
+const node = (label: string, props: Record<string, unknown> = {}): GNode => ({
+  id: 'n1',
+  label,
+  props: props as GNode['props'],
+})
 
 // The same resolver shape the demo app ships for the Infection example.
 const infection: NodeStyleResolver = (n) => {
@@ -60,6 +64,23 @@ describe('resolveNodeStyle', () => {
     expect(resolveNodeStyle(node('A')).text).toBeUndefined()
     expect(resolveNodeStyle(node('person', { state: 'S' }), infection).text).toBeNull()
   })
+
+  it('applies a per-label colour override to the fallback fill (and derives stroke/text from it)', () => {
+    const plain = resolveNodeStyle(node('A'))
+    const overridden = resolveNodeStyle(node('A'), null, { A: '#ff00ff' })
+    expect(overridden.fill).toBe('#ff00ff')
+    expect(overridden.fill).not.toBe(plain.fill)
+    // stroke/text are derived from the chosen fill, not left stale
+    expect(overridden.stroke).not.toBe(plain.stroke)
+    expect(overridden.textColor).toBeTruthy()
+    // an unrelated label is unaffected by the override
+    expect(resolveNodeStyle(node('B'), null, { A: '#ff00ff' }).fill).toBe(resolveNodeStyle(node('B')).fill)
+  })
+
+  it('a resolver-supplied fill still wins over a label-colour override (deliberate beats default)', () => {
+    const infected = resolveNodeStyle(node('person', { state: 'I' }), infection, { person: '#000000' })
+    expect(infected.fill).toBe('#fa5252') // the resolver's explicit colour, not the override
+  })
 })
 
 describe('nodeShapeCorners', () => {
@@ -83,9 +104,11 @@ describe('nodeShapeCorners', () => {
 })
 
 // A minimal recording 2D context , enough to assert which path ops were issued.
-function mockCtx () {
+function mockCtx() {
   const calls: string[] = []
-  const rec = (name: string) => () => { calls.push(name) }
+  const rec = (name: string) => () => {
+    calls.push(name)
+  }
   return {
     calls,
     beginPath: rec('beginPath'),

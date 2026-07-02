@@ -1,0 +1,18 @@
+{
+  // Publish build: emit ONE .js + .d.ts per source module (mirroring src/), not a bundle.
+  // This is a composable module library, so the published tree should stay browsable and
+  // tree-shakeable, with the same shape as the source. `rewriteRelativeImportExtensions`
+  // (TS 5.7+) rewrites the `./x.ts` import specifiers to `./x.js` on emit, so source keeps
+  // the repo's `.ts`-extension convention while the output is valid Node ESM.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src"]
+}

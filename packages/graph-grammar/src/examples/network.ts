@@ -14,7 +14,7 @@ import { condensationRules } from './_condensation-rules.ts'
 // strongly-connected-component condensation a routing layer applies to remove
 // loops, expressed as two local graph-rewrite rules.
 // ---------------------------------------------------------------------------
-export function networkCondensation (): Grammar {
+export function networkCondensation(): Grammar {
   const start = emptyGraph()
   const node = (label: string, x: number, y: number): string => {
     const n = makeNode(label, {}, x, y)

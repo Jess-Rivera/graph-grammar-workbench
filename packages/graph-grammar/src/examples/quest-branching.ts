@@ -32,7 +32,7 @@ import { makeNode, makeEdge, emptyGraph } from '../graph.ts'
 //     Read the assembled graph as a quest DAG: one spine, a diamond of parallel
 //     approaches, a DONE terminal, and three FAIL terminals.
 // ---------------------------------------------------------------------------
-export function questBranching (): Grammar {
+export function questBranching(): Grammar {
   const start = emptyGraph()
 
   const giver = makeNode('Giver', { name: 'Warlord', motivation: 'conquest' }, 120, 320)
@@ -76,14 +76,18 @@ export function questBranching (): Grammar {
         rn('s', 'accept', { setProps: { n: counter() } }),
         rn('q', 'Quest', { setProps: { phase: lit('travel'), motivation: copyProp('g', 'motivation') } }),
       ],
-      edges: [re('gv', 'g', 's', { label: 'gives', directed: true }), re('nx', 's', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('gv', 'g', 's', { label: 'gives', directed: true }),
+        re('nx', 's', 'q', { label: 'next', directed: true }),
+      ],
     },
   })
 
   // -- 1. Travel to the target Location (records its name onto a 'goto' Step).
   const approach = rule({
     name: '1 · Approach the target location',
-    description: "Frontier in 'travel' walks to the Location, appending a 'goto' Step linked to it, then flips to 'infiltrate'.",
+    description:
+      "Frontier in 'travel' walks to the Location, appending a 'goto' Step linked to it, then flips to 'infiltrate'.",
     color: '#4dabf7',
     priority: 85,
     lhs: {
@@ -155,12 +159,7 @@ export function questBranching (): Grammar {
     priority: 78,
     maxApplications: 1,
     lhs: {
-      nodes: [
-        pn('b', 'infiltrate'),
-        pn('ins', 'inside'),
-        pn('loc', 'Location'),
-        pn('ex', 'Exit'),
-      ],
+      nodes: [pn('b', 'infiltrate'), pn('ins', 'inside'), pn('loc', 'Location'), pn('ex', 'Exit')],
       edges: [pe('se', 'loc', 'ex', { label: 'side_exit', directed: true })],
     },
     rhs: {
@@ -184,7 +183,8 @@ export function questBranching (): Grammar {
   // -- 3. Objective: seize the Item (consumes it). 3b skips if none remain.
   const seize = rule({
     name: '3 · Seize the objective item',
-    description: "Inside the stronghold, append a 'seize' Step carrying the Item's name and CONSUME the Item fact. Phase → 'rescue'.",
+    description:
+      "Inside the stronghold, append a 'seize' Step carrying the Item's name and CONSUME the Item fact. Phase → 'rescue'.",
     color: '#ffd43b',
     priority: 60,
     lhs: {
@@ -201,13 +201,17 @@ export function questBranching (): Grammar {
         rn('z', 'seize', { setProps: { n: counter(), loot: copyProp('it', 'name') } }),
         rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit('rescue') } }),
       ],
-      edges: [re('th', 's', 'z', { label: 'then', directed: true }), re('nx', 'z', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'z', { label: 'then', directed: true }),
+        re('nx', 'z', 'q', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('it', 'remove')],
   })
   const skipObjective = rule({
     name: '3b · No item → skip to rescue',
-    description: "Fallback when no Item fact remains: just advance the phase to 'rescue'. Lower priority than the seize action.",
+    description:
+      "Fallback when no Item fact remains: just advance the phase to 'rescue'. Lower priority than the seize action.",
     color: '#868e96',
     priority: 58,
     lhs: { nodes: [pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'objective' }] })], edges: [] },
@@ -234,7 +238,10 @@ export function questBranching (): Grammar {
         rn('x', 'extract', { setProps: { n: counter(), who: copyProp('np', 'name') } }),
         rn('q', 'Quest', { mapFrom: 'q', setProps: { phase: lit('return') } }),
       ],
-      edges: [re('th', 's', 'x', { label: 'then', directed: true }), re('nx', 'x', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('th', 's', 'x', { label: 'then', directed: true }),
+        re('nx', 'x', 'q', { label: 'next', directed: true }),
+      ],
     },
     embedding: [emb('np', 'remove')],
   })
@@ -250,11 +257,16 @@ export function questBranching (): Grammar {
   // -- 5. Return: report to the giver, mark the quest DONE, dissolve the frontier.
   const returnHome = rule({
     name: '5 · Exfil & report (quest complete)',
-    description: "Append 'report' linked back to the Giver and a DONE terminal, then DELETE the Quest frontier so generation halts.",
+    description:
+      "Append 'report' linked back to the Giver and a DONE terminal, then DELETE the Quest frontier so generation halts.",
     color: '#37b24d',
     priority: 30,
     lhs: {
-      nodes: [pn('g', 'Giver'), pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] })],
+      nodes: [
+        pn('g', 'Giver'),
+        pn('s', '*', { wildcard: true }),
+        pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] }),
+      ],
       edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
     },
     rhs: {
@@ -276,7 +288,7 @@ export function questBranching (): Grammar {
   // -- Failure terminals. Deterministic, capped, and LOWER priority than every
   //    progression rule, so the success spine builds first and each failure
   //    branch is wired onto its risk step exactly once afterwards.
-  function failure (name: string, stepLabel: string, reason: string, desc: string): ReturnType<typeof rule> {
+  function failure(name: string, stepLabel: string, reason: string, desc: string): ReturnType<typeof rule> {
     return rule({
       name,
       description: desc,
@@ -294,25 +306,38 @@ export function questBranching (): Grammar {
     'F1 · Alert raised (loud route)',
     'assault',
     'alert raised',
-    "The loud assault can trip the alarm: wire a FAIL 'alert raised' terminal onto the 'assault' Step."
+    "The loud assault can trip the alarm: wire a FAIL 'alert raised' terminal onto the 'assault' Step.",
   )
   const failItem = failure(
     'F2 · Item destroyed',
     'seize',
     'item destroyed',
-    "The objective is fragile: wire a FAIL 'item destroyed' terminal onto the 'seize' Step."
+    "The objective is fragile: wire a FAIL 'item destroyed' terminal onto the 'seize' Step.",
   )
   const failNpc = failure(
     'F3 · NPC killed',
     'extract',
     'NPC killed',
-    "The rescue target can die: wire a FAIL 'NPC killed' terminal onto the 'extract' Step."
+    "The rescue target can die: wire a FAIL 'NPC killed' terminal onto the 'extract' Step.",
   )
 
   return grammar(
     '08 · Quest Generator II (branching + failure)',
-    [accept, approach, fork, stealth, seize, skipObjective, extract, skipRescue, returnHome, failAlert, failItem, failNpc],
+    [
+      accept,
+      approach,
+      fork,
+      stealth,
+      seize,
+      skipObjective,
+      extract,
+      skipRescue,
+      returnHome,
+      failAlert,
+      failItem,
+      failNpc,
+    ],
     start,
-    { strategy: 'priority', maxSteps: -1, maxNodes: 80, seed: 5 }
+    { strategy: 'priority', maxSteps: -1, maxNodes: 80, seed: 5 },
   )
 }

@@ -5,13 +5,13 @@ import type { GraphRenderer } from '../../graphRenderer.ts'
 import { coerce } from '../../util.ts'
 
 interface Props {
-  node: GNode;
-  renderer: GraphRenderer;
-  onClose: () => void;
+  node: GNode
+  renderer: GraphRenderer
+  onClose: () => void
 }
 
 /** Floating inspector for a selected host node (overlay on the canvas). */
-export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
+export function GraphNodeInspector({ node, renderer, onClose }: Props) {
   const [label, setLabel] = useState(node.label)
   const [, bump] = useState(0)
   const [newKey, setNewKey] = useState('')
@@ -20,10 +20,10 @@ export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
   useEffect(() => setLabel(node.label), [node])
 
   return (
-    <div className='node-inspector'>
-      <div className='ni-title'>Node</div>
-      <label className='field'>
-        <span className='field-label'>Label</span>
+    <div className="node-inspector">
+      <div className="ni-title">Node</div>
+      <label className="field">
+        <span className="field-label">Label</span>
         <input
           value={label}
           onChange={(e) => {
@@ -32,12 +32,12 @@ export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
           }}
         />
       </label>
-      <div className='ni-props'>
+      <div className="ni-props">
         {Object.entries(node.props).map(([k, v]) => (
-          <div className='pred-row' key={k}>
-            <span className='prop-key'>{k}</span>
+          <div className="pred-row" key={k}>
+            <span className="prop-key">{k}</span>
             <input
-              className='pred-val'
+              className="pred-val"
               defaultValue={String(v ?? '')}
               onChange={(e) => {
                 node.props[k] = coerce(e.target.value)
@@ -45,7 +45,7 @@ export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
               }}
             />
             <button
-              className='icon-btn'
+              className="icon-btn"
               onClick={() => {
                 delete node.props[k]
                 renderer.notifyPropsChanged()
@@ -56,11 +56,11 @@ export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
             </button>
           </div>
         ))}
-        <div className='pred-row'>
-          <input className='pred-key' placeholder='key' value={newKey} onChange={(e) => setNewKey(e.target.value)} />
-          <input className='pred-val' placeholder='value' value={newVal} onChange={(e) => setNewVal(e.target.value)} />
+        <div className="pred-row">
+          <input className="pred-key" placeholder="key" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
+          <input className="pred-val" placeholder="value" value={newVal} onChange={(e) => setNewVal(e.target.value)} />
           <button
-            className='icon-btn'
+            className="icon-btn"
             onClick={() => {
               if (newKey.trim()) {
                 node.props[newKey.trim()] = coerce(newVal)
@@ -76,7 +76,7 @@ export function GraphNodeInspector ({ node, renderer, onClose }: Props) {
         </div>
       </div>
       <button
-        className='danger small'
+        className="danger small"
         onClick={() => {
           renderer.deleteNode(node)
           onClose()

@@ -29,7 +29,7 @@ import { makeNode, emptyGraph } from '../graph.ts'
 //     Step through and watch Join.pending tick up as branches spawn and back
 //     down as they complete; the quest continues the instant it hits zero.
 // ---------------------------------------------------------------------------
-export function questParallel (): Grammar {
+export function questParallel(): Grammar {
   const start = emptyGraph()
 
   const giver = makeNode('Giver', { name: 'Spymaster', motivation: 'conquest' }, 120, 320)
@@ -58,7 +58,10 @@ export function questParallel (): Grammar {
         rn('s', 'accept', { setProps: { n: counter() } }),
         rn('q', 'Quest', { setProps: { phase: lit('plan'), motivation: copyProp('g', 'motivation') } }),
       ],
-      edges: [re('gv', 'g', 's', { label: 'gives', directed: true }), re('nx', 's', 'q', { label: 'next', directed: true })],
+      edges: [
+        re('gv', 'g', 's', { label: 'gives', directed: true }),
+        re('nx', 's', 'q', { label: 'next', directed: true }),
+      ],
     },
   })
 
@@ -66,12 +69,16 @@ export function questParallel (): Grammar {
   //       a pending counter. The main frontier becomes the dispatcher (forking).
   const openFork = rule({
     name: '1 · Open parallel section (fork + join)',
-    description: "Splices a Fork fan-out and a Join{pending:0} barrier. The main frontier sits on the Fork in phase 'forking', ready to spawn one branch per objective.",
+    description:
+      "Splices a Fork fan-out and a Join{pending:0} barrier. The main frontier sits on the Fork in phase 'forking', ready to spawn one branch per objective.",
     color: '#7048e8',
     priority: 90,
     maxApplications: 1,
     lhs: {
-      nodes: [pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'plan' }] })],
+      nodes: [
+        pn('s', '*', { wildcard: true }),
+        pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'plan' }] }),
+      ],
       edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
     },
     rhs: {
@@ -127,11 +134,15 @@ export function questParallel (): Grammar {
   // -- 3. Each branch does its objective action (goto → secure), independently.
   const branchWork = rule({
     name: '3 · Branch performs its objective',
-    description: "A Task frontier (step 'go') appends a 'secure' Step carrying its objective name, then becomes 'return' , ready to join.",
+    description:
+      "A Task frontier (step 'go') appends a 'secure' Step carrying its objective name, then becomes 'return' , ready to join.",
     color: '#20c997',
     priority: 70,
     lhs: {
-      nodes: [pn('p', '*', { wildcard: true }), pn('t', 'Task', { predicates: [{ key: 'step', op: 'eq', value: 'go' }] })],
+      nodes: [
+        pn('p', '*', { wildcard: true }),
+        pn('t', 'Task', { predicates: [{ key: 'step', op: 'eq', value: 'go' }] }),
+      ],
       edges: [pe('e', 'p', 't', { label: 'next', directed: true })],
     },
     rhs: {
@@ -140,7 +151,10 @@ export function questParallel (): Grammar {
         rn('sec', 'secure', { setProps: { n: counter(), target: copyProp('t', 'obj') } }),
         rn('t', 'Task', { mapFrom: 't', setProps: { step: lit('return') } }),
       ],
-      edges: [re('th', 'p', 'sec', { label: 'then', directed: true }), re('bnx', 'sec', 't', { label: 'next', directed: true })],
+      edges: [
+        re('th', 'p', 'sec', { label: 'then', directed: true }),
+        re('bnx', 'sec', 't', { label: 'next', directed: true }),
+      ],
     },
   })
 
@@ -148,15 +162,23 @@ export function questParallel (): Grammar {
   //       and dissolve the branch frontier.
   const branchArrive = rule({
     name: '4 · Branch arrives at the join',
-    description: "A finished Task frontier (step 'return') connects its last Step into the Join, does Join.pending -= 1, and the Task frontier is deleted.",
+    description:
+      "A finished Task frontier (step 'return') connects its last Step into the Join, does Join.pending -= 1, and the Task frontier is deleted.",
     color: '#94d82d',
     priority: 65,
     lhs: {
-      nodes: [pn('p', '*', { wildcard: true }), pn('t', 'Task', { predicates: [{ key: 'step', op: 'eq', value: 'return' }] }), pn('j', 'Join')],
+      nodes: [
+        pn('p', '*', { wildcard: true }),
+        pn('t', 'Task', { predicates: [{ key: 'step', op: 'eq', value: 'return' }] }),
+        pn('j', 'Join'),
+      ],
       edges: [pe('e', 'p', 't', { label: 'next', directed: true })],
     },
     rhs: {
-      nodes: [rn('p', '*', { mapFrom: 'p' }), rn('j', 'Join', { mapFrom: 'j', setProps: { pending: incProp('j', 'pending', -1) } })],
+      nodes: [
+        rn('p', '*', { mapFrom: 'p' }),
+        rn('j', 'Join', { mapFrom: 'j', setProps: { pending: incProp('j', 'pending', -1) } }),
+      ],
       edges: [re('merge', 'p', 'j', { label: 'then', directed: true })],
     },
     embedding: [emb('t', 'remove')],
@@ -194,11 +216,16 @@ export function questParallel (): Grammar {
   // -- 6. Return: report and finish.
   const returnHome = rule({
     name: '6 · Regroup & report (complete)',
-    description: "The frontier (now on the Join) appends 'report' linked back to the Giver and a DONE terminal, then deletes the Quest frontier.",
+    description:
+      "The frontier (now on the Join) appends 'report' linked back to the Giver and a DONE terminal, then deletes the Quest frontier.",
     color: '#37b24d',
     priority: 30,
     lhs: {
-      nodes: [pn('g', 'Giver'), pn('s', '*', { wildcard: true }), pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] })],
+      nodes: [
+        pn('g', 'Giver'),
+        pn('s', '*', { wildcard: true }),
+        pn('q', 'Quest', { predicates: [{ key: 'phase', op: 'eq', value: 'return' }] }),
+      ],
       edges: [pe('e', 's', 'q', { label: 'next', directed: true })],
     },
     rhs: {
@@ -221,6 +248,6 @@ export function questParallel (): Grammar {
     '09 · Quest Generator III (parallel objectives)',
     [accept, openFork, spawnBranch, branchWork, branchArrive, closeJoin, returnHome],
     start,
-    { strategy: 'priority', maxSteps: -1, maxNodes: 80, seed: 9 }
+    { strategy: 'priority', maxSteps: -1, maxNodes: 80, seed: 9 },
   )
 }

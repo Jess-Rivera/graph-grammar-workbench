@@ -4,7 +4,7 @@ description: Draw nodes differently based on their label and properties , shapes
 ---
 
 By default the workbench draws every node as a label-coloured circle. That's
-fine for structure, but it hides *state*: in the **Infection Spread** example a
+fine for structure, but it hides _state_: in the **Infection Spread** example a
 healthy person, an actively infected one, and a recovered one are all identical
 "person" circles. You usually want state to be obvious at a glance.
 
@@ -18,27 +18,27 @@ default, so you only describe what changes.
 Pass a resolver to `<Workbench>`:
 
 ```tsx
-import { AppState, Workbench, type NodeStyleResolver } from "graph-grammar-react";
-import "graph-grammar-react/styles.css";
+import { AppState, Workbench, type NodeStyleResolver } from 'graph-grammar-react'
+import 'graph-grammar-react/styles.css'
 
 const nodeStyle: NodeStyleResolver = (node) => {
   // Return undefined to keep the default appearance.
-  if (node.label !== "person") return undefined;
+  if (node.label !== 'person') return undefined
 
   switch (node.props.state) {
-    case "I": // actively infected , a big red diamond with an alert ring
-      return { shape: "diamond", radius: 16, fill: "#fa5252", ring: "#ff8787", glyph: "!", textColor: "#fff" };
-    case "R": // recovered / immune , a green circle with a check
-      return { shape: "circle", radius: 11, fill: "#2f9e44", glyph: "✓", textColor: "#fff" };
+    case 'I': // actively infected , a big red diamond with an alert ring
+      return { shape: 'diamond', radius: 16, fill: '#fa5252', ring: '#ff8787', glyph: '!', textColor: '#fff' }
+    case 'R': // recovered / immune , a green circle with a check
+      return { shape: 'circle', radius: 11, fill: '#2f9e44', glyph: '✓', textColor: '#fff' }
     default: // susceptible , a small muted circle
-      return { shape: "circle", radius: 8, fill: "#495057", text: null };
+      return { shape: 'circle', radius: 8, fill: '#495057', text: null }
   }
-};
+}
 
-const app = new AppState();
+const app = new AppState()
 
 export function Editor() {
-  return <Workbench app={app} nodeStyle={nodeStyle} />;
+  return <Workbench app={app} nodeStyle={nodeStyle} />
 }
 ```
 
@@ -47,12 +47,12 @@ small grey susceptibles, large red infected diamonds, green recovered circles.
 Nodes from other examples don't match `person`, so they keep the default look.
 
 > Using the building blocks instead of `<Workbench>`? Set `app.nodeStyle =
-> resolver` on your `AppState` , the canvas reads it from there.
+resolver` on your `AppState` , the canvas reads it from there.
 
 ## The resolver
 
 ```ts
-type NodeStyleResolver = (node: GNode) => NodeStyle | null | undefined;
+type NodeStyleResolver = (node: GNode) => NodeStyle | null | undefined
 ```
 
 - It's called **per node, per frame**, so keep it cheap , a `switch` on a label
@@ -82,18 +82,18 @@ how a node will look once it's running. Two editor-specific notes:
 
 Every field of `NodeStyle` is optional; omit a field to keep its default.
 
-| Field | Type | Default | Notes |
-|-------|------|---------|-------|
-| `shape` | `"circle" \| "square" \| "diamond" \| "triangle" \| "hexagon"` | `"circle"` | The outline. |
-| `radius` | `number` | `11` | Base size, in graph units. |
-| `fill` | `string` (CSS colour) | label-hashed colour | The body fill. |
-| `stroke` | `string` | a darkened `fill` | Border colour. |
-| `strokeWidth` | `number` | `1.5` | Border width, in graph units. |
-| `ring` | `string` | , | An outer status ring just outside the node. |
-| `text` | `string \| null` | the truncated label | Override the label; `null` hides it. |
-| `textColor` | `string` | auto-contrast vs `fill` | Label / glyph colour. |
-| `glyph` | `string` | , | A character/emoji centred on the node (replaces `text`). |
-| `opacity` | `number` (0–1) | `1` | Fade a node , e.g. to de-emphasise inactive ones. |
+| Field         | Type                                                           | Default                 | Notes                                                    |
+| ------------- | -------------------------------------------------------------- | ----------------------- | -------------------------------------------------------- |
+| `shape`       | `"circle" \| "square" \| "diamond" \| "triangle" \| "hexagon"` | `"circle"`              | The outline.                                             |
+| `radius`      | `number`                                                       | `11`                    | Base size, in graph units.                               |
+| `fill`        | `string` (CSS colour)                                          | label-hashed colour     | The body fill.                                           |
+| `stroke`      | `string`                                                       | a darkened `fill`       | Border colour.                                           |
+| `strokeWidth` | `number`                                                       | `1.5`                   | Border width, in graph units.                            |
+| `ring`        | `string`                                                       | ,                       | An outer status ring just outside the node.              |
+| `text`        | `string \| null`                                               | the truncated label     | Override the label; `null` hides it.                     |
+| `textColor`   | `string`                                                       | auto-contrast vs `fill` | Label / glyph colour.                                    |
+| `glyph`       | `string`                                                       | ,                       | A character/emoji centred on the node (replaces `text`). |
+| `opacity`     | `number` (0–1)                                                 | `1`                     | Fade a node , e.g. to de-emphasise inactive ones.        |
 
 Selection, rewrite-highlight, and match-preview outlines are still drawn on top
 of your style, so custom nodes stay interactive and the live-rewrite animation
@@ -106,27 +106,28 @@ maintain (here, a tree node's `depth`):
 
 ```ts
 const nodeStyle: NodeStyleResolver = (n) => {
-  const depth = typeof n.props.depth === "number" ? n.props.depth : 0;
-  return { radius: 8 + depth * 2, fill: `hsl(${200 - depth * 18} 70% 55%)` };
-};
+  const depth = typeof n.props.depth === 'number' ? n.props.depth : 0
+  return { radius: 8 + depth * 2, fill: `hsl(${200 - depth * 18} 70% 55%)` }
+}
 ```
 
 **Flag a condition with a ring** while leaving the rest default:
 
 ```ts
-const nodeStyle: NodeStyleResolver = (n) =>
-  n.props.locked ? { ring: "#ffd43b" } : undefined;
+const nodeStyle: NodeStyleResolver = (n) => (n.props.locked ? { ring: '#ffd43b' } : undefined)
 ```
 
 **Distinguish types by shape** rather than relying on colour alone (better for
 colour-blind readers):
 
 ```ts
-const byType: Record<string, NodeStyle["shape"]> = {
-  Room: "square", Boss: "hexagon", Treasure: "diamond", Key: "triangle",
-};
-const nodeStyle: NodeStyleResolver = (n) =>
-  byType[n.label] ? { shape: byType[n.label] } : undefined;
+const byType: Record<string, NodeStyle['shape']> = {
+  Room: 'square',
+  Boss: 'hexagon',
+  Treasure: 'diamond',
+  Key: 'triangle',
+}
+const nodeStyle: NodeStyleResolver = (n) => (byType[n.label] ? { shape: byType[n.label] } : undefined)
 ```
 
 ## Performance

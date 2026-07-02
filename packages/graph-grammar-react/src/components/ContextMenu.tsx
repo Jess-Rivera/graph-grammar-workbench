@@ -7,34 +7,34 @@ import type { ReactNode } from 'react'
 // ============================================================================
 
 export interface MenuItem {
-  label?: string;
-  action?: () => void;
-  danger?: boolean;
-  separator?: boolean;
-  disabled?: boolean;
-  hint?: string;
+  label?: string
+  action?: () => void
+  danger?: boolean
+  separator?: boolean
+  disabled?: boolean
+  hint?: string
 }
 
 interface MenuState {
-  x: number;
-  y: number;
-  items: MenuItem[];
+  x: number
+  y: number
+  items: MenuItem[]
 }
 
 interface MenuApi {
-  open: (x: number, y: number, items: MenuItem[]) => void;
-  close: () => void;
+  open: (x: number, y: number, items: MenuItem[]) => void
+  close: () => void
 }
 
 const Ctx = createContext<MenuApi | null>(null)
 
-export function useContextMenu (): MenuApi {
+export function useContextMenu(): MenuApi {
   const api = useContext(Ctx)
   if (!api) throw new Error('useContextMenu must be used within <ContextMenuProvider>')
   return api
 }
 
-export function ContextMenuProvider ({ children }: { children: ReactNode }) {
+export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<MenuState | null>(null)
   const ref = useRef<HTMLDivElement | null>(null)
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
@@ -85,26 +85,24 @@ export function ContextMenuProvider ({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ open, close }}>
       {children}
       {state && pos && (
-        <div ref={ref} className='context-menu' role='menu' style={{ left: pos.x, top: pos.y }}>
+        <div ref={ref} className="context-menu" role="menu" style={{ left: pos.x, top: pos.y }}>
           {state.items.map((it, i) =>
-            it.separator
-              ? (
-                <div key={i} className='ctx-sep' />
-                )
-              : (
-                <button
-                  key={i}
-                  className={'ctx-item' + (it.danger ? ' danger' : '')}
-                  disabled={it.disabled}
-                  onClick={() => {
-                    close()
-                    it.action?.()
-                  }}
-                >
-                  <span>{it.label}</span>
-                  {it.hint && <span className='ctx-hint'>{it.hint}</span>}
-                </button>
-                )
+            it.separator ? (
+              <div key={i} className="ctx-sep" />
+            ) : (
+              <button
+                key={i}
+                className={'ctx-item' + (it.danger ? ' danger' : '')}
+                disabled={it.disabled}
+                onClick={() => {
+                  close()
+                  it.action?.()
+                }}
+              >
+                <span>{it.label}</span>
+                {it.hint && <span className="ctx-hint">{it.hint}</span>}
+              </button>
+            ),
           )}
         </div>
       )}

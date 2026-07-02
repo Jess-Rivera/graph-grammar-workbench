@@ -16,13 +16,13 @@ npm install graph-grammar-react react react-dom graph-grammar
 ## Embed the whole workbench
 
 ```tsx
-import { AppState, Workbench } from "graph-grammar-react";
-import "graph-grammar-react/styles.css";
+import { AppState, Workbench } from 'graph-grammar-react'
+import 'graph-grammar-react/styles.css'
 
-const app = new AppState(); // the controller; drives the engine + grammar
+const app = new AppState() // the controller; drives the engine + grammar
 
 export function Editor() {
-  return <Workbench app={app} />;
+  return <Workbench app={app} />
 }
 ```
 
@@ -34,8 +34,8 @@ it.
 Drive it from the outside via the `app` controller , e.g. load a grammar:
 
 ```ts
-import { importGrammar } from "graph-grammar-react"; // re-exported from the engine
-app.loadGrammar(importGrammar(json));
+import { importGrammar } from 'graph-grammar-react' // re-exported from the engine
+app.loadGrammar(importGrammar(json))
 ```
 
 ## Compose your own layout
@@ -45,14 +45,19 @@ For finer control, mount the building blocks under an `AppProvider` (and
 
 ```tsx
 import {
-  AppState, AppProvider, ContextMenuProvider,
-  GraphCanvas, RuleEditor, RuleList, ControlPanel,
-} from "graph-grammar-react";
-import "graph-grammar-react/styles.css";
+  AppState,
+  AppProvider,
+  ContextMenuProvider,
+  GraphCanvas,
+  RuleEditor,
+  RuleList,
+  ControlPanel,
+} from 'graph-grammar-react'
+import 'graph-grammar-react/styles.css'
 
-const app = new AppState();
+const app = new AppState()
 
-<AppProvider app={app}>
+;<AppProvider app={app}>
   <ContextMenuProvider>
     <ControlPanel />
     <RuleList />
@@ -81,7 +86,7 @@ Because the package never styles `html`/`body`, the full `<Workbench>` fills its
 parent , give that parent a height:
 
 ```tsx
-<div style={{ height: "100vh" }}>
+<div style={{ height: '100vh' }}>
   <Workbench app={app} />
 </div>
 ```

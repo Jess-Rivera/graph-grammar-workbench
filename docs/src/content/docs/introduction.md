@@ -4,9 +4,9 @@ description: What graph-grammar is and how the library and the workbench relate.
 ---
 
 **graph-grammar** is a graph rewriting (graph grammar) engine. You describe
-transformations as **rules** , a left-hand-side *pattern* to find and a
-right-hand-side *result* to replace it with , and the engine repeatedly applies
-them to a *host graph*.
+transformations as **rules** , a left-hand-side _pattern_ to find and a
+right-hand-side _result_ to replace it with , and the engine repeatedly applies
+them to a _host graph_.
 
 It powers everything from L-system-style generative growth to procedural content
 generation (dungeons, quests), graph normalization, and model transformation.

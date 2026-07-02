@@ -1,5 +1,7 @@
 import { RunControls } from './RunControls.tsx'
 import { StrategyConfig } from './StrategyConfig.tsx'
+import { LayoutSettings } from './LayoutSettings.tsx'
+import { BatchRun } from './BatchRun.tsx'
 import { Stats } from './Stats.tsx'
 
 /**
@@ -7,11 +9,13 @@ import { Stats } from './Stats.tsx'
  * (import/export, presets, examples) moved to the header menu bar (<MenuBar>),
  * so this rail stays short and focused on driving a run.
  */
-export function ControlPanel () {
+export function ControlPanel() {
   return (
-    <div className='control-panel'>
+    <div className="control-panel">
       <RunControls />
       <StrategyConfig />
+      <LayoutSettings />
+      <BatchRun />
       <Stats />
     </div>
   )

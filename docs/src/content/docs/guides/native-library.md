@@ -26,10 +26,10 @@ Grab the archive for your platform from the project's
 [GitHub Releases](https://github.com/Kiberon-Labs/graph-grammar/releases)
 (assets named `graph-grammar-native-<version>-<platform>`):
 
-| Platform | Asset | Library file |
-| --- | --- | --- |
-| Windows x64 | `…-windows-x64.zip` | `graph_grammar.dll` |
-| Linux x64 | `…-linux-x64.tar.gz` | `libgraph_grammar.so` |
+| Platform              | Asset                  | Library file             |
+| --------------------- | ---------------------- | ------------------------ |
+| Windows x64           | `…-windows-x64.zip`    | `graph_grammar.dll`      |
+| Linux x64             | `…-linux-x64.tar.gz`   | `libgraph_grammar.so`    |
 | macOS (Apple silicon) | `…-macos-arm64.tar.gz` | `libgraph_grammar.dylib` |
 
 Each archive contains the library, the generated C header
@@ -41,35 +41,35 @@ README. To build from source instead, see
 
 All strings are NUL-terminated UTF-8.
 
-| Function | Purpose |
-| --- | --- |
-| `const char* gg_version(void)` | Library version. The pointer is owned by the library ,**do not free it**. |
-| `int gg_apply_rule(const char* rule_json, const char* graph_json, char** out_json)` | Apply one rule to one graph, deterministically. |
+| Function                                                                                                  | Purpose                                                                                 |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `const char* gg_version(void)`                                                                            | Library version. The pointer is owned by the library ,**do not free it**.               |
+| `int gg_apply_rule(const char* rule_json, const char* graph_json, char** out_json)`                       | Apply one rule to one graph, deterministically.                                         |
 | `int gg_apply_rule_seeded(const char* rule_json, const char* graph_json, uint32_t seed, char** out_json)` | Same, but with a seeded RNG (stochastic match selection + random property expressions). |
-| `int gg_string_free(char* s)` | Release a string returned via an `out_json` parameter. |
+| `int gg_string_free(char* s)`                                                                             | Release a string returned via an `out_json` parameter.                                  |
 
 For multi-step runs, create a stateful engine handle (seeded from the grammar's
 `config.seed`):
 
-| Function | Purpose |
-| --- | --- |
+| Function                                                                                        | Purpose                                                                                                                              |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `Engine* gg_engine_new(const char* grammar_json, const char* start_graph_json, char** err_out)` | Build an engine. `start_graph_json` may be `NULL` to use the grammar's own `start`. Returns `NULL` and writes `*err_out` on failure. |
-| `int gg_engine_step(Engine*, char** out_json)` | Advance one step. |
-| `int gg_engine_run(Engine*, int32_t max_steps, char** out_json)` | Run to a fixpoint/bound. Pass `-1` for `max_steps` to use `config.maxSteps`. |
-| `int gg_engine_graph(Engine*, char** out_json)` | Snapshot the current graph. |
-| `void gg_engine_free(Engine*)` | Release the engine handle. |
+| `int gg_engine_step(Engine*, char** out_json)`                                                  | Advance one step.                                                                                                                    |
+| `int gg_engine_run(Engine*, int32_t max_steps, char** out_json)`                                | Run to a fixpoint/bound. Pass `-1` for `max_steps` to use `config.maxSteps`.                                                         |
+| `int gg_engine_graph(Engine*, char** out_json)`                                                 | Snapshot the current graph.                                                                                                          |
+| `void gg_engine_free(Engine*)`                                                                  | Release the engine handle.                                                                                                           |
 
 ### Return codes
 
 Functions return `0` on success. On error they return a non-zero code and write
 `{ "error": { "code", "detail" } }` to the out-parameter:
 
-| Code | Meaning |
-| --- | --- |
-| `0` | Success |
-| `1` | Invalid input JSON, or input that fails schema validation |
-| `3` | Unsupported feature (e.g. a random property expression without a seed) |
-| `-1` | Null argument or an internal error |
+| Code | Meaning                                                                |
+| ---- | ---------------------------------------------------------------------- |
+| `0`  | Success                                                                |
+| `1`  | Invalid input JSON, or input that fails schema validation              |
+| `3`  | Unsupported feature (e.g. a random property expression without a seed) |
+| `-1` | Null argument or an internal error                                     |
 
 ### Result shapes
 
@@ -79,8 +79,10 @@ Functions return `0` on success. On error they return a non-zero code and write
 {
   "applied": true,
   "graph": { "nodes": [], "edges": [] },
-  "createdNodes": [], "createdEdges": [],
-  "deletedNodes": [], "deletedEdges": []
+  "createdNodes": [],
+  "createdEdges": [],
+  "deletedNodes": [],
+  "deletedEdges": []
 }
 ```
 
@@ -263,7 +265,7 @@ The grammar's `config.strategy` (`random`, `priority`, `sequential`, `maximal`),
 :::note[Reproducibility]
 Seeded runs are deterministic and **match the TypeScript engine bit-for-bit** —
 same grammar plus same `config.seed` yields the same sequence of rewrites and the
-same final graph, across languages and platforms. The created-element *ids*
+same final graph, across languages and platforms. The created-element _ids_
 differ (they're freshly generated), but the graph structure, labels, and
 properties are identical.
 :::

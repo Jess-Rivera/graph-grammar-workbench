@@ -45,11 +45,11 @@ The rule's **morphism** (LHS↔RHS correspondence) is derived from `mapFrom`.
 
 The three outcomes follow from the mapping:
 
-| LHS node | In RHS via `mapFrom`? | Outcome    |
-| -------- | --------------------- | ---------- |
-| matched  | yes                   | preserved  |
-| matched  | no                    | deleted    |
-| ,        | RHS node, no `mapFrom`| created    |
+| LHS node | In RHS via `mapFrom`?  | Outcome   |
+| -------- | ---------------------- | --------- |
+| matched  | yes                    | preserved |
+| matched  | no                     | deleted   |
+| ,        | RHS node, no `mapFrom` | created   |
 
 ## Edge embedding
 

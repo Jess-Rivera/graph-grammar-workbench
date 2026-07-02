@@ -2,15 +2,31 @@
 // renders the same colour across the host graph and the rule editors.
 
 const PALETTE = [
-  '#4dabf7', '#69db7c', '#ffd43b', '#ff8787', '#b197fc',
-  '#3bc9db', '#ffa94d', '#f783ac', '#a9e34b', '#63e6be',
-  '#74c0fc', '#ffe066', '#ff6b6b', '#9775fa', '#38d9a9',
-  '#e599f7', '#ffc078', '#8ce99a', '#66d9e8', '#fcc2d7',
+  '#4dabf7',
+  '#69db7c',
+  '#ffd43b',
+  '#ff8787',
+  '#b197fc',
+  '#3bc9db',
+  '#ffa94d',
+  '#f783ac',
+  '#a9e34b',
+  '#63e6be',
+  '#74c0fc',
+  '#ffe066',
+  '#ff6b6b',
+  '#9775fa',
+  '#38d9a9',
+  '#e599f7',
+  '#ffc078',
+  '#8ce99a',
+  '#66d9e8',
+  '#fcc2d7',
 ]
 
 const cache = new Map<string, string>()
 
-function hash (str: string): number {
+function hash(str: string): number {
   let h = 2166136261
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i)
@@ -19,7 +35,14 @@ function hash (str: string): number {
   return h >>> 0
 }
 
-export function labelColor (label: string): string {
+/**
+ * The colour for a node label. A user-supplied `overrides` map (label → hex)
+ * wins, so labels that happen to hash to the same palette swatch can be told
+ * apart by hand; otherwise the colour is the deterministic hash of the label.
+ */
+export function labelColor(label: string, overrides?: Record<string, string> | null): string {
+  const ov = overrides?.[label]
+  if (ov) return ov
   if (!label || label === '*') return '#868e96' // wildcard grey
   let c = cache.get(label)
   if (!c) {
@@ -29,8 +52,14 @@ export function labelColor (label: string): string {
   return c
 }
 
+/** Whether a string is a `#rgb` / `#rrggbb` hex colour (what a colour input and
+ *  the palette both produce). Used to validate overrides from JSON / pickers. */
+export function isHexColor(s: unknown): s is string {
+  return typeof s === 'string' && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(s)
+}
+
 /** A darker variant for strokes/text. */
-export function darken (hex: string, amount = 0.35): string {
+export function darken(hex: string, amount = 0.35): string {
   const n = parseInt(hex.slice(1), 16)
   let r = (n >> 16) & 255
   let g = (n >> 8) & 255
@@ -42,7 +71,7 @@ export function darken (hex: string, amount = 0.35): string {
 }
 
 /** Readable text colour (black/white) for a given background. */
-export function textOn (hex: string): string {
+export function textOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16)
   const r = (n >> 16) & 255
   const g = (n >> 8) & 255

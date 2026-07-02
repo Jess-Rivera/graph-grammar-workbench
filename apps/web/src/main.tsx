@@ -11,7 +11,15 @@ const nodeStyle: NodeStyleResolver = (node) => {
   if (node.label === 'person') {
     switch (node.props.state) {
       case 'I': // actively infected , large red diamond with an alert ring
-        return { shape: 'diamond', radius: 16, fill: '#fa5252', stroke: '#fff0f0', ring: '#ff8787', glyph: '!', textColor: '#fff' }
+        return {
+          shape: 'diamond',
+          radius: 16,
+          fill: '#fa5252',
+          stroke: '#fff0f0',
+          ring: '#ff8787',
+          glyph: '!',
+          textColor: '#fff',
+        }
       case 'R': // recovered / immune , green circle with a check
         return { shape: 'circle', radius: 11, fill: '#2f9e44', stroke: '#d3f9d8', glyph: '✓', textColor: '#fff' }
       default: // susceptible , small muted circle
@@ -23,7 +31,15 @@ const nodeStyle: NodeStyleResolver = (node) => {
   // plan is open, green "✓" once a cake has been achieved , and let the Cake pop.
   if (node.label === 'Goal') {
     return node.props.status === 'achieved'
-      ? { shape: 'circle', radius: 14, fill: '#2f9e44', stroke: '#d3f9d8', ring: '#b2f2bb', glyph: '✓', textColor: '#fff' }
+      ? {
+          shape: 'circle',
+          radius: 14,
+          fill: '#2f9e44',
+          stroke: '#d3f9d8',
+          ring: '#b2f2bb',
+          glyph: '✓',
+          textColor: '#fff',
+        }
       : { shape: 'square', radius: 13, fill: '#f08c00', stroke: '#ffe8cc', glyph: '?', textColor: '#fff' }
   }
   if (node.label === 'Cake') {
@@ -37,13 +53,43 @@ const nodeStyle: NodeStyleResolver = (node) => {
     case 'Quest': // the quest giver / chain head
       return { shape: 'square', radius: 15, fill: '#f08c00', stroke: '#ffe8cc', glyph: '☢', textColor: '#fff' }
     case 'Stage': // a mandatory step on the spine (dim once visited)
-      return { shape: 'circle', radius: 12, fill: node.props.visited ? '#3b5bdb' : '#4263eb', stroke: '#dbe4ff', textColor: '#fff', opacity: node.props.visited ? 0.6 : 1 }
+      return {
+        shape: 'circle',
+        radius: 12,
+        fill: node.props.visited ? '#3b5bdb' : '#4263eb',
+        stroke: '#dbe4ff',
+        textColor: '#fff',
+        opacity: node.props.visited ? 0.6 : 1,
+      }
     case 'Optional': // an optional side-step
-      return { shape: 'circle', radius: 10, fill: '#7048e8', stroke: '#d0bfff', textColor: '#fff', opacity: node.props.visited ? 0.55 : 0.85 }
+      return {
+        shape: 'circle',
+        radius: 10,
+        fill: '#7048e8',
+        stroke: '#d0bfff',
+        textColor: '#fff',
+        opacity: node.props.visited ? 0.55 : 0.85,
+      }
     case 'End': // success terminal (ring once reached)
-      return { shape: 'circle', radius: 14, fill: '#2f9e44', stroke: '#d3f9d8', ring: node.props.reached ? '#b2f2bb' : undefined, glyph: '✓', textColor: '#fff' }
+      return {
+        shape: 'circle',
+        radius: 14,
+        fill: '#2f9e44',
+        stroke: '#d3f9d8',
+        ring: node.props.reached ? '#b2f2bb' : undefined,
+        glyph: '✓',
+        textColor: '#fff',
+      }
     case 'Fail': // failure terminal
-      return { shape: 'diamond', radius: 14, fill: '#e03131', stroke: '#ffe3e3', ring: node.props.reached ? '#ffc9c9' : undefined, glyph: '✕', textColor: '#fff' }
+      return {
+        shape: 'diamond',
+        radius: 14,
+        fill: '#e03131',
+        stroke: '#ffe3e3',
+        ring: node.props.reached ? '#ffc9c9' : undefined,
+        glyph: '✕',
+        textColor: '#fff',
+      }
     case 'Token': // the playthrough cursor
       return { shape: 'circle', radius: 7, fill: '#f783ac', stroke: '#fff0f6', text: null }
   }

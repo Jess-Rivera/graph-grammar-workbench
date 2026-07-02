@@ -10,7 +10,7 @@ export class ElkLayout extends StaticLayout {
   private running = false
   private dirty = false
 
-  protected async compute () {
+  protected async compute() {
     if (!this.nodes.length) return
     if (this.running) {
       this.dirty = true

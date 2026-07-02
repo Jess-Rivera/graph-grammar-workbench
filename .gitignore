@@ -1,4 +1,5 @@
 node_modules/
+**/AGENTS.md
 dist/
 packages/*/dist/
 apps/*/dist/
@@ -6,4 +7,10 @@ docs/dist/
 .astro/
 _site/
 *.local
+.vscode
+.env
+.env.*
+!.env.example
 .DS_Store
+skills/
+skills-lock.json

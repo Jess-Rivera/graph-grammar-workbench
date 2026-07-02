@@ -10,7 +10,7 @@ import type { Graph } from '../src/types.ts'
 
 const element = (label: string) => label.replace('·', '')
 
-function atomCounts (g: Graph): Record<string, number> {
+function atomCounts(g: Graph): Record<string, number> {
   const out: Record<string, number> = {}
   for (const n of g.nodes) {
     const el = element(n.label)
@@ -20,7 +20,7 @@ function atomCounts (g: Graph): Record<string, number> {
 }
 
 /** degree of every node, by id */
-function degrees (g: Graph): Map<string, number> {
+function degrees(g: Graph): Map<string, number> {
   const d = new Map<string, number>()
   for (const n of g.nodes) d.set(n.id, 0)
   for (const e of g.edges) {

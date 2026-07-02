@@ -30,30 +30,36 @@ describe('subgraph matching (find all Aâ€“B edges)', () => {
 })
 
 /** Linear frontier: exactly one "tip" exists at a time â†’ match-set size 1. */
-function linearGrowth (): Grammar {
+function linearGrowth(): Grammar {
   const start = emptyGraph()
   start.nodes.push(makeNode('Tip', {}, 0, 0))
   const grow = rule({
     name: 'grow',
     lhs: { nodes: [pn('t', 'Tip')], edges: [] },
-    rhs: { nodes: [rn('body', 'Body', { mapFrom: 't' }), rn('tip', 'Tip', {})], edges: [re('e', 'body', 'tip', { directed: true })] },
+    rhs: {
+      nodes: [rn('body', 'Body', { mapFrom: 't' }), rn('tip', 'Tip', {})],
+      edges: [re('e', 'body', 'tip', { directed: true })],
+    },
   })
   return grammar('linear', [grow], start, { strategy: 'random', maxSteps: 1e9, maxNodes: 0 })
 }
 
 /** Parallel growth: every Leaf can split â†’ match-set grows with the graph. */
-function parallelGrowth (): Grammar {
+function parallelGrowth(): Grammar {
   const start = emptyGraph()
   start.nodes.push(makeNode('Leaf', {}, 0, 0))
   const split = rule({
     name: 'split',
     lhs: { nodes: [pn('l', 'Leaf')], edges: [] },
-    rhs: { nodes: [rn('n', 'Node', { mapFrom: 'l' }), rn('a', 'Leaf', {}), rn('b', 'Leaf', {})], edges: [re('l', 'n', 'a', { directed: true }), re('r', 'n', 'b', { directed: true })] },
+    rhs: {
+      nodes: [rn('n', 'Node', { mapFrom: 'l' }), rn('a', 'Leaf', {}), rn('b', 'Leaf', {})],
+      edges: [re('l', 'n', 'a', { directed: true }), re('r', 'n', 'b', { directed: true })],
+    },
   })
   return grammar('parallel', [split], start, { strategy: 'random', maxSteps: 1e9, maxNodes: 0 })
 }
 
-function growTo (g: Grammar, targetNodes: number) {
+function growTo(g: Grammar, targetNodes: number) {
   const eng = new Engine(g)
   while (eng.index.nodes.size < targetNodes) {
     const r = eng.step()
