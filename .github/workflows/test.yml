@@ -45,6 +45,17 @@ jobs:
       - name: Install Dependencies
         run: pnpm install
 
+      # Persist Turbo's local task cache between runs so unchanged packages skip
+      # rebuild/retest. `typecheck` and `test` are Turbo tasks whose `^build`
+      # dependency compiles the engine on demand, so no explicit build step here.
+      - name: Turbo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
       # neostandard's style rules double as the formatter, so a single lint
       # step covers both formatting and linting (no separate Prettier check).
       - name: Check linting & formatting
@@ -87,11 +98,20 @@ jobs:
       - name: Install Dependencies
         run: pnpm install
 
+      - name: Turbo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-
+
       # The native conformance fixtures and the embedded JSON Schema are both
-      # derived from the TS engine, so build it first, then assert the schema is
-      # still in lockstep with the zod source before generating fixtures.
+      # derived from the TS engine, so build it first (through Turbo, so it
+      # reuses the cache), then assert the schema is still in lockstep with the
+      # zod source before generating fixtures.
       - name: Build engine
-        run: pnpm --filter graph-grammar build
+        run: pnpm run build:lib
 
       - name: Check schema is in sync with zod
         working-directory: packages/graph-grammar-native
