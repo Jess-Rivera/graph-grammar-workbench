@@ -39,9 +39,11 @@ jobs:
           # trusted-publishing exchange, failing the publish with E404.
           cache: 'pnpm'
 
-      - name: Upgrade npm for OIDC trusted publishing
+      - name: Install npm for OIDC trusted publishing
         run: |
-          npm install -g npm@latest
+          # pnpm 10 delegates publishing to npm and forwards --no-git-checks.
+          # npm 12 rejects that pnpm-only flag, so stay on the latest npm 11.
+          npm install -g npm@11.18.0
           npm --version
 
       - name: Install Dependencies
