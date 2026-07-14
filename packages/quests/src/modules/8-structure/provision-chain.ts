@@ -55,7 +55,13 @@ function craftChain(
       requires: ['ItemAcquisition'],
       mandatory: true,
       description: `Refine the gathered resource into a workable intermediate for the ${theme} order.`,
-      step: { action: 'refine', objective: w.refineObj, completion: w.refineDone, interaction: 'skillcheck' },
+      step: {
+        action: 'refine',
+        objective: w.refineObj,
+        completion: w.refineDone,
+        interaction: 'skillcheck',
+        check: { skill: 'intellect', difficulty: 'moderate' },
+      },
       refs: [
         { label: 'Item', role: 'resource', edge: 'involves' },
         { label: 'Item', role: themeRole, edge: 'targets' },
@@ -74,7 +80,13 @@ function craftChain(
       requires: ['ItemAcquisition'],
       mandatory: true,
       description: `Work the intermediate into the finished ${theme} product, stamping the order \`product\`.`,
-      step: { action: 'craft', objective: w.craftObj, completion: w.craftDone, interaction: 'skillcheck' },
+      step: {
+        action: 'craft',
+        objective: w.craftObj,
+        completion: w.craftDone,
+        interaction: 'skillcheck',
+        check: { skill: 'wits', difficulty: 'moderate' },
+      },
       refs: [
         { label: 'Item', role: 'refined', edge: 'involves' },
         {

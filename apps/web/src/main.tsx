@@ -2,6 +2,9 @@ import './index.css'
 import 'graph-grammar-react/styles.css'
 import { createRoot } from 'react-dom/client'
 import { AppState, Workbench, type NodeStyleResolver } from 'graph-grammar-react'
+import { initAnalytics } from './analytics'
+
+initAnalytics()
 
 // A custom node renderer , the headline showcase of how customisable the React
 // front end is, and proof that one resolver can serve several domains. Nodes

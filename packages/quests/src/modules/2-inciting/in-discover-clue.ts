@@ -14,6 +14,7 @@ export default beatModule({
     objective: 'comb the scene at the home ground for a first clue',
     completion: 'a clue reveals what is really going on',
     interaction: 'skillcheck',
+    check: { skill: 'insight', difficulty: 'moderate' },
   },
   refs: [{ label: 'Location', role: 'home', edge: 'at' }],
   nodes: [rn('clue', 'Item', { setProps: { role: lit('clue'), 'role:clue': lit(true), name: lit('the first clue') } })],

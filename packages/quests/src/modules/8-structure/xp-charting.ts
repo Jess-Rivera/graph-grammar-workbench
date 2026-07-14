@@ -69,7 +69,9 @@ export const modules: BeatDescriptor[] = [
         },
       ],
     },
-    links: [{ to: 'disc', label: 'targets' }],
+    // Pushing INTO the place to map it — ground the travel there (moves_to), so each reach charted
+    // is a real leg into «the discovery», not a locationless auto-advance.
+    links: [{ to: 'disc', label: 'moves_to' }],
   }),
   // MAPPED ENOUGH — only once the place is substantially covered (sites ≤ 0): now to find the secret.
   matchModule({
@@ -86,6 +88,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'piece the charted reaches together and work out where what you came for must lie',
       completion: 'the map is whole enough — the place’s secret can now be run to ground',
       interaction: 'skillcheck',
+      check: { skill: 'lore', difficulty: 'moderate' },
     },
     match: {
       nodes: [

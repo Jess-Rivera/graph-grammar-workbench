@@ -11,4 +11,7 @@ export default beatModule({
     completion: 'the setting and what is at stake are clear',
     interaction: 'dialogue',
   },
+  // The stock-taking is a conversation WITH THE PATRON — grounded so a
+  // consumer can play it as a talk, not an auto-advancing floating beat.
+  refs: [{ label: 'NPC', role: 'giver', edge: 'involves' }],
 })

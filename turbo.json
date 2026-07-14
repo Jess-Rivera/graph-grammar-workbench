@@ -21,6 +21,19 @@
       "dependsOn": ["^build"],
       "cache": false
     },
+    "render": {
+      "dependsOn": ["^build"],
+      "outputs": ["out/**"],
+      "cache": false
+    },
+    "voice": {
+      "cache": false
+    },
+    "thumbnail": {
+      "dependsOn": ["^build"],
+      "outputs": ["out/thumbnail.png"],
+      "cache": false
+    },
     "dev": {
       "cache": false,
       "persistent": true

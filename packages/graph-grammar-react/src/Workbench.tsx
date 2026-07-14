@@ -42,6 +42,13 @@ export interface WorkbenchProps {
    * offer a custom set.
    */
   examples?: boolean | ExampleEntry[]
+  /**
+   * Controlled view selection. Omit for normal interactive switching (the
+   * default); pass `'graph'` or `'editor'` to drive the tab from outside ,
+   * e.g. a scripted walkthrough that flips between the canvas and the rule
+   * editor. While controlled, the header's switcher buttons have no effect.
+   */
+  view?: 'graph' | 'editor'
 }
 
 /**
@@ -55,8 +62,10 @@ export interface WorkbenchProps {
  * For finer-grained embedding, compose the building blocks directly
  * (`AppProvider` + `GraphCanvas` / `RuleEditor` / `RuleList` / `ControlPanel`).
  */
-export function Workbench({ app, header = true, nodeStyle, examples = false }: WorkbenchProps) {
-  const [tab, setTab] = useState<Tab>('graph')
+export function Workbench({ app, header = true, nodeStyle, examples = false, view }: WorkbenchProps) {
+  const [ownTab, setTab] = useState<Tab>('graph')
+  // Controlled-or-uncontrolled: an explicit `view` prop wins over the local tab.
+  const tab = view ?? ownTab
   const [leftW, setLeftW] = useState(290)
   const [midW, setMidW] = useState(270)
 

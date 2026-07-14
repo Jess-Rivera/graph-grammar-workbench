@@ -599,12 +599,27 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Embed hardening: `.stats` is a common host-page class name. When the
+     Workbench is embedded, an unscoped host rule (e.g. a game UI's centered
+     modal `.stats { position:absolute; transform:translate(-50%,-50%);
+     width:640px }`) must not hijack this panel out of its rail — pin the
+     layout-critical properties explicitly. */
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  width: auto;
+  max-height: none;
+  z-index: auto;
 }
 .gg-root .stat-row {
   display: flex;
   align-items: baseline;
   gap: 6px;
   flex-wrap: wrap;
+  /* Same hardening for the host-common `.stat-row`. */
+  margin: 0;
+  width: auto;
 }
 .gg-root .stat.big {
   font-size: 19px;

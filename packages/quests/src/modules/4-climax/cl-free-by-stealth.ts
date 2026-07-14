@@ -10,6 +10,7 @@ export default goalModule({
     objective: 'slip the captive out unseen',
     completion: 'the captive is spirited away undetected',
     interaction: 'stealth',
+    check: { skill: 'stealth', difficulty: 'hard' },
   },
   target: { label: 'NPC', role: 'captive' },
 })

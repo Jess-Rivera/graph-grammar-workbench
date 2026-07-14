@@ -15,10 +15,13 @@ export default matchModule({
   description:
     'An early wrongness hints at the concealed trouble the quest will turn on — planted on the real hidden truth so it pays off later, not a free-floating omen.',
   step: {
+    // Catching a wrongness is a perception call — a check grounds it (something to roll) rather
+    // than a locationless auto-advance, since it is planted on a truth, not spoken with an NPC.
     action: 'notice',
     objective: 'catch a small sign that the matter is not what it seems',
     completion: 'the party senses a deeper trouble brewing beneath the obvious one',
     interaction: 'dialogue',
+    check: { skill: 'insight', difficulty: 'easy' },
   },
   match: {
     nodes: [

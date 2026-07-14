@@ -38,6 +38,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'case the strongroom that holds the prize and map every way in',
       completion: 'the vault’s defences and approaches are known',
       interaction: 'stealth',
+      check: { skill: 'stealth', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -127,6 +128,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'slip into the vault unseen through the hidden passage whose secret you won',
       completion: 'the party is inside, unseen, by the way only one soul knew',
       interaction: 'stealth',
+      check: { skill: 'stealth', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -166,6 +168,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'slip into the vault by a hidden way you already know',
       completion: 'you are inside unseen — a way only you knew was even there',
       interaction: 'stealth',
+      check: { skill: 'stealth', difficulty: 'moderate' },
       hidden: true,
     },
     match: {

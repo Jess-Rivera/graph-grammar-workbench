@@ -10,6 +10,7 @@ export default beatModule({
     action: 'regroup',
     objective: 'take stock and tend to the wounded in the aftermath',
     completion: 'the party catches its breath',
-    interaction: 'report',
+    // Connective tissue, not a playable objective — auto-advances by design.
+    interaction: 'system',
   },
 })

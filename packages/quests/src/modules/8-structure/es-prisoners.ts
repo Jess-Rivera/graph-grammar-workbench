@@ -22,6 +22,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'free a fellow prisoner and bring them along on the break-out',
       completion: 'another soul is loose and counting on you to get them clear',
       interaction: 'stealth',
+      check: { skill: 'stealth', difficulty: 'moderate' },
     },
     nodes: [
       rn('fellow', 'NPC', {
@@ -50,6 +51,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'get the freed prisoner through a stretch that costs them — they take a fresh hurt',
       completion: 'they are hurt worse and slowing; how much more can they take?',
       interaction: 'skillcheck',
+      check: { skill: 'survival', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -116,6 +118,7 @@ export const modules: BeatDescriptor[] = [
               objective: 'slip the failing prisoner to the accomplice’s safehouse, off the planned route entirely',
               completion: 'the accomplice takes the wounded prisoner in and asks no questions',
               interaction: 'stealth',
+              check: { skill: 'stealth', difficulty: 'moderate' },
             },
           ],
           ending: {

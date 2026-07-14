@@ -38,7 +38,12 @@ export const modules: BeatDescriptor[] = [
       ],
       edges: [{ from: 'giver', to: 'foe', label: 'grudge' }],
     },
-    links: [{ to: 'foe', label: 'targets' }],
+    // Grounded on the aggrieved patron (you steel yourself at their side, the wrong named between you)
+    // as well as the quarry it hardens against — so it plays as a talk, not a locationless auto-advance.
+    links: [
+      { to: 'giver', label: 'involves' },
+      { to: 'foe', label: 'targets' },
+    ],
     motivation: { drive: 'to make the one who wronged you answer for it in full', toward: 'foe' },
   }),
 

@@ -8,6 +8,10 @@
   "scripts": {
     "dev": "turbo run dev --filter=@graph-grammar/web",
     "dev:docs": "turbo run dev --filter=@graph-grammar/docs",
+    "dev:video": "turbo run build --filter=graph-grammar-react && turbo run dev --filter=@graph-grammar/video",
+    "render:video": "turbo run render --filter=@graph-grammar/video",
+    "thumbnail:video": "turbo run thumbnail --filter=@graph-grammar/video",
+    "voice:video": "turbo run voice --filter=@graph-grammar/video",
     "build": "turbo run build",
     "build:lib": "turbo run build --filter=graph-grammar",
     "build:editor": "turbo run build --filter=graph-grammar-react",

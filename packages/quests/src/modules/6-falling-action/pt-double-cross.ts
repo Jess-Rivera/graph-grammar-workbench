@@ -66,7 +66,9 @@ export default branchMatchModule({
             action: 'travel',
             objective: 'travel to the rival collector to make the sale',
             completion: 'the party reaches the collector, prize in hand',
-            interaction: 'travel',
+            // Narrative bridge within this fork's own "betrayed the patron" tail — auto-advances
+            // to the sale (the collector is off the beaten path; nothing on-map to walk to).
+            interaction: 'system',
           },
           {
             action: 'sell',
@@ -101,6 +103,7 @@ export default branchMatchModule({
             objective: 'run the bidding war up between patron and collector',
             completion: 'the price is driven to a small fortune',
             interaction: 'skillcheck',
+            check: { skill: 'negotiation', difficulty: 'moderate' },
           },
           {
             action: 'sell-highest',

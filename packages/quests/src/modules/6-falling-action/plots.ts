@@ -20,10 +20,12 @@ export const PLOT_TWISTS: BeatDescriptor[] = [
     description:
       'Match the NPC the party came to save (the captive) and reveal them as the instigator — no "supposed victim" invented.',
     step: {
+      // A confrontation with the unmasked NPC (involves them) — a report grounds it on that face,
+      // rather than a locationless decision with nothing to roll and no one to confront.
       action: 'unmask',
       objective: 'confront the truth that the one you came to save was behind it all',
       completion: 'the party reckons with having served the real culprit',
-      interaction: 'decision',
+      interaction: 'report',
     },
     match: {
       nodes: [
@@ -50,11 +52,13 @@ export const PLOT_TWISTS: BeatDescriptor[] = [
     description:
       'Reveal the world-seeded bond: the foe the party hunts is no stranger but someone bound to the very patron who set them on the task — kin, a former love, the patron’s old mentor, a war-comrade, an oathmate, or the one who once saved their life (the exact tie + the remembered moment are surfaced in the cast). Matched from the world, not invented.',
     step: {
+      // The reveal is grounded ON the foe and the patron it binds (bondRevealModule involves both) —
+      // a report plays it out at those faces rather than a locationless decision with nothing to roll.
       action: 'recognise',
       objective:
         'face the revelation that the foe you hunt is bound by an old, personal tie to the patron who set you on them',
       completion: 'the party reckons with the cost of finishing the task against someone they once knew',
-      interaction: 'decision',
+      interaction: 'report',
     },
   }),
   // taken off the case — MATCH-DRIVEN: the very patron (giver) who set the party on
@@ -101,6 +105,7 @@ export const PLOT_TWISTS: BeatDescriptor[] = [
       objective: 'piece together that the danger had been trying to communicate, not to harm',
       completion: 'the party grasps the meaning they nearly destroyed',
       interaction: 'skillcheck',
+      check: { skill: 'lore', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -131,10 +136,13 @@ export const PLOT_TWISTS: BeatDescriptor[] = [
     uncapped: true,
     description: 'Surface the seeded hidden truth: the party’s own earlier act set the whole affair in motion.',
     step: {
+      // Facing evidence of your own hand in it is an insight reckoning — a check grounds it (the
+      // truth surfaced, not a bound NPC to report to).
       action: 'reckon',
       objective: 'reckon with evidence that the party’s own earlier act caused this',
       completion: 'the party owns their part in what unfolded',
       interaction: 'report',
+      check: { skill: 'insight', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -197,10 +205,12 @@ export const PLOT_TWISTS: BeatDescriptor[] = [
     uncapped: true,
     description: 'Match the charge the party is escorting and reveal they were the real target all along.',
     step: {
+      // A turn-to-the-charge realisation, grounded ON the charge (involves) — not a journey, so it
+      // reads as a beat you play out at the ward's side, not a locationless travel auto-advance.
       action: 'realise',
       objective: 'realise the one you are escorting was the real target all along, and turn to shield them',
       completion: 'the party turns to shield the one they were meant to protect',
-      interaction: 'travel',
+      interaction: 'report',
     },
     match: {
       nodes: [

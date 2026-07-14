@@ -70,6 +70,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'let the companion lend their skill where this leg of the road turns hard',
       completion: 'the leg is won the easier for having them along',
       interaction: 'skillcheck',
+      check: { skill: 'survival', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -98,6 +99,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'persuade the companion to see the whole quest through, not just the leg they signed on for',
       completion: 'they give their word to stay to the end',
       interaction: 'skillcheck',
+      check: { skill: 'persuasion', difficulty: 'moderate' },
     },
     match: {
       nodes: [

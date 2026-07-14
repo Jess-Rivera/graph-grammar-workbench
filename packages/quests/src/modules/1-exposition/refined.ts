@@ -57,6 +57,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'dig into the old history of this ground that bears on the matter',
       completion: 'a thread of old lore tied to this place comes to light',
       interaction: 'skillcheck',
+      check: { skill: 'lore', difficulty: 'moderate' },
     },
     refs: [{ label: 'Location', role: 'home', edge: 'at' }],
     nodes: [
@@ -87,6 +88,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'weigh how the old lore fails to square with what the patron told you',
       completion: 'the patron’s account no longer quite holds — something is being kept back',
       interaction: 'skillcheck',
+      check: { skill: 'insight', difficulty: 'moderate' },
     },
     match: {
       nodes: [

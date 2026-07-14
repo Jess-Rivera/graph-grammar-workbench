@@ -11,10 +11,10 @@
 #
 # Prereqs (see eval/README.md): generate the quests + an OpenRouter API key in .env
 # (promptfoo auto-loads .env from the working dir — no global export needed):
-#   corepack pnpm --filter graph-grammar-quests run generate
+#   pnpm --filter graph-grammar-quests run generate
 #   cp .env.example .env   # then set OPENROUTER_API_KEY
 # Run (from packages/graph-grammar-learn):
-#   corepack pnpm --filter graph-grammar-quests run eval
+#   pnpm --filter graph-grammar-quests run eval
 #   pnpm dlx promptfoo@latest view        # results UI
 description: Quest coherence / excitement / player-agency — judged by GPT-OSS
 

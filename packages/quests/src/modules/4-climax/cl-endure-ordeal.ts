@@ -15,6 +15,8 @@ export default goalModule({
     objective: 'outlast the ordeal of the deadly region long enough to reach the way to safety',
     completion: 'the region is survived and the party reaches safety',
     interaction: 'wait',
+    // Enduring is the play: outlasting the region rolls the party's stamina.
+    check: { skill: 'endurance', difficulty: 'hard' },
   },
   target: { label: 'Location', role: 'haven' },
   // the deadly home region (with its named peril) is the threat being endured.

@@ -111,6 +111,7 @@ export const PLOT_HOOKS: BeatDescriptor[] = [
       objective: 'take up covert watch on the subject as ordered',
       completion: 'the party is in position to observe the mark unseen',
       interaction: 'stealth',
+      check: { skill: 'stealth', difficulty: 'moderate' },
     },
     nodes: [
       rn('handler', 'NPC', { setProps: { role: lit('handler'), 'role:handler': lit(true), name: lit('the handler') } }),
@@ -136,6 +137,7 @@ export const PLOT_HOOKS: BeatDescriptor[] = [
       objective: 'approach the bizarre phenomenon and try to make sense of it',
       completion: 'the phenomenon proves real and demands explanation',
       interaction: 'skillcheck',
+      check: { skill: 'lore', difficulty: 'moderate' },
     },
     nodes: [
       rn('anomaly', 'Item', {

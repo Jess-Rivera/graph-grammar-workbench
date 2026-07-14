@@ -55,7 +55,8 @@ export default branchMatchModule({
             action: 'vanish',
             objective: 'slip the patron’s hirelings and disappear with the prize',
             completion: 'you are gone, the prize yours, the patron raging',
-            interaction: 'travel',
+            // Narrative bridge into this fork's own ending — auto-advances to the divergent close.
+            interaction: 'system',
           },
         ],
         ending: {
@@ -93,6 +94,7 @@ export default branchMatchModule({
             objective: 'wring your full pay — and more — from the patron now at your mercy',
             completion: 'the would-be betrayer pays dear for their treachery',
             interaction: 'skillcheck',
+            check: { skill: 'intimidation', difficulty: 'moderate' },
           },
         ],
         ending: {

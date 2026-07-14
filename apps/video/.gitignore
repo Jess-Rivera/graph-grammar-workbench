@@ -1,0 +1,7 @@
+# Rendered videos and the remotion bundle
+out/
+build/
+# Generated voiceover audio + timing manifest (rebuild with `pnpm voice`)
+public/narration/
+# TTS provider API keys
+.env

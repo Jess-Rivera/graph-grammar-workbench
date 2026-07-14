@@ -21,6 +21,7 @@ export default beatModule({
     objective: 'follow the lead the first clue opened and piece together more of what is really going on',
     completion: 'a fresh thread of the truth comes to light, and the matter narrows toward who is behind it',
     interaction: 'skillcheck',
+    check: { skill: 'insight', difficulty: 'moderate' },
   },
   refs: [
     { label: 'Item', role: 'clue', edge: 'requires' },

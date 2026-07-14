@@ -86,6 +86,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'find a way past the hazard guarding the way deeper in',
       completion: 'the hazard is behind the party',
       interaction: 'skillcheck',
+      check: { skill: 'athletics', difficulty: 'moderate' },
     },
     match: {
       nodes: [

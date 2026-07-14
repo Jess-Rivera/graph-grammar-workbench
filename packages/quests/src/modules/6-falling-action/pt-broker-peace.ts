@@ -46,7 +46,8 @@ export default branchMatchModule({
             action: 'seal',
             objective: 'seal the peace while the moment holds',
             completion: 'the feud is ended, the accord struck on the spot',
-            interaction: 'dialogue',
+            // Narrative bridge into this fork's own "feud ended at a stroke" ending — auto-advances.
+            interaction: 'system',
           },
         ],
         ending: {

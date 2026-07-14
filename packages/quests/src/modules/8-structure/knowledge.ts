@@ -144,6 +144,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'wring the guarded secret loose by skill',
       completion: 'the secret is teased out',
       interaction: 'skillcheck',
+      check: { skill: 'insight', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -487,10 +488,13 @@ export const modules: BeatDescriptor[] = [
     repeatable: true,
     description: 'The secret (mode: shortcut) opens a safer, faster way — an easier path through the quest.',
     step: {
+      // Applying a known shortcut for advantage — a wits call on the secret, not a journey; a
+      // check grounds it (something to roll) rather than a locationless travel auto-advance.
       action: 'shortcut',
       objective: 'put the secret to use to take a safer, faster way',
       completion: 'an easier path lies open',
-      interaction: 'travel',
+      interaction: 'skillcheck',
+      check: { skill: 'wits', difficulty: 'easy' },
     },
     match: {
       nodes: [

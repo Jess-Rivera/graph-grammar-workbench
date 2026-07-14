@@ -74,7 +74,9 @@ export const modules: BeatDescriptor[] = [
               objective:
                 'set out on the rival’s errand in place of the one you were hired for, the patron left with your dust',
               completion: 'you are on the rival’s road and the patron’s job is so much wasted breath behind you',
-              interaction: 'travel',
+              // Narrative bridge into this fork's own ending — nothing to physically anchor (the
+              // rival's road is off the map you know), so it auto-advances to the divergent close.
+              interaction: 'system',
             },
             {
               // LATE EXPOSITION — the brief the rival kept back until you were committed and past turning round.
@@ -83,7 +85,8 @@ export const modules: BeatDescriptor[] = [
                 'learn, only now that you are committed and past turning back, what the rival truly wants of you — the part of the brief they kept until your road was set',
               completion:
                 'the rival lays out at last what this road is really for — a thing they would never have told you at the crossroads, and would not have got you for the telling',
-              interaction: 'dialogue',
+              interaction: 'skillcheck',
+              check: { skill: 'insight', difficulty: 'moderate' },
             },
           ],
           ending: {

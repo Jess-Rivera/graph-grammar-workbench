@@ -11,6 +11,7 @@ export default goalModule({
     objective: 'slip past the last barrier to the way out',
     completion: 'the party is through and away',
     interaction: 'stealth',
+    check: { skill: 'stealth', difficulty: 'hard' },
   },
   target: { label: 'Location', role: 'exit' },
 })

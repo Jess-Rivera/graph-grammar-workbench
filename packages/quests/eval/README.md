@@ -27,7 +27,7 @@ data/quests/<key>.sample.graph.json        (generated quest graph)
 
 1. Generate the quests to evaluate:
    ```sh
-   corepack pnpm --filter graph-grammar-quests run generate
+   pnpm --filter graph-grammar-quests run generate
    ```
 2. An **OpenRouter** API key (the judge is GPT-OSS via [OpenRouter](https://openrouter.ai)).
    Copy the template and fill it in — both promptfoo and the `judge` script load this

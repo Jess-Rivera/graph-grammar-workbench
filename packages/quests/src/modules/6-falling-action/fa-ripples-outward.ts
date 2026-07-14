@@ -12,7 +12,8 @@ export default beatModule({
     action: 'reckon',
     objective: 'reckon with how the powers-that-be react',
     completion: 'a faction’s stance has shifted',
-    interaction: 'report',
+    // Off-screen consequence, not a playable objective — auto-advances by design.
+    interaction: 'system',
   },
   nodes: [
     rn('cons', 'Consequence', { setProps: { severity: lit('moderate'), name: lit('shifting fortunes') } }),

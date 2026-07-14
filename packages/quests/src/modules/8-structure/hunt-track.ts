@@ -26,6 +26,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'pick up the quarry’s trail and run it down across the wild country, closing the distance',
       completion: 'the trail is hot and the quarry is near; the pursuit has its teeth in',
       interaction: 'skillcheck',
+      check: { skill: 'survival', difficulty: 'moderate' },
     },
     match: {
       nodes: [{ id: 'prey', label: 'Foe', where: [{ key: 'role:prey', op: 'eq', value: true }] }],

@@ -19,6 +19,7 @@ export default matchModule({
     objective: 'scout the approach unseen and learn what lies ahead',
     completion: 'the party knows what waits at the destination',
     interaction: 'stealth',
+    check: { skill: 'stealth', difficulty: 'moderate' },
   },
   match: {
     nodes: [

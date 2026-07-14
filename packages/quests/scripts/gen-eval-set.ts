@@ -16,8 +16,8 @@ import { reifyGraph } from './reify.ts'
 // data/quests example per archetype. Seeds are FIXED, so the corpus is byte-stable
 // between runs (sampleQuest also resetCounter()s for deterministic ids).
 //
-//   corepack pnpm --filter graph-grammar-quests run eval:gen
-//   EVAL_SAMPLES=5 corepack pnpm --filter graph-grammar-quests run eval:gen   # more
+//   pnpm --filter graph-grammar-quests run eval:gen
+//   EVAL_SAMPLES=5 pnpm --filter graph-grammar-quests run eval:gen   # more
 // ============================================================================
 
 const N = Math.max(3, Number(process.env.EVAL_SAMPLES ?? 3))

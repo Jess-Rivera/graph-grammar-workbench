@@ -11,6 +11,8 @@ const pkg = (p: string) => at(`../../packages/${p}`)
 
 export default defineConfig({
   base: './',
+  // Share the same public analytics variables as the Astro documentation app.
+  envPrefix: ['VITE_', 'PUBLIC_'],
   plugins: [react()],
   resolve: {
     alias: [

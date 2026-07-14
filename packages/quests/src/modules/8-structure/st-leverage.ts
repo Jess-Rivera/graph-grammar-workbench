@@ -17,6 +17,7 @@ export default provideRequireModule({
       objective: 'uncover something to hold over the opposition',
       completion: 'the party holds leverage',
       interaction: 'skillcheck',
+      check: { skill: 'larceny', difficulty: 'moderate' },
     },
     provides: { label: 'Item', role: 'leverage', edge: 'targets' },
   },
@@ -24,10 +25,13 @@ export default provideRequireModule({
     stage: 'falling',
     description: 'Spend the leverage to force better terms — only possible if leverage was uncovered earlier.',
     step: {
+      // Pressing the held leverage home — an intimidation call grounds it (something to roll) since
+      // the opposition here is the abstract "them", not a single bound NPC.
       action: 'leverage',
       objective: 'use the leverage to force better terms',
       completion: 'the opposition yields ground',
       interaction: 'dialogue',
+      check: { skill: 'intimidation', difficulty: 'moderate' },
     },
     needs: { label: 'Item', role: 'leverage' },
   },

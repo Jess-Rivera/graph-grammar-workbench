@@ -1,0 +1,33 @@
+{
+  "name": "@graph-grammar/video",
+  "version": "0.0.1",
+  "description": "Marketing & demo video generation: Remotion compositions that drive the real workbench UI with an AI-generated voiceover. Never published.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "remotion studio",
+    "render": "remotion render DemoTour out/demo-tour.mp4",
+    "thumbnail": "remotion still Thumbnail out/thumbnail.png",
+    "voice": "tsx scripts/generate-voice.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "d3-force": "^3.0.0",
+    "graph-grammar": "workspace:*",
+    "graph-grammar-react": "workspace:*",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/d3-force": "^3.0.10",
+    "@types/node": "^25.9.3",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "music-metadata": "^11.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.6.3"
+  }
+}

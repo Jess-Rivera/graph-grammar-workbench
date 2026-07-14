@@ -13,4 +13,7 @@ export default goalModule({
     interaction: 'travel',
   },
   target: { label: 'Location', role: 'discovery' },
+  // The unknown place IS the destination — ground the travel there so it reads as a real
+  // leg ("reach «the Sunken Vault»"), not a locationless auto-advance.
+  movesTo: 'target',
 })

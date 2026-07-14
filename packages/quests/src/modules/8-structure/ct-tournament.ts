@@ -22,6 +22,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'put in the hours to train and study the field before the contest',
       completion: 'the party goes in sharp, drilled for what is coming',
       interaction: 'skillcheck',
+      check: { skill: 'athletics', difficulty: 'moderate' },
     },
     nodes: [
       rn('train', 'Item', {
@@ -48,6 +49,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'let the training tell where a bout would otherwise have been a near thing',
       completion: 'preparation turns a hard bout into a clean win',
       interaction: 'skillcheck',
+      check: { skill: 'athletics', difficulty: 'easy' },
     },
     match: { nodes: [{ id: 'train', label: 'Item', where: [{ key: 'role:training', op: 'eq', value: true }] }] },
     links: [{ to: 'train', label: 'requires' }],

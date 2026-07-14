@@ -9,7 +9,7 @@ import clExposeCulprit from './cl-expose-culprit.ts'
 import clConfrontSource from './cl-confront-source.ts'
 import clConfrontCulprit from './cl-confront-culprit.ts'
 import clHoldTheLine from './cl-hold-the-line.ts'
-import clShepherdCharge from './cl-shepherd-charge.ts'
+import { modules as SHEPHERD_CLIMAX } from './cl-shepherd-charge.ts'
 import clBreakOut from './cl-break-out.ts'
 import clFightOut from './cl-fight-out.ts'
 import clEndureOrdeal from './cl-endure-ordeal.ts'
@@ -37,7 +37,7 @@ export const modules: BeatDescriptor[] = [
   clConfrontSource,
   clConfrontCulprit,
   clHoldTheLine,
-  clShepherdCharge,
+  ...SHEPHERD_CLIMAX,
   clBreakOut,
   clFightOut,
   // heist (Item role:prize) — the stealth-or-loud climax with a real failure condition

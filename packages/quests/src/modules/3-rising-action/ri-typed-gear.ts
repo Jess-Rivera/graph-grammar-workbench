@@ -64,6 +64,9 @@ function payoff(d: {
   objective: string
   completion: string
   interaction: 'combat' | 'stealth' | 'skillcheck'
+  /** The roll a stealth/skillcheck payoff turns on — a combat payoff needs none (the fight IS the
+   *  play), but a stealth/skillcheck one is unplayable without a check to roll. */
+  check?: { skill: string; difficulty: string }
 }): BeatDescriptor {
   return beatModule({
     key: d.key,
@@ -76,7 +79,13 @@ function payoff(d: {
     mandatory: true,
     description:
       'The decisive payoff of the typed gear — only reachable when the optional prep beat was taken; otherwise this advantaged beat is absent from the quest.',
-    step: { action: 'use-gear', objective: d.objective, completion: d.completion, interaction: d.interaction },
+    step: {
+      action: 'use-gear',
+      objective: d.objective,
+      completion: d.completion,
+      interaction: d.interaction,
+      ...(d.check ? { check: d.check } : {}),
+    },
     refs: [{ label: 'Item', role: d.gearRole, edge: 'requires' }],
   })
 }
@@ -135,5 +144,6 @@ export const typedGear: BeatDescriptor[] = [
     objective: 'put the specialist kit to work where it counts',
     completion: 'the tools earn their keep — a barrier that would have cost you dearly opens quietly',
     interaction: 'stealth',
+    check: { skill: 'larceny', difficulty: 'moderate' },
   }),
 ]

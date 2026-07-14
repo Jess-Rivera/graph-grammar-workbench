@@ -10,6 +10,7 @@ export default goalModule({
     objective: 'win the contest against the rivals',
     completion: 'the contest is won',
     interaction: 'skillcheck',
+    check: { skill: 'valor', difficulty: 'hard' },
   },
   target: { label: 'Item', role: 'trophy' },
 })

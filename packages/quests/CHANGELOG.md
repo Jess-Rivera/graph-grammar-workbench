@@ -1,5 +1,11 @@
 # @kiberon-labs/quests
 
+## 1.0.2
+
+### Patch Changes
+
+- Added additional granular skill checks
+
 ## 1.0.1
 
 ### Patch Changes

@@ -356,10 +356,26 @@ export interface BeatStep {
   objective: string
   completion: string
   interaction: Interaction
+  /** The roll behind a skillcheck/stealth/decision interaction — rendered as a
+   *  SkillCheck node on a `check` edge, the same shape branch options use via
+   *  `aux`. A check-type interaction WITHOUT this is unplayable in a consumer
+   *  (nothing to roll): declare the check where you declare the interaction. */
+  check?: { skill: string; difficulty: string }
   /** A HIDDEN possibility — an optional path open only because of WHO THE PLAYER IS (a secret they
    *  already know, a knack they have), not something every party can take. Stamps `hidden: true` on
    *  the step so reify flags it as a hidden way to progress (a player-exclusive alternative). */
   hidden?: boolean
+}
+
+/** RHS pieces for a step's declared roll (BeatStep.check): the SkillCheck node
+ *  hung off the step by a `check` edge. Empty when the step declares none. */
+function stepCheckRhs(stepId: string, s: BeatStep): { nodes: RhsNode[]; edges: RhsEdge[] } {
+  if (!s.check) return { nodes: [], edges: [] }
+  const id = `${stepId}_chk`
+  return {
+    nodes: [rn(id, 'SkillCheck', { setProps: { skill: lit(s.check.skill), difficulty: lit(s.check.difficulty) } })],
+    edges: [re(`e_${id}`, stepId, id, { label: 'check', directed: true })],
+  }
 }
 
 function stepNode(id: string, stage: StageKey, s: BeatStep, extra: Record<string, PropExpr> = {}) {
@@ -520,6 +536,9 @@ export function seededSpineAxiom(opts: {
   const edges: RhsEdge[] = [
     re('e_begin', 'start', 'accept', { label: 'begins', directed: true }),
     re('e_gives', giverRef, 'accept', { label: 'gives', directed: true }),
+    // The briefing is a CONVERSATION with the giver, not a floating dialogue
+    // beat — `involves` grounds it so a consumer can play it as a talk.
+    re('e_acc_inv', 'accept', giverRef, { label: 'involves', directed: true }),
     re('e_at', 'accept', 'home', { label: 'at', directed: true }),
     // Seed the world relationship between the antagonist/target and the giver so a
     // tragic-villain twist can MATCH the bond instead of inventing a beloved stranger.
@@ -784,6 +803,9 @@ export function appendBeat(
     nodes.push(...mot.nodes)
     edges.push(...mot.edges)
   }
+  const chk = stepCheckRhs('m', opts.step)
+  nodes.push(...chk.nodes)
+  edges.push(...chk.edges)
   return rule({
     name: `${stage} · ${opts.title}`,
     group: opts.group,
@@ -985,10 +1007,14 @@ export function complicationModule(d: {
                 ? [rn('cnext', COMPLICATION_SLOT, { setProps: { depth: incProp('slot', 'depth', 1) } })]
                 : []),
               ...(d.nodes ?? []),
+              // A declared roll (BeatStep.check) hung off the step — a check-type complication
+              // (e.g. a moral-choice decision) is unplayable in a consumer without one.
+              ...stepCheckRhs('m', d.step).nodes,
             ],
             edges: [
               ...(d.reemit ? [re('e_cnext', 'm', 'cnext', { label: 'slot', directed: true })] : []),
               ...(d.edges ?? []),
+              ...stepCheckRhs('m', d.step).edges,
             ],
           },
           embedding: attachSlot('m', d.attachAs),
@@ -1165,6 +1191,13 @@ export function goalBeat(opts: {
    *  climax involves the deadly home region so the threat being endured is named, not abstract.
    *  Must reliably exist for the archetype (the climax is the sole consumer of its slot). */
   involve?: { label: 'Foe' | 'Item' | 'NPC' | 'Location'; role: string }
+  /** Ground a TRAVEL/ESCORT-interaction climax at a real destination Location: add a `moves_to`
+   *  edge from the step to an already-matched node (no new LHS requirement, so the climax still
+   *  reliably fires). `'target'` uses the goal target (when it IS the destination Location, e.g.
+   *  chart the unknown place); `'involve'` uses the matched involve Location (e.g. shepherd the
+   *  charge to the journey's-end place). Without this a travel/escort climax has no location and
+   *  degrades to an auto-advancing beat with nothing to walk to. */
+  movesTo?: 'target' | 'involve'
   /** Negative application conditions — the climax fires only if NONE is present. Lets two climaxes
    *  share an archetype's climax slot mutually-exclusively (e.g. expose-the-culprit gates off when the
    *  wrong is a beast, leaving confront-the-source to claim the slot). Host-wide; scope by a flag. */
@@ -1181,10 +1214,15 @@ export function goalBeat(opts: {
     nodes.push(rn('involve', opts.involve.label, { mapFrom: 'involve' }))
     edges.push(re('e_involve', 'm', 'involve', { label: 'involves', directed: true }))
   }
+  // Ground a travel/escort climax at its destination — a `moves_to` onto an already-matched node.
+  if (opts.movesTo) edges.push(re('e_movesto', 'm', opts.movesTo, { label: 'moves_to', directed: true }))
   if (opts.foe) {
     nodes.push(rn('foe', 'Foe', { setProps: { ...roleProps(opts.foe.role), name: lit(opts.foe.name) } }))
     edges.push(re('e_foe', 'm', 'foe', { label: 'involves', directed: true }))
   }
+  const chk = stepCheckRhs('m', opts.step)
+  nodes.push(...chk.nodes)
+  edges.push(...chk.edges)
   return rule({
     name: `climax · ${opts.title}`,
     group: opts.group,
@@ -1212,6 +1250,8 @@ export function goalModule(d: {
   requires?: Capability[]
   foe?: { role: string; name: string }
   involve?: { label: 'Foe' | 'Item' | 'NPC' | 'Location'; role: string }
+  /** Ground a travel/escort climax at its destination (see goalBeat.movesTo). */
+  movesTo?: 'target' | 'involve'
   /** NACs that gate this climax off (so two climaxes can share an archetype's slot). */
   nac?: PatternGraph[]
 }): BeatDescriptor {
@@ -1229,6 +1269,7 @@ export function goalModule(d: {
           target: d.target,
           foe: d.foe,
           involve: d.involve,
+          movesTo: d.movesTo,
           nac: d.nac,
         }),
       ]),
@@ -2093,6 +2134,9 @@ export function matchBeat(
     rhsNodes.push(...mot.nodes)
     rhsEdges.push(...mot.edges)
   }
+  const chk = stepCheckRhs('m', opts.step)
+  rhsNodes.push(...chk.nodes)
+  rhsEdges.push(...chk.edges)
   return rule({
     name: `${stage} · ${opts.title} (match)`,
     group: opts.group,
@@ -2366,6 +2410,9 @@ export function branchMatchBeat(
       ;(o.diverge.steps ?? []).forEach((s, j) => {
         const id = `dopt${i}_${j}`
         nodes.push(stepNode(id, stage, s))
+        const chk = stepCheckRhs(id, s)
+        nodes.push(...chk.nodes)
+        edges.push(...chk.edges)
         edges.push(re(`e_dthen${i}_${j}`, prev, id, { label: 'then', directed: true }))
         prev = id
       })

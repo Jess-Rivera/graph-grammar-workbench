@@ -39,6 +39,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'weigh the folk at the scene who each had means and motive — which of them did it?',
       completion: 'the suspects are drawn into focus, and none of them is cleanly innocent',
       interaction: 'skillcheck',
+      check: { skill: 'insight', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -141,6 +142,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'pull at the thread that someone here is hiding something, and drag the guilty secret into the light',
       completion: 'a secret surfaces — it gives them a motive, but an old sin is not proof of the deed you are chasing',
       interaction: 'skillcheck',
+      check: { skill: 'insight', difficulty: 'moderate' },
     },
     match: {
       nodes: [
@@ -176,6 +178,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'read the kills and the tracks for what made them, and follow the sign back to its lair',
       completion: 'the pattern resolves into a single creature, and the trail points to where it dens',
       interaction: 'skillcheck',
+      check: { skill: 'survival', difficulty: 'moderate' },
     },
     match: {
       nodes: [

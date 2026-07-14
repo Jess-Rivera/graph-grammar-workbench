@@ -64,6 +64,10 @@ jobs:
           # than the repo subpath that configure-pages reports.
           PAGES_SITE: https://gg.kiberonlabs.com
           PAGES_BASE: /
+          # Public browser configuration, injected into both static builds.
+          # Define these as GitHub Actions repository variables.
+          PUBLIC_POSTHOG_TOKEN: ${{ vars.PUBLIC_POSTHOG_TOKEN }}
+          PUBLIC_POSTHOG_HOST: ${{ vars.PUBLIC_POSTHOG_HOST }}
 
       - name: Assemble Pages artifact
         run: |

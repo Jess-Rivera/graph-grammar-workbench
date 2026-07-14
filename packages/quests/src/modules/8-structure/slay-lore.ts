@@ -75,6 +75,7 @@ export const modules: BeatDescriptor[] = [
       objective: 'find and put out the source of the beast’s power, so it can be felled and stay felled',
       completion: 'the beast’s source of power is broken — it is mortal now, and weaker for it',
       interaction: 'skillcheck',
+      check: { skill: 'lore', difficulty: 'hard' },
     },
     match: {
       nodes: [

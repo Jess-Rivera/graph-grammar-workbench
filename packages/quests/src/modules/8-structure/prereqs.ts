@@ -31,6 +31,7 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
         objective: 'gather hard evidence of what really happened',
         completion: 'the party holds proof',
         interaction: 'skillcheck',
+        check: { skill: 'insight', difficulty: 'moderate' },
       },
       provides: { label: 'Item', role: 'evidence', edge: 'targets' },
     },
@@ -105,6 +106,7 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
         objective: 'scout the opposition for an exploitable weakness',
         completion: 'the weakness is known',
         interaction: 'stealth',
+        check: { skill: 'stealth', difficulty: 'moderate' },
       },
       provides: { label: 'Item', role: 'intel', edge: 'targets' },
     },
@@ -139,6 +141,7 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
         objective: 'learn the old lore that governs the threat',
         completion: 'the lore is understood',
         interaction: 'skillcheck',
+        check: { skill: 'lore', difficulty: 'moderate' },
       },
       provides: { label: 'Item', role: 'lore', edge: 'targets' },
     },
@@ -151,6 +154,7 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
         objective: 'use the lore to undo the threat for good',
         completion: 'the threat is unmade as the lore foretold',
         interaction: 'skillcheck',
+        check: { skill: 'lore', difficulty: 'hard' },
       },
       needs: { label: 'Item', role: 'lore' },
     },
@@ -207,6 +211,7 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
         objective: 'brew the cure for the affliction',
         completion: 'a working cure is prepared',
         interaction: 'skillcheck',
+        check: { skill: 'survival', difficulty: 'moderate' },
       },
       provides: { label: 'Item', role: 'cure', edge: 'targets' },
     },
@@ -243,10 +248,13 @@ export const PREREQ_MODULES: BeatDescriptor[] = [
       description:
         'Obtain the token that grants safe passage — a writ, sigil, or watchword reified as an Item(role:token) a later beat presents. Without it, the guarded threshold cannot be passed openly.',
       step: {
+        // Talking a token out of whoever grants it — a persuasion call grounds the beat (something
+        // to roll) since the token, not a bound NPC, is what the beat produces.
         action: 'secure',
         objective: 'secure a token that grants safe passage',
         completion: 'the safe-passage token is in hand',
         interaction: 'dialogue',
+        check: { skill: 'persuasion', difficulty: 'moderate' },
       },
       provides: { label: 'Item', role: 'token', edge: 'targets' },
     },

@@ -115,6 +115,7 @@ export const PARALLEL_MODULES: BeatDescriptor[] = [
       objective: 'piece together a best guess and commit to it without solid intel',
       completion: 'the party acts on guesswork',
       interaction: 'skillcheck',
+      check: { skill: 'wits', difficulty: 'moderate' },
     },
     expect: { label: 'Item', role: 'intel' },
     create: { role: 'guesswork', edge: 'targets' },
@@ -149,10 +150,13 @@ export const PARALLEL_MODULES: BeatDescriptor[] = [
     description:
       'No hard evidence was ever secured, so the case has to rest on word of mouth — testimony and rumour (role:hearsay) standing in for proof. Emergent repair of missing evidence.',
     step: {
+      // Making a case on hearsay is an oratory call — a check grounds it, the "opposition" here being
+      // the court of opinion rather than one bound NPC.
       action: 'testify',
       objective: 'build the case on testimony and rumour since no hard evidence exists',
       completion: 'the case rests on hearsay',
       interaction: 'dialogue',
+      check: { skill: 'oratory', difficulty: 'moderate' },
     },
     expect: { label: 'Item', role: 'evidence' },
     create: { role: 'hearsay', edge: 'targets' },
