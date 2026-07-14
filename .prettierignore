@@ -11,8 +11,8 @@ pnpm-lock.yaml
 
 # Generated artifacts (regenerated from source, not hand-edited)
 packages/quests/data
-# Emitted from the engine's zod schemas by scripts/emit-schema.ts; the emit
-# script's raw JSON.stringify output is the source of truth (the native CI
-# `--check` compares against it), so Prettier must not reformat it.
-packages/graph-grammar-native/schema/graph-grammar.schema.json
+packages/graph-grammar-native
 **/CHANGELOG.md
+
+# Large json files 
+packages/quests/eval

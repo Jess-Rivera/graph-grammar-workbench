@@ -7,6 +7,8 @@
 
 ![](./docs/public/og-graph.jpg)
 
+<a href="https://www.producthunt.com/products/kiberon-lab-graph-grammar/reviews/new?utm_source=badge-product_review&utm_medium=badge&utm_source=badge-kiberon&#0045;lab&#0045;graph&#0045;grammar" target="_blank"><img src="https://api.producthunt.com/widgets/embed-image/v1/product_review.svg?product_id=1268478&theme=neutral" alt="Kiberon&#0032;Lab&#0032;&#0124;&#0032;Graph&#0032;Grammar&#0032; - Identify&#0032;and&#0032;generate&#0032;content&#0032;using&#0032;relationships&#0032;rules&#0046; | Product Hunt" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+
 A fast, framework-agnostic **graph rewriting (graph grammar) engine**, plus an ecosystem built on it: an interactive visual editor, native bindings for non-JavaScript callers, and a quest-generation library.
 
 You write transformations as **rules**: a left-hand-side _pattern_ to find, and a right-hand-side _result_ to put in its place. Draw the morphism that connects them, and the engine applies them across a host graph. That one idea drives L-system growth, procedural content (dungeons, quests), graph normalization, and model transformation.
