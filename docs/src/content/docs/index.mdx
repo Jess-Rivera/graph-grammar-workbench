@@ -21,26 +21,28 @@ hero:
         rel: noopener
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components'
+import { Card, CardContent, CardHeader, CardTitle } from '@kiberon-labs/ui'
 
 ## Why graph-grammar
 
-<CardGrid stagger>
-  <Card title="Framework-agnostic" icon="puzzle">
-    The engine has no DOM or framework dependencies , just `zod`. Use it in Node, the browser, or a worker.
+<div className="feature-grid">
+  <Card className="feature-card">
+    <CardHeader><span className="feature-marker" aria-hidden="true" /><CardTitle>Framework-agnostic</CardTitle></CardHeader>
+    <CardContent>The engine has no DOM or framework dependencies, just `zod`. Use it in Node, the browser, or a worker.</CardContent>
   </Card>
-  <Card title="Fast" icon="rocket">
-    O(1) label buckets, an allocation-free VF2-style matcher, and single-match rewriting keep parallel-growth grammars
-    **O(N)** , ~116,000 steps/s to 50k nodes.
+  <Card className="feature-card">
+    <CardHeader><span className="feature-marker" aria-hidden="true" /><CardTitle>Fast</CardTitle></CardHeader>
+    <CardContent>O(1) label buckets, an allocation-free VF2-style matcher, and single-match rewriting keep parallel-growth grammars **O(N)**, ~116,000 steps/s to 50k nodes.</CardContent>
   </Card>
-  <Card title="Expressive rules" icon="setting">
-    Property predicates, negative application conditions, edge embedding, property expressions, and four application
-    strategies.
+  <Card className="feature-card">
+    <CardHeader><span className="feature-marker" aria-hidden="true" /><CardTitle>Expressive rules</CardTitle></CardHeader>
+    <CardContent>Property predicates, negative application conditions, edge embedding, property expressions, and four application strategies.</CardContent>
   </Card>
-  <Card title="Validated I/O" icon="approve-check">
-    Import and export grammars as JSON with runtime `zod` validation built in.
+  <Card className="feature-card">
+    <CardHeader><span className="feature-marker" aria-hidden="true" /><CardTitle>Validated I/O</CardTitle></CardHeader>
+    <CardContent>Import and export grammars as JSON with runtime `zod` validation built in.</CardContent>
   </Card>
-</CardGrid>
+</div>
 
 ## Install
 

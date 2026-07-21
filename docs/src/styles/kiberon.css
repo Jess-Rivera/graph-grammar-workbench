@@ -1,0 +1,357 @@
+@import '@fontsource/geist/400.css';
+@import '@fontsource/geist/500.css';
+@import '@fontsource/geist/600.css';
+@import '@fontsource/geist/700.css';
+@import '@fontsource/geist-mono/400.css';
+@import '@fontsource/geist-mono/600.css';
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: color-mix(in srgb, var(--background) 88%, transparent);
+  --sl-color-bg-sidebar: var(--sidebar-background);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-light: var(--border);
+  --sl-color-text: var(--foreground);
+  --sl-color-text-accent: var(--primary);
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: var(--primary-foreground);
+  --sl-color-accent-low: color-mix(in srgb, var(--primary) 18%, transparent);
+  --sl-color-white: var(--foreground);
+  --sl-color-black: var(--background);
+  --sl-color-gray-1: var(--foreground);
+  --sl-color-gray-2: #c8c8c8;
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: var(--input);
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--muted);
+  --sl-color-gray-7: var(--card);
+  --sl-shadow-sm: var(--shadow-resting-small);
+  --sl-shadow-md: var(--shadow-resting-medium);
+  --sl-shadow-lg: var(--shadow-floating-small);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+html {
+  scrollbar-color: var(--secondary-active) var(--background);
+}
+
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--border) 32%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--border) 32%, transparent) 1px, transparent 1px);
+  background-size: 4rem 4rem;
+  mask-image: linear-gradient(to bottom, black, transparent 38rem);
+  content: '';
+  pointer-events: none;
+}
+
+header.header {
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  backdrop-filter: blur(16px);
+}
+
+.sidebar-pane {
+  border-inline-end-color: var(--border);
+  background: var(--sidebar-background);
+}
+
+.sidebar-content a,
+.right-sidebar a {
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.sidebar-content a:hover,
+.right-sidebar a:hover {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
+}
+
+.sidebar-content a[aria-current='page'] {
+  background: color-mix(in srgb, var(--sidebar-primary) 18%, transparent);
+  color: var(--primary-foreground);
+  box-shadow: inset 2px 0 0 var(--sidebar-primary);
+}
+
+button,
+select,
+input {
+  font-family: var(--font-sans);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+site-search button,
+.social-icons a {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  box-shadow: var(--shadow-resting-small);
+}
+
+site-search button:hover,
+.social-icons a:hover {
+  background: var(--secondary-hover);
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4) {
+  color: var(--foreground);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.sl-markdown-content a:not([class]) {
+  color: var(--primary);
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, var(--primary) 48%, transparent);
+}
+
+.sl-markdown-content code:not(pre code) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--primary-foreground);
+}
+
+.expressive-code {
+  --ec-brdRad: var(--radius);
+  --ec-brdWd: 1px;
+  --ec-brdCol: var(--border);
+  --ec-codeBg: var(--card);
+  --ec-codeFg: var(--foreground);
+  --ec-codePadInl: var(--space-4);
+  max-width: 100%;
+  filter: drop-shadow(var(--shadow-resting-small));
+}
+
+.expressive-code .frame {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: var(--ec-brdWd) solid var(--ec-brdCol);
+  border-radius: var(--ec-brdRad);
+  background: var(--ec-codeBg);
+}
+
+.expressive-code .frame.is-terminal .header {
+  position: relative;
+  display: flex;
+  height: 2.5rem;
+  align-items: center;
+  border-bottom: var(--ec-brdWd) solid var(--ec-brdCol);
+  background: var(--background);
+}
+
+.expressive-code .frame.is-terminal .header::before {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  width: 2rem;
+  height: 0.5rem;
+  background:
+    radial-gradient(circle at 0.25rem 50%, var(--secondary-active) 0 0.25rem, transparent 0.3rem),
+    radial-gradient(circle at 1rem 50%, var(--secondary-active) 0 0.25rem, transparent 0.3rem),
+    radial-gradient(circle at 1.75rem 50%, var(--secondary-active) 0 0.25rem, transparent 0.3rem);
+  content: '';
+}
+
+.expressive-code pre {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--ec-codeBg);
+  overflow-x: auto;
+}
+
+.expressive-code pre > code {
+  display: block;
+  min-width: 100%;
+  padding-block: var(--space-4);
+  color: var(--ec-codeFg);
+  font-family: var(--font-mono);
+  font-size: var(--sl-text-code);
+  line-height: var(--leading-relaxed);
+}
+
+.expressive-code .ec-line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+
+.expressive-code .ec-line .code {
+  box-sizing: content-box;
+  min-width: max-content;
+  padding-inline: var(--ec-codePadInl);
+  white-space: pre;
+}
+
+.expressive-code .ec-line span[style^='--']:not([class]) {
+  color: var(--0, inherit);
+  background-color: var(--0bg, transparent);
+  font-style: var(--0fs, inherit);
+  font-weight: var(--0fw, inherit);
+  text-decoration: var(--0td, inherit);
+}
+
+.expressive-code .copy {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.expressive-code .frame.is-terminal .copy {
+  inset-block-start: calc(2.5rem + var(--space-3));
+}
+
+.expressive-code .copy button {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.expressive-code .copy button:hover {
+  background: var(--secondary-hover);
+  opacity: 1;
+}
+
+.expressive-code .copy button:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.expressive-code .copy button div {
+  display: none;
+}
+
+.expressive-code .copy .feedback {
+  padding: var(--space-1) var(--space-3);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--success-subtle);
+  color: var(--success-subtle-foreground);
+  font-size: var(--text-xs);
+  opacity: 0;
+  transform: translateY(var(--space-1));
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.expressive-code .copy .feedback.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.sl-markdown-content blockquote,
+.starlight-aside {
+  border-color: var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-resting-small);
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-6);
+}
+
+/* Starlight's prose rhythm adds margin to every adjacent block. Cards already
+   use the grid gap, so that margin would stagger rows on the splash page. */
+.sl-markdown-content .feature-grid > .feature-card + .feature-card {
+  margin-top: 0;
+}
+
+.feature-card {
+  height: 100%;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.feature-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  transform: translateY(-2px);
+}
+
+.feature-card .kl-card__header {
+  flex-direction: row;
+  align-items: center;
+  padding: var(--space-6) var(--space-6) var(--space-3);
+}
+
+.feature-card .kl-card__title {
+  font-size: var(--text-lg);
+  letter-spacing: var(--tracking-tight);
+}
+
+.feature-card .kl-card__content {
+  padding: 0 var(--space-6) var(--space-6);
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+}
+
+.feature-marker {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+dialog {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-floating-medium);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
+import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
 import mermaid from 'astro-mermaid'
 
@@ -26,6 +27,7 @@ export default defineConfig({
   site,
   base,
   integrations: [
+    react(),
     // Explicitly owned (Starlight would otherwise add @astrojs/sitemap with
     // defaults). Only emits when `site` is set ,provided by the Pages deploy.
     sitemap(),
@@ -36,6 +38,7 @@ export default defineConfig({
     starlight({
       title: 'Graph Grammar',
       description: SITE_DESCRIPTION,
+      customCss: ['@kiberon-labs/ui/css/index.css', './src/styles/kiberon.css'],
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/Kiberon-Labs/graph-grammar' },
         { icon: 'discord', label: 'Community Discord', href: 'https://discord.gg/99J9YSsHv' },
@@ -67,6 +70,9 @@ export default defineConfig({
         // fallback; explicit light/dark/auto choices still win and persist).
         ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/ThemeSelect.astro',
+        Hero: './src/components/Hero.astro',
+        MobileMenuToggle: './src/components/MobileMenuToggle.astro',
+        Pagination: './src/components/Pagination.astro',
         // Co-branded header logos (Kiberon Labs × graph-grammar) beside the title.
         SiteTitle: './src/components/SiteTitle.astro',
         // Append a "Made by Kiberon Labs" backlink below the default footer on

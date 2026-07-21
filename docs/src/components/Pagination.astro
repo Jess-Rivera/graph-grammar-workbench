@@ -1,0 +1,76 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+import { Card, CardContent } from '@kiberon-labs/ui'
+
+const { dir, pagination } = Astro.locals.starlightRoute
+const { prev, next } = pagination
+const isRtl = dir === 'rtl'
+---
+
+<nav class="pagination-links print:hidden" dir={dir} aria-label="Pagination">
+  {prev && (
+    <Card className="pagination-card">
+      <CardContent>
+        <a href={prev.href} rel="prev">
+          <Icon name={isRtl ? 'right-arrow' : 'left-arrow'} size="1rem" />
+          <span><small>{Astro.locals.t('page.previousLink')}</small><strong>{prev.label}</strong></span>
+        </a>
+      </CardContent>
+    </Card>
+  )}
+  {next && (
+    <Card className="pagination-card">
+      <CardContent>
+        <a href={next.href} rel="next">
+          <Icon name={isRtl ? 'left-arrow' : 'right-arrow'} size="1rem" />
+          <span><small>{Astro.locals.t('page.nextLink')}</small><strong>{next.label}</strong></span>
+        </a>
+      </CardContent>
+    </Card>
+  )}
+</nav>
+
+<style>
+  .pagination-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: var(--space-4);
+  }
+  .pagination-card {
+    overflow: hidden;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .pagination-card :global(.kl-card__content) {
+    height: 100%;
+    padding: 0;
+  }
+  .pagination-card a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 100%;
+    padding: var(--space-4);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .pagination-card:hover {
+    border-color: var(--input);
+    background: var(--accent);
+  }
+  a[rel='next'] {
+    flex-direction: row-reverse;
+    text-align: end;
+  }
+  span {
+    display: grid;
+    gap: var(--space-1);
+  }
+  small {
+    color: var(--muted-foreground);
+    font-size: var(--text-xs);
+  }
+  strong {
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+</style>

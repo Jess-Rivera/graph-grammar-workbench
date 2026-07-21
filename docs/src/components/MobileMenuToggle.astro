@@ -1,0 +1,64 @@
+---
+import { Icon } from '@astrojs/starlight/components'
+import { Button } from '@kiberon-labs/ui'
+---
+
+<starlight-menu-button class="print:hidden">
+  <Button
+    aria-expanded="false"
+    aria-label={Astro.locals.t('menuButton.accessibleLabel')}
+    aria-controls="starlight__sidebar"
+    variant="secondary"
+    size="icon"
+    className="md:sl-hidden"
+  >
+    <Icon name="bars" class="open-menu" />
+    <Icon name="close" class="close-menu" />
+  </Button>
+</starlight-menu-button>
+
+<script>
+  class StarlightMenuButton extends HTMLElement {
+    btn = this.querySelector('button')!
+    constructor() {
+      super()
+      this.btn.addEventListener('click', () => this.setExpanded(this.getAttribute('aria-expanded') !== 'true'))
+      this.closest('nav')?.addEventListener('keyup', (event) => {
+        if (event.code === 'Escape') {
+          this.setExpanded(false)
+          this.btn.focus()
+        }
+      })
+    }
+    setExpanded(expanded: boolean) {
+      this.setAttribute('aria-expanded', String(expanded))
+      document.body.toggleAttribute('data-mobile-menu-expanded', expanded)
+    }
+  }
+  customElements.define('starlight-menu-button', StarlightMenuButton)
+</script>
+
+<style>
+  button {
+    position: fixed;
+    top: calc((var(--sl-nav-height) - 2.5rem) / 2);
+    inset-inline-end: var(--sl-nav-pad-x);
+    z-index: var(--sl-z-index-navbar);
+  }
+
+  @media (min-width: 50rem) {
+    button.kl-button {
+      display: none;
+    }
+  }
+
+  [aria-expanded='true'] button .open-menu,
+  :not([aria-expanded='true']) button .close-menu {
+    display: none;
+  }
+</style>
+
+<style is:global>
+  [data-mobile-menu-expanded] { overflow: hidden; }
+  @media (min-width: 50rem) { [data-mobile-menu-expanded] { overflow: auto; } }
+</style>
