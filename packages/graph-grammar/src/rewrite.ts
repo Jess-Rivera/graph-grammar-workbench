@@ -1,4 +1,4 @@
-import type { Rule, Match, PropExpr, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
+import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
 
@@ -23,6 +23,14 @@ export interface RewriteContext {
   counter: { value: number }
 }
 
+/** A random-range bound as a number, or null when its prop is missing or not a number. */
+function resolveBound(bound: PropBound, host: GraphIndex, nodeMap: Record<string, string>): number | null {
+  if (typeof bound === 'number') return bound
+  const hid = nodeMap[bound.from]
+  const v = hid ? host.nodes.get(hid)?.props[bound.key] : undefined
+  return typeof v === 'number' ? v + (bound.add ?? 0) : null
+}
+
 function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap: Record<string, string>): PropValue {
   switch (expr.kind) {
     case 'literal':
@@ -39,9 +47,14 @@ function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap
       return base + expr.by
     }
     case 'randInt':
-      return ctx.rng.int(expr.min, expr.max)
-    case 'randFloat':
-      return ctx.rng.float(expr.min, expr.max)
+    case 'randFloat': {
+      const min = resolveBound(expr.min, host, nodeMap)
+      const max = resolveBound(expr.max, host, nodeMap)
+      if (min === null || max === null) return null
+      // A computed range can come out inverted; then the result is the min.
+      const hi = Math.max(min, max)
+      return expr.kind === 'randInt' ? ctx.rng.int(min, hi) : ctx.rng.float(min, hi)
+    }
     case 'counter':
       return ++ctx.counter.value
     default:

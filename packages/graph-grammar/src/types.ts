@@ -141,11 +141,24 @@ export interface RhsGraph {
 }
 
 /** A property expression evaluated at rewrite time. */
+/**
+ * A numeric prop of a bound LHS node, plus an optional constant:
+ * `props[key] of node from + add`. Used as a randInt / randFloat bound.
+ */
+export interface PropRef {
+  from: string
+  key: string
+  add?: number
+}
+
+/** A random-range bound: a fixed number, or a prop of a matched LHS node (+ a constant). */
+export type PropBound = number | PropRef
+
 export type PropExpr =
   | { kind: 'literal'; value: PropValue }
   | { kind: 'copy'; from: string; key: string } // copy from a bound LHS node id
-  | { kind: 'randInt'; min: number; max: number }
-  | { kind: 'randFloat'; min: number; max: number }
+  | { kind: 'randInt'; min: PropBound; max: PropBound }
+  | { kind: 'randFloat'; min: PropBound; max: PropBound }
   | { kind: 'increment'; from: string; key: string; by: number }
   | { kind: 'counter' } // global monotonically increasing counter
 

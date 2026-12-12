@@ -7,6 +7,7 @@ import type {
   RhsNode,
   RhsEdge,
   PropExpr,
+  PropBound,
   PredicateOp,
   PatternRelation,
   RelationOp,
@@ -505,21 +506,21 @@ function ExprRow({
       )}
       {(expr.kind === 'randInt' || expr.kind === 'randFloat') && (
         <>
-          <input
-            className="pred-val"
-            type="number"
-            value={a.min ?? 0}
-            onChange={(e) => {
-              a.min = Number(e.target.value)
+          <BoundInput
+            title="min"
+            lhsNodes={lhsNodes}
+            value={a.min}
+            onChange={(v) => {
+              a.min = v
               commit()
             }}
           />
-          <input
-            className="pred-val"
-            type="number"
-            value={a.max ?? 1}
-            onChange={(e) => {
-              a.max = Number(e.target.value)
+          <BoundInput
+            title="max"
+            lhsNodes={lhsNodes}
+            value={a.max}
+            onChange={(v) => {
+              a.max = v
               commit()
             }}
           />
@@ -535,6 +536,62 @@ function ExprRow({
         ✕
       </button>
     </div>
+  )
+}
+
+/**
+ * One randInt / randFloat bound: a fixed number, or a prop of a matched LHS
+ * node plus a constant (for example "mainPos of the Tip, + -1").
+ */
+function BoundInput({
+  title,
+  lhsNodes,
+  value,
+  onChange,
+}: {
+  title: string
+  lhsNodes: Rule['lhs']['nodes']
+  value: PropBound
+  onChange: (v: PropBound) => void
+}) {
+  const isRef = typeof value !== 'number'
+  return (
+    <span className="bound-input" title={title}>
+      <select
+        value={isRef ? 'prop' : 'num'}
+        onChange={(e) => onChange(e.target.value === 'prop' ? { from: lhsNodes[0]?.id ?? '', key: '', add: 0 } : 0)}
+      >
+        <option value="num">{title} #</option>
+        <option value="prop">{title} prop</option>
+      </select>
+      {isRef ? (
+        <>
+          <NodePicker
+            className="pred-val"
+            title={`${title}: from this matched LHS node`}
+            value={value.from}
+            placeholder=", from node ,"
+            options={lhsNodes.map((n) => ({ id: n.id, label: (n.label || '?') + ' \u00b7 ' + n.id.slice(-4) }))}
+            onChange={(id) => onChange({ ...value, from: id })}
+          />
+          <input
+            className="pred-val"
+            placeholder="key"
+            value={value.key}
+            onChange={(e) => onChange({ ...value, key: e.target.value })}
+          />
+          <input
+            className="pred-val bound-add"
+            type="number"
+            title="added to the prop (use a negative number to subtract)"
+            value={value.add ?? 0}
+            onChange={(e) => onChange({ ...value, add: Number(e.target.value) || 0 })}
+          />
+        </>
+      ) : (
+        <input className="pred-val" type="number" value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      )}
+    </span>
   )
 }
 

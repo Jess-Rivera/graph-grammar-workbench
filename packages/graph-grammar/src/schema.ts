@@ -29,6 +29,8 @@ import type {
   RhsEdge,
   RhsGraph,
   PropExpr,
+  PropRef,
+  PropBound,
   EmbeddingStrategy,
   EmbeddingRule,
   Rule,
@@ -131,11 +133,14 @@ export const PatternGraphSchema = z.object({
 
 // --- RHS replacement --------------------------------------------------------
 
+export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: z.number().optional() })
+export const PropBoundSchema = z.union([z.number(), PropRefSchema])
+
 export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('literal'), value: PropValueSchema }),
   z.object({ kind: z.literal('copy'), from: z.string(), key: z.string() }),
-  z.object({ kind: z.literal('randInt'), min: z.number(), max: z.number() }),
-  z.object({ kind: z.literal('randFloat'), min: z.number(), max: z.number() }),
+  z.object({ kind: z.literal('randInt'), min: PropBoundSchema, max: PropBoundSchema }),
+  z.object({ kind: z.literal('randFloat'), min: PropBoundSchema, max: PropBoundSchema }),
   z.object({ kind: z.literal('increment'), from: z.string(), key: z.string(), by: z.number() }),
   z.object({ kind: z.literal('counter') }),
 ])
@@ -238,6 +243,8 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof RelationOpSchema>, RelationOp>>,
   AssertSync<Exact<z.infer<typeof PatternRelationSchema>, PatternRelation>>,
   AssertSync<Exact<z.infer<typeof PatternGraphSchema>, PatternGraph>>,
+  AssertSync<Exact<z.infer<typeof PropRefSchema>, PropRef>>,
+  AssertSync<Exact<z.infer<typeof PropBoundSchema>, PropBound>>,
   AssertSync<Exact<z.infer<typeof PropExprSchema>, PropExpr>>,
   AssertSync<Exact<z.infer<typeof RhsNodeSchema>, RhsNode>>,
   AssertSync<Exact<z.infer<typeof RhsEdgeSchema>, RhsEdge>>,

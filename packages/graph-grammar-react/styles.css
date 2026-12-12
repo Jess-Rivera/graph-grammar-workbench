@@ -2124,3 +2124,13 @@
 .gg-root .batch-summary tr.first-label td {
   border-top: 1px solid var(--border);
 }
+
+/* randInt / randFloat bound: number, or node prop + constant */
+.gg-root .bound-input {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.gg-root .bound-input .bound-add {
+  width: 52px;
+}
