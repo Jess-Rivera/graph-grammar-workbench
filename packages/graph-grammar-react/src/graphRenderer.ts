@@ -1,6 +1,7 @@
 import type { GNode, GEdge } from 'graph-grammar'
 import { AppState } from './state.ts'
-import { resolveNodeStyle, traceNodeShape, type ResolvedNodeStyle } from './nodePaint.ts'
+import { resolveNodeStyle, traceNodeShape, shapePolygonPoints, type ResolvedNodeStyle } from './nodePaint.ts'
+import { pillDistance, pillReach, tracePill } from './pill.ts'
 import type { NodeStyleResolver } from './nodeStyle.ts'
 import { makeNode, makeEdge } from 'graph-grammar'
 import { findMatches } from 'graph-grammar'
@@ -38,6 +39,16 @@ type Link = LayoutLink & { off?: number }
 // visualisation aid that pushes a chosen set into the background so the rest
 // stands out. Dimming never changes the graph, only how it's painted.
 const DIM_NODE = 0.12
+/** Node label font in the host view (graph units) and the space between the label and the body edge. */
+const NODE_FONT = '10px ui-sans-serif, system-ui'
+const NODE_TEXT_PAD = 4
+
+/** A node body: `round` bodies are circles that grow into pills; others keep a fixed polygon. */
+interface BodyGeom {
+  radius: number
+  halfWidth: number
+  round: boolean
+}
 const DIM_EDGE = 0.05
 
 /** Shallow equality for two label→colour maps (cheap: a handful of labels). */
@@ -676,17 +687,60 @@ export class GraphRenderer {
     }
   }
 
+  /** Label text drawn in a node body, or null when the body shows a glyph or no text. */
+  private bodyText(n: LayoutNode, st: ResolvedNodeStyle): string | null {
+    if (st.glyph || st.text === null) return null
+    return st.text !== undefined ? st.text : n.label
+  }
+
+  private textWidths = new Map<string, number>()
+  private textWidth(text: string): number {
+    let w = this.textWidths.get(text)
+    if (w === undefined) {
+      this.ctx.save()
+      this.ctx.font = NODE_FONT
+      w = this.ctx.measureText(text).width
+      this.ctx.restore()
+      this.textWidths.set(text, w)
+    }
+    return w
+  }
+
+  /** Body geometry: radius, half-width (> radius for a pill) and whether the body is the
+   *  default circle (which grows into a pill) rather than a fixed polygon shape. */
+  private bodyGeom(n: LayoutNode, st: ResolvedNodeStyle): BodyGeom {
+    const radius = st.radius ?? 11
+    const round = shapePolygonPoints(st.shape, 0, 0, 1) === null
+    const text = round ? this.bodyText(n, st) : null
+    const halfWidth = text ? Math.max(radius, this.textWidth(text) / 2 + NODE_TEXT_PAD) : radius
+    return { radius, halfWidth, round }
+  }
+
+  /** Trace the node body grown by `grow` (halo, ring, body). */
+  private traceBody(
+    ctx: CanvasRenderingContext2D,
+    st: ResolvedNodeStyle,
+    x: number,
+    y: number,
+    b: BodyGeom,
+    grow: number,
+  ) {
+    if (b.round) tracePill(ctx, x, y, b.halfWidth + grow, b.radius + grow)
+    else traceNodeShape(ctx, st.shape, x, y, b.radius + grow)
+  }
+
   private nodeAt(sx: number, sy: number): GNode | null {
     const g = this.screenToGraph(sx, sy)
-    const r = 16 / this.transform.k + 6
+    // Same reach as before (about 16 screen px past the centre at low zoom), measured from the body edge.
+    const reach = 16 / this.transform.k + 6
+    const resolve = this.app.nodeStyle
     let best: GNode | null = null
-    let bestD = r * r
+    let bestD = Infinity
     for (const n of this.nodes) {
       if (this.isNodeLabelHidden(n.label)) continue // hidden nodes aren't selectable
-      const dx = (n.x ?? 0) - g.x
-      const dy = (n.y ?? 0) - g.y
-      const d = dx * dx + dy * dy
-      if (d < bestD) {
+      const b = this.bodyGeom(n, this.nodeStyleFor(n, resolve))
+      const d = pillDistance(g.x - (n.x ?? 0), g.y - (n.y ?? 0), b.round ? b.halfWidth : b.radius, b.radius)
+      if (d <= Math.max(0, reach - b.radius) && d < bestD) {
         bestD = d
         best = n
       }
@@ -1198,7 +1252,7 @@ export class GraphRenderer {
       if (gm.curved) ctx.quadraticCurveTo(gm.cx, gm.cy, gm.bx, gm.by)
       else ctx.lineTo(gm.bx, gm.by)
       ctx.stroke()
-      if (l.edge.directed) this.drawArrow(ctx, gm)
+      if (l.edge.directed) this.drawArrow(ctx, gm, l.target)
       if (showEdgeLabels && l.edge.label) {
         // apex of the quadratic (t=0.5): 0.25·A + 0.5·C + 0.25·B (= midpoint when straight)
         const lx = gm.curved ? (gm.ax + 2 * gm.cx + gm.bx) / 4 : (gm.ax + gm.bx) / 2
@@ -1229,7 +1283,7 @@ export class GraphRenderer {
     for (const n of this.nodes) {
       if (this.isNodeLabelHidden(n.label)) continue // switched off in the filter
       const st = this.nodeStyleFor(n, resolve)
-      const radius = st.radius ?? 11
+      const body = this.bodyGeom(n, st)
       const created = highlightOn && hl!.created.has(n.id)
       const selected = this.selectedIds.has(n.id)
       const dimmed = anyDimmed && this.dimmedIds.has(n.id)
@@ -1240,8 +1294,7 @@ export class GraphRenderer {
       // match-preview halo (kept at full opacity so it stays legible) — but not
       // on a dimmed node, which should stay quietly in the background.
       if (showMatch && this.matchedNodes.has(n.id) && !dimmed) {
-        ctx.beginPath()
-        ctx.arc(x, y, radius + 4, 0, Math.PI * 2)
+        this.traceBody(ctx, st, x, y, body, 4)
         ctx.fillStyle = 'rgba(245,159,0,0.28)'
         ctx.fill()
         ctx.lineWidth = 2 / k
@@ -1253,14 +1306,14 @@ export class GraphRenderer {
 
       // optional status ring just outside the node
       if (st.ring) {
-        traceNodeShape(ctx, st.shape, x, y, radius + 3.5)
+        this.traceBody(ctx, st, x, y, body, 3.5)
         ctx.lineWidth = 2.5 / k
         ctx.strokeStyle = st.ring
         ctx.stroke()
       }
 
       // body
-      traceNodeShape(ctx, st.shape, x, y, radius)
+      this.traceBody(ctx, st, x, y, body, 0)
       ctx.fillStyle = st.fill
       ctx.fill()
       ctx.lineWidth = (selected ? 3 : created ? 3 : (st.strokeWidth ?? 1.5)) / k
@@ -1272,12 +1325,11 @@ export class GraphRenderer {
       ctx.textBaseline = 'middle'
       ctx.fillStyle = st.textColor
       if (st.glyph) {
-        ctx.font = `${Math.round(radius * 1.25)}px ui-sans-serif, system-ui`
+        ctx.font = `${Math.round(body.radius * 1.25)}px ui-sans-serif, system-ui`
         ctx.fillText(st.glyph, x, y)
       } else if (drawText && st.text !== null) {
-        const txt = st.text !== undefined ? st.text : n.label.length > 4 ? n.label.slice(0, 4) : n.label
-        ctx.font = '10px ui-sans-serif, system-ui'
-        ctx.fillText(txt, x, y)
+        ctx.font = NODE_FONT
+        ctx.fillText(this.bodyText(n, st) ?? '', x, y)
       }
       ctx.globalAlpha = 1
     }
@@ -1304,6 +1356,7 @@ export class GraphRenderer {
   private drawArrow(
     ctx: CanvasRenderingContext2D,
     gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; curved: boolean },
+    target: LayoutNode,
   ) {
     // Tangent at the target end: for a quadratic that's (end − control), else the
     // straight source→target direction.
@@ -1312,8 +1365,11 @@ export class GraphRenderer {
     const len = Math.hypot(dx, dy) || 1
     const ux = dx / len
     const uy = dy / len
-    const ax = gm.bx - ux * 12
-    const ay = gm.by - uy * 12
+    // tip just outside the target body (a pill is wider along its long axis)
+    const b = this.bodyGeom(target, this.nodeStyleFor(target, this.app.nodeStyle))
+    const edge = (b.round ? pillReach(ux, uy, b.halfWidth, b.radius) : b.radius) + 1
+    const ax = gm.bx - ux * edge
+    const ay = gm.by - uy * edge
     const size = 5 / this.transform.k
     ctx.fillStyle = 'rgba(150,160,175,0.7)'
     ctx.beginPath()
