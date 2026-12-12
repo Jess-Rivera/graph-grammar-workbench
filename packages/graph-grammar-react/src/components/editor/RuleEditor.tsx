@@ -1,4 +1,4 @@
-import { useReducer, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAppEvent } from '../../AppContext.tsx'
 import { ensureLayout, hostLabels, syncMorphism, nodesOf, edgesOf, panelGeom, viewSize, type Sel } from './model.ts'
@@ -6,6 +6,12 @@ import { EditorToolbar } from './EditorToolbar.tsx'
 import { EditorCanvas } from './EditorCanvas.tsx'
 import { Inspector } from './Inspector.tsx'
 import { RuleHeader } from './RuleHeader.tsx'
+import { NodeHighlightContext } from './nodeHighlight.ts'
+
+const INSPECTOR_WIDTH_KEY = 'gg.inspectorWidth'
+const INSPECTOR_MIN_WIDTH = 240
+const clampInspectorWidth = (w: number) =>
+  Math.round(Math.max(INSPECTOR_MIN_WIDTH, Math.min(window.innerWidth * 0.9, w)))
 
 /**
  * The rule authoring view. Composes a toolbar, the dual-panel SVG canvas, and a
@@ -23,6 +29,18 @@ export function RuleEditor() {
   const [sel, setSel] = useState<Sel>(null)
   // bump to re-render after a structural edit (positions, labels, topology)
   const [, commitTick] = useReducer((x: number) => x + 1, 0)
+  // the node an inspector control points at (hover / focus), highlighted on the canvas
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  // inspector width: null = fit the content (the default); a number = the width
+  // dragged from its inner edge, kept across sessions. Double-click the edge to go back to fit.
+  const [inspectorWidth, setInspectorWidth] = useState<number | null>(() => {
+    const saved = Number(localStorage.getItem(INSPECTOR_WIDTH_KEY))
+    return saved > 0 ? clampInspectorWidth(saved) : null
+  })
+  useEffect(() => {
+    if (inspectorWidth === null) localStorage.removeItem(INSPECTOR_WIDTH_KEY)
+    else localStorage.setItem(INSPECTOR_WIDTH_KEY, String(inspectorWidth))
+  }, [inspectorWidth])
 
   if (!rule) {
     return (
@@ -73,43 +91,72 @@ export function RuleEditor() {
         : 'right'
       : 'left'
 
+  // Drag the inspector's inner edge (the one facing the canvas) to resize it.
+  const startInspectorResize = (e: React.PointerEvent) => {
+    e.preventDefault()
+    const startX = e.clientX
+    // when fitting the content, start the drag from the width it has on screen now
+    const panel = (e.currentTarget as HTMLElement).parentElement
+    const startWidth = inspectorWidth ?? panel?.getBoundingClientRect().width ?? 290
+    const direction = dockSide === 'left' ? 1 : -1
+    const move = (ev: PointerEvent) =>
+      setInspectorWidth(clampInspectorWidth(startWidth + direction * (ev.clientX - startX)))
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   return (
-    <div className="rule-editor">
-      <RuleHeader key={rule.id} rule={rule} />
-      <EditorToolbar
-        rule={rule}
-        brush={brush}
-        setBrush={setBrush}
-        newEdgeDirected={newEdgeDirected}
-        setNewEdgeDirected={setNewEdgeDirected}
-      />
-      <div className="editor-body">
-        <EditorCanvas
+    <NodeHighlightContext.Provider value={{ id: highlightId, set: setHighlightId }}>
+      <div className="rule-editor">
+        <RuleHeader key={rule.id} rule={rule} />
+        <EditorToolbar
           rule={rule}
-          sel={sel}
-          setSel={setSel}
           brush={brush}
+          setBrush={setBrush}
           newEdgeDirected={newEdgeDirected}
-          commit={commit}
-          onDelete={deleteSelection}
+          setNewEdgeDirected={setNewEdgeDirected}
         />
-        {sel && (
-          // Dock the inspector on the OPPOSITE side of the element being edited so
-          // it doesn't cover (and block clicks on) the panel you're working in.
-          <div className={'editor-inspector ' + dockSide}>
-            <button className="ei-close icon-btn" title="Close (deselect)" onClick={() => setSel(null)}>
-              <X size={15} />
-            </button>
-            <Inspector
-              key={sel.kind === 'map' ? 'map-' + sel.rhsNodeId : sel.kind + '-' + sel.panel + '-' + sel.id}
-              rule={rule}
-              sel={sel}
-              commit={commit}
-              onDelete={deleteSelection}
-            />
-          </div>
-        )}
+        <div className="editor-body">
+          <EditorCanvas
+            rule={rule}
+            sel={sel}
+            setSel={setSel}
+            brush={brush}
+            newEdgeDirected={newEdgeDirected}
+            commit={commit}
+            onDelete={deleteSelection}
+          />
+          {sel && (
+            // Dock the inspector on the OPPOSITE side of the element being edited so
+            // it doesn't cover (and block clicks on) the panel you're working in.
+            <div
+              className={'editor-inspector ' + dockSide}
+              style={{ width: inspectorWidth ?? 'max-content', minWidth: INSPECTOR_MIN_WIDTH }}
+            >
+              <div
+                className="ei-resize"
+                title="Drag to resize. Double-click to fit the content."
+                onPointerDown={startInspectorResize}
+                onDoubleClick={() => setInspectorWidth(null)}
+              />
+              <button className="ei-close icon-btn" title="Close (deselect)" onClick={() => setSel(null)}>
+                <X size={15} />
+              </button>
+              <Inspector
+                key={sel.kind === 'map' ? 'map-' + sel.rhsNodeId : sel.kind + '-' + sel.panel + '-' + sel.id}
+                rule={rule}
+                sel={sel}
+                commit={commit}
+                onDelete={deleteSelection}
+              />
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </NodeHighlightContext.Provider>
   )
 }

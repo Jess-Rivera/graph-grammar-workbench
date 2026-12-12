@@ -8,6 +8,8 @@ import { useApp } from '../../AppContext.tsx'
 import { useContextMenu } from '../ContextMenu.tsx'
 import { getClip, setClip, hasClip } from '../../clipboard.ts'
 import { flash } from '../../toast.ts'
+import { useNodeHighlight } from './nodeHighlight.ts'
+import { nodeHalfWidth, pillReach, insidePill } from './nodeSize.ts'
 import {
   panelGeom,
   panelIds,
@@ -62,6 +64,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   const drag = useRef<Drag>(null)
   const [, redraw] = useState(0)
   const menu = useContextMenu()
+  const highlight = useNodeHighlight()
 
   const vs = viewSize(rule)
 
@@ -242,6 +245,26 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const g = panelGeom(p)
     return n ? { x: g.x0 + (n.x ?? 0), y: g.y0 + (n.y ?? 0) } : null
   }
+  /** What a node's body shows, and its half-width (a pill when the text is wider than the circle). */
+  const bodyOf = (p: PanelId, n: PatternNode | RhsNode) => {
+    const isWild = isPattern(p) && ((n as PatternNode).wildcard || n.label === '*')
+    // Honour the custom node renderer here too, so authoring reflects how a
+    // node will look in the host graph. Wildcards keep their ∗ glyph. (LHS
+    // state usually lives in predicates, not props, so prop-based styles
+    // may not differentiate pattern nodes , that's expected.)
+    const st = isWild ? null : resolveNodeStyle(n, app.nodeStyle, app.settings.labelColors)
+    // Always keep the label legible while authoring (the editor is a
+    // schematic): reflect the resolver's glyph, but ignore a host-oriented
+    // `text: null`/override so pattern nodes stay identifiable.
+    const text = isWild ? '∗' : (st?.glyph ?? (n.label || '?'))
+    // A custom polygon shape keeps its fixed size; the default circle grows into a pill.
+    const shaped = !!(st && shapePolygonPoints(st.shape, 0, 0, R))
+    return { isWild, st, text, halfWidth: shaped ? R : nodeHalfWidth(text) }
+  }
+  const halfWidthOf = (p: PanelId, id: string) => {
+    const n = nodeById(p, id)
+    return n ? bodyOf(p, n).halfWidth : R
+  }
 
   // client px → content coords (panel-local space, accounting for pan/zoom)
   const toLocal = (clientX: number, clientY: number) => {
@@ -256,7 +279,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       for (const n of nodesOf(rule, panel)) {
         const cx = p.x0 + (n.x ?? 0)
         const cy = p.y0 + (n.y ?? 0)
-        if ((lx - cx) ** 2 + (ly - cy) ** 2 <= (R + 4) ** 2) return { panel, id: n.id }
+        if (insidePill(lx - cx, ly - cy, bodyOf(panel, n).halfWidth, 4)) return { panel, id: n.id }
       }
     }
     return null
@@ -400,7 +423,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       const node = nodeById(d.panel, d.id)
       if (!node) return
       const p = panelGeom(d.panel)
-      node.x = clamp(local.x - p.x0 - d.ox, R, p.w - R)
+      const halfWidth = halfWidthOf(d.panel, d.id)
+      node.x = clamp(local.x - p.x0 - d.ox, halfWidth, p.w - halfWidth)
       node.y = clamp(local.y - p.y0 - d.oy, R, p.h - R)
       redraw((x) => x + 1)
     } else {
@@ -692,8 +716,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
               const ux = (b.x - a.x) / len
               const uy = (b.y - a.y) / len
-              const startTrim = Math.min(R, len / 2 - 1)
-              const endTrim = Math.min(R + 4, len / 2 - 1)
+              const startTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.source)), len / 2 - 1)
+              const endTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.target)) + 4, len / 2 - 1)
               const ax = a.x + ux * startTrim
               const ay = a.y + uy * startTrim
               const bx = b.x - ux * endTrim
@@ -746,22 +770,21 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               const cx = g.x0 + (n.x ?? 0)
               const cy = g.y0 + (n.y ?? 0)
               const pattern = isPattern(panel)
-              const isWild = pattern && ((n as PatternNode).wildcard || n.label === '*')
-              // Honour the custom node renderer here too, so authoring reflects how a
-              // node will look in the host graph. Wildcards keep their ∗ glyph. (LHS
-              // state usually lives in predicates, not props, so prop-based styles
-              // may not differentiate pattern nodes , that's expected.)
-              const st = isWild ? null : resolveNodeStyle(n, app.nodeStyle, app.settings.labelColors)
+              const { st, text: bodyText, halfWidth } = bodyOf(panel, n)
               const color = st ? st.fill : labelColor('*')
               const selected = sel?.kind === 'node' && sel.panel === panel && sel.id === n.id
               const bodyStroke = selected ? '#fff' : st ? st.stroke : darken(color)
               const points = st ? shapePolygonPoints(st.shape, cx, cy, R) : null
               const ringPoints = st?.ring ? shapePolygonPoints(st.shape, cx, cy, R + 3.5) : null
-              const glyph = st?.glyph
-              // Always keep the label legible while authoring (the editor is a
-              // schematic): reflect the resolver's glyph, but ignore a host-oriented
-              // `text: null`/override so pattern nodes stay identifiable.
-              const bodyText = isWild ? '∗' : (glyph ?? (n.label || '?'))
+              const highlighted = highlight.id === n.id
+              /** A pill (or circle, when halfWidth is R) around the centre, grown by `grow`. */
+              const pill = (grow: number) => ({
+                x: cx - halfWidth - grow,
+                y: cy - R - grow,
+                width: 2 * (halfWidth + grow),
+                height: 2 * (R + grow),
+                rx: R + grow,
+              })
               const textFill = st ? st.textColor : textOn(color)
               const inMulti = multi?.panel === panel && multi.ids.has(n.id)
               const badges: string[] = []
@@ -782,12 +805,13 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               }
               return (
                 <g key={'n-' + n.id} className="node-g">
-                  {inMulti && <circle cx={cx} cy={cy} r={R + 3.5} fill="none" stroke="#7b5dcd" strokeWidth={2} />}
+                  {highlighted && <rect {...pill(6)} className="node-highlight" />}
+                  {inMulti && <rect {...pill(3.5)} fill="none" stroke="#7b5dcd" strokeWidth={2} />}
                   {st?.ring &&
                     (ringPoints ? (
                       <polygon points={ringPoints} fill="none" stroke={st.ring} strokeWidth={2.5} />
                     ) : (
-                      <circle cx={cx} cy={cy} r={R + 3.5} fill="none" stroke={st.ring} strokeWidth={2.5} />
+                      <rect {...pill(3.5)} fill="none" stroke={st.ring} strokeWidth={2.5} />
                     ))}
                   {points ? (
                     <polygon
@@ -798,10 +822,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                       className="node-circle"
                     />
                   ) : (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={R}
+                    <rect
+                      {...pill(0)}
                       fill={color}
                       stroke={bodyStroke}
                       strokeWidth={selected ? 3 : 2}
@@ -812,12 +834,29 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                     {bodyText}
                   </text>
                   {badges.length > 0 && (
-                    <text x={cx + R - 2} y={cy - R + 4} className="node-badge">
+                    <text x={cx + halfWidth - 2} y={cy - R + 4} className="node-badge">
                       {badges.join(' ')}
                     </text>
                   )}
-                  <circle cx={cx + R} cy={cy} r={9} className="node-port-hit" data-port={n.id} data-panel={panel} />
-                  <circle cx={cx + R} cy={cy} r={4.5} className="node-port" data-port={n.id} data-panel={panel} />
+                  <text x={cx} y={cy + R + 13} className={highlighted ? 'node-id hl' : 'node-id'} textAnchor="middle">
+                    {n.id.slice(-4)}
+                  </text>
+                  <circle
+                    cx={cx + halfWidth}
+                    cy={cy}
+                    r={9}
+                    className="node-port-hit"
+                    data-port={n.id}
+                    data-panel={panel}
+                  />
+                  <circle
+                    cx={cx + halfWidth}
+                    cy={cy}
+                    r={4.5}
+                    className="node-port"
+                    data-port={n.id}
+                    data-panel={panel}
+                  />
                 </g>
               )
             }),

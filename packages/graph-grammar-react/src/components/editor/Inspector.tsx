@@ -20,6 +20,7 @@ type PropTarget = { setProps?: Record<string, PropExpr> }
 import { coerce } from '../../util.ts'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
+import { NodePicker } from './NodePicker.tsx'
 import { defaultExpr, hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
 
 interface Props {
@@ -171,19 +172,14 @@ function RelationEditor({ rule, nodeId, commit }: { rule: Rule; nodeId: string; 
                 </option>
               ))}
             </select>
-            <select
+            <NodePicker
               className="pred-val"
               title="The other matched LHS node"
-              value={others.some((n) => n.id === rel.b) ? rel.b : ''}
-              onChange={(e) => update(rel, { b: e.target.value })}
-            >
-              <option value="">, other node ,</option>
-              {others.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {(n.label || '?') + ' · ' + n.id.slice(-4)}
-                </option>
-              ))}
-            </select>
+              value={rel.b}
+              placeholder=", other node ,"
+              options={others.map((n) => ({ id: n.id, label: (n.label || '?') + ' · ' + n.id.slice(-4) }))}
+              onChange={(id) => update(rel, { b: id })}
+            />
             <input
               className="pred-key"
               value={rel.bKey}
@@ -279,20 +275,18 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
       </Field>
       {strategy === 'redirectTo' && (
         <Field label="Redirect target (RHS node)">
-          <select
-            value={er?.targetRhsNodeId ?? ''}
-            onChange={(e) => {
-              ensure().targetRhsNodeId = e.target.value || null
+          <NodePicker
+            value={er?.targetRhsNodeId}
+            placeholder=", pick a node ,"
+            options={rule.rhs.nodes.map((n) => ({
+              id: n.id,
+              label: `${n.label || '?'} · ${n.id.slice(-4)} ${n.mapFrom ? '(kept)' : '(new)'}`,
+            }))}
+            onChange={(id) => {
+              ensure().targetRhsNodeId = id
               commit()
             }}
-          >
-            <option value="">, pick a node ,</option>
-            {rule.rhs.nodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.label || '?'} {n.mapFrom ? '(kept)' : '(new)'}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
       )}
       {strategy === 'redirectToAll' && newRhsNodes.length === 0 && (
@@ -476,22 +470,17 @@ function ExprRow({
       )}
       {(expr.kind === 'copy' || expr.kind === 'increment') && (
         <>
-          <select
+          <NodePicker
             className="pred-val"
             title="Copy from this matched LHS node"
-            value={lhsNodes.some((n) => n.id === a.from) ? a.from : ''}
-            onChange={(e) => {
-              a.from = e.target.value
+            value={a.from}
+            placeholder={lhsNodes.length ? ', from node ,' : ', no LHS nodes ,'}
+            options={lhsNodes.map((n) => ({ id: n.id, label: (n.label || '?') + ' · ' + n.id.slice(-4) }))}
+            onChange={(id) => {
+              a.from = id
               commit()
             }}
-          >
-            <option value="">{lhsNodes.length ? ', from node ,' : ', no LHS nodes ,'}</option>
-            {lhsNodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                {(n.label || '?') + ' · ' + n.id.slice(-4)}
-              </option>
-            ))}
-          </select>
+          />
           <input
             className="pred-val"
             placeholder="key"
