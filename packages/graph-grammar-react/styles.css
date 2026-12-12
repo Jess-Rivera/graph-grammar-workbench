@@ -2090,3 +2090,37 @@
 .gg-root .node-picker-option.selected {
   font-weight: 700;
 }
+
+/* batch-run summary under the run stats: avg / min / max per total and label */
+.gg-root .batch-summary {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.gg-root .batch-summary-title {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+.gg-root .batch-summary table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+.gg-root .batch-summary th {
+  font-weight: 500;
+  color: var(--text-faint);
+  text-align: right;
+  padding: 1px 6px;
+}
+.gg-root .batch-summary td {
+  text-align: right;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.gg-root .batch-summary td:first-child {
+  text-align: left;
+  color: var(--text-dim);
+}
+.gg-root .batch-summary tr.first-label td {
+  border-top: 1px solid var(--border);
+}

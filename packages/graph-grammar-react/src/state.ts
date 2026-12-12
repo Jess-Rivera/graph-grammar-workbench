@@ -72,6 +72,8 @@ export interface BatchRunSummary {
   steps: number
   nodes: number
   edges: number
+  /** Node count for each label in this run's final graph. */
+  labelCounts: Record<string, number>
 }
 
 /** Options for a seed-sweep batch run (see {@link AppState.runBatch}). */
@@ -532,6 +534,10 @@ export class AppState {
       steps: r.steps,
       nodes: r.graph.nodes.length,
       edges: r.graph.edges.length,
+      labelCounts: r.graph.nodes.reduce<Record<string, number>>((acc, n) => {
+        acc[n.label] = (acc[n.label] ?? 0) + 1
+        return acc
+      }, {}),
     }))
   }
 
