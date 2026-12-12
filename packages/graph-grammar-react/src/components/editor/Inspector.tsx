@@ -232,7 +232,9 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
   )
 }
 
-function PredicateEditor({ pn, commit }: { pn: PatternNode; commit: () => void }) {
+/** Edits the predicate list of a pattern node OR a pattern edge (both carry
+ *  the same `predicates` array, and the engine checks both when matching). */
+function PredicateEditor({ pn, commit }: { pn: Pick<PatternNode, 'predicates'>; commit: () => void }) {
   pn.predicates = pn.predicates ?? []
   return (
     <div className="pred-list">
@@ -518,16 +520,20 @@ function EdgeInspector({
         </div>
       </Field>
       {isPattern(panel) && (
-        <Field label="Ignore direction when matching">
-          <input
-            type="checkbox"
-            checked={!!(edge as PatternEdge).anyDirection}
-            onChange={(e) => {
-              ;(edge as PatternEdge).anyDirection = e.target.checked
-              commit()
-            }}
-          />
-        </Field>
+        <>
+          <Field label="Ignore direction when matching">
+            <input
+              type="checkbox"
+              checked={!!(edge as PatternEdge).anyDirection}
+              onChange={(e) => {
+                ;(edge as PatternEdge).anyDirection = e.target.checked
+                commit()
+              }}
+            />
+          </Field>
+          <h5>Property predicates</h5>
+          <PredicateEditor pn={edge as PatternEdge} commit={commit} />
+        </>
       )}
       {panel === 'rhs' && (
         <>
