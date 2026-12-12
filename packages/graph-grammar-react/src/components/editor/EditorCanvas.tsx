@@ -41,6 +41,7 @@ interface Props {
 type Drag =
   | { mode: 'move'; panel: PanelId; id: string; ox: number; oy: number }
   | { mode: 'connect'; panel: PanelId; from: string; x: number; y: number }
+  | { mode: 'edgeMap'; panel: PanelId; edgeId: string; x: number; y: number }
   | { mode: 'pan'; startVBx: number; startVBy: number; vx: number; vy: number }
   | null
 
@@ -261,6 +262,52 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const shaped = !!(st && shapePolygonPoints(st.shape, 0, 0, R))
     return { isWild, st, text, halfWidth: shaped ? R : nodeHalfWidth(text) }
   }
+  /** Midpoint of a link, where its port dot sits. */
+  const edgeMid = (p: PanelId, e: { source: string; target: string }) => {
+    const a = nodeCenter(p, e.source)
+    const b = nodeCenter(p, e.target)
+    return a && b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null
+  }
+  /** The link port (LHS or RHS only) nearest the point, within 12 units. */
+  const edgePortAt = (lx: number, ly: number, panel: PanelId) => {
+    let best: string | null = null
+    let bestD = 12 * 12
+    for (const e of edgesOf(rule, panel)) {
+      const m = edgeMid(panel, e)
+      if (!m) continue
+      const d = (m.x - lx) ** 2 + (m.y - ly) ** 2
+      if (d <= bestD) {
+        bestD = d
+        best = e.id
+      }
+    }
+    return best
+  }
+  /** An RHS link may keep an LHS link only when its two ends keep that link's two ends. */
+  const edgeMapValid = (rhsEdge: RhsEdge, lhsEdgeId: string) => {
+    const le = rule.lhs.edges.find((x) => x.id === lhsEdgeId)
+    if (!le) return false
+    const from = (id: string) => rule.rhs.nodes.find((n) => n.id === id)?.mapFrom ?? null
+    const s = from(rhsEdge.source)
+    const t = from(rhsEdge.target)
+    return (s === le.source && t === le.target) || (s === le.target && t === le.source)
+  }
+  /** Map an RHS link onto an LHS link (a drag between their port dots). */
+  const completeEdgeMap = (fromPanel: PanelId, fromId: string, toPanel: PanelId, toId: string) => {
+    const rhsId = fromPanel === 'rhs' ? fromId : toId
+    const lhsId = fromPanel === 'rhs' ? toId : fromId
+    const re = rule.rhs.edges.find((x) => x.id === rhsId)
+    if (!re) return
+    if (!edgeMapValid(re, lhsId)) {
+      flash('Map both end nodes first: the RHS link must join the nodes that keep this LHS link\u2019s ends')
+      return
+    }
+    // one LHS link is kept by at most one RHS link
+    for (const other of rule.rhs.edges) if (other !== re && other.mapFrom === lhsId) other.mapFrom = null
+    re.mapFrom = lhsId
+    setSel({ kind: 'edge', panel: 'rhs', id: rhsId })
+    commit()
+  }
   const halfWidthOf = (p: PanelId, id: string) => {
     const n = nodeById(p, id)
     return n ? bodyOf(p, n).halfWidth : R
@@ -351,6 +398,14 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     try {
       svgRef.current!.setPointerCapture(e.pointerId)
     } catch {}
+    const edgePortEl = target.closest('[data-edge-port]') as SVGElement | null
+    if (edgePortEl) {
+      const panel = edgePortEl.getAttribute('data-panel') as PanelId
+      const id = edgePortEl.getAttribute('data-edge-port')!
+      drag.current = { mode: 'edgeMap', panel, edgeId: id, x: local.x, y: local.y }
+      setSel({ kind: 'edge', panel, id })
+      return
+    }
     if (portEl) {
       const panel = portEl.getAttribute('data-panel') as PanelId
       const id = portEl.getAttribute('data-port')!
@@ -461,6 +516,13 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     }
     const d = drag.current
     drag.current = null
+    if (d?.mode === 'edgeMap') {
+      const other: PanelId = d.panel === 'rhs' ? 'lhs' : 'rhs'
+      const hit = edgePortAt(local.x, local.y, other)
+      if (hit) completeEdgeMap(d.panel, d.edgeId, other, hit)
+      redraw((x) => x + 1)
+      return
+    }
     if (d?.mode === 'connect') {
       const hit = nodeAtLocal(local.x, local.y)
       if (hit && !(hit.panel === d.panel && hit.id === d.from)) {
@@ -738,6 +800,28 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                       {e.label}
                     </text>
                   )}
+                  {(panel === 'lhs' || panel === 'rhs') && (
+                    <>
+                      <circle
+                        cx={(a.x + b.x) / 2}
+                        cy={(a.y + b.y) / 2}
+                        r={8}
+                        className="node-port-hit"
+                        data-edge-port={e.id}
+                        data-panel={panel}
+                      />
+                      <circle
+                        cx={(a.x + b.x) / 2}
+                        cy={(a.y + b.y) / 2}
+                        r={3.5}
+                        className="node-port edge-port"
+                        data-edge-port={e.id}
+                        data-panel={panel}
+                      >
+                        <title>Drag to a link on the other side to keep it (link mapping)</title>
+                      </circle>
+                    </>
+                  )}
                 </g>
               )
             }),
@@ -755,6 +839,30 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               </g>
             )
           })}
+          {rule.rhs.edges.map((re) => {
+            if (!re.mapFrom) return null
+            const le = rule.lhs.edges.find((x) => x.id === re.mapFrom)
+            const a = le && edgeMid('lhs', le)
+            const b = edgeMid('rhs', re)
+            if (!a || !b) return null
+            const ok = edgeMapValid(re, re.mapFrom)
+            return (
+              <line
+                key={'em-' + re.id}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                className={'map-line edge-map' + (ok ? '' : ' bad')}
+              />
+            )
+          })}
+          {d?.mode === 'edgeMap' &&
+            (() => {
+              const e = edgesOf(rule, d.panel).find((x) => x.id === d.edgeId)
+              const m = e && edgeMid(d.panel, e)
+              return m ? <line x1={m.x} y1={m.y} x2={d.x} y2={d.y} className="live-link" /> : null
+            })()}
           {d?.mode === 'connect' &&
             (() => {
               const from = nodeById(d.panel, d.from)

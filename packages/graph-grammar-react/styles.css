@@ -2134,3 +2134,14 @@
 .gg-root .bound-input .bound-add {
   width: 52px;
 }
+
+/* link mapping: port dot at a link's midpoint, and the kept-link line */
+.gg-root .edge-port {
+  opacity: 0.75;
+}
+.gg-root .map-line.edge-map {
+  stroke-dasharray: 2 4;
+}
+.gg-root .map-line.edge-map.bad {
+  stroke: #fa5252;
+}

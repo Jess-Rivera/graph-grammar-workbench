@@ -684,6 +684,17 @@ function EdgeInspector({
               : 'Set on the edge this rule creates.'}
           </div>
           <SetPropsEditor rule={rule} target={edge as RhsEdge} commit={commit} />
+          {(edge as RhsEdge).mapFrom && (
+            <button
+              className="small"
+              onClick={() => {
+                ;(edge as RhsEdge).mapFrom = null
+                commit()
+              }}
+            >
+              Remove link mapping
+            </button>
+          )}
         </>
       )}
       <button className="danger small" onClick={onDelete}>
