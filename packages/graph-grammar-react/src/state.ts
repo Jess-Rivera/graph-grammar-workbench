@@ -1,6 +1,6 @@
 import type { Grammar, Graph, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
-import { cloneGraph } from 'graph-grammar'
+import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
 import { buildExample } from 'graph-grammar/examples'
 import type { NodeStyleResolver } from './nodeStyle.ts'
 import { mergeGrammars, type GrammarModule } from './mergeGrammars.ts'
@@ -8,6 +8,23 @@ import { defaultSettings, clampSettings, parseSettings, serializeSettings, type 
 
 /** localStorage key the view/layout settings persist under. */
 const SETTINGS_KEY = 'graph-grammar.settings'
+/** localStorage key the current grammar autosaves under, restored on the next load. */
+const GRAMMAR_AUTOSAVE_KEY = 'graph-grammar.autosave'
+/** Wait this long after the last edit before writing the autosave (edits fire per keystroke). */
+const AUTOSAVE_DELAY_MS = 400
+
+/** The autosaved grammar, or null if there is none or it no longer validates. */
+function loadStoredGrammar(): Grammar | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(GRAMMAR_AUTOSAVE_KEY)
+    if (!raw) return null
+    const res = safeImportGrammar(raw)
+    return res.ok ? res.grammar : null
+  } catch {
+    return null
+  }
+}
 
 /** Read persisted settings (defaults if none / unavailable / corrupt). Guarded
  *  so a non-browser context — tests, SSR — falls back to defaults silently. */
@@ -160,9 +177,31 @@ export class AppState {
   private listeners = new Map<AppEvent, Set<Listener>>()
 
   constructor(grammar?: Grammar) {
-    this.grammar = grammar ?? bareGrammar()
+    this.grammar = grammar ?? loadStoredGrammar() ?? bareGrammar()
     this.engine = new Engine(this.grammar)
     this.activeRuleId = this.grammar.rules[0]?.id ?? null
+    // Autosave the grammar on every authored change, and once more as the page
+    // goes away (a reload, a Vite full reload, a closed tab), so nothing is lost.
+    for (const ev of ['grammar', 'rules', 'config', 'modules'] as AppEvent[]) this.on(ev, () => this.scheduleAutosave())
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => this.autosaveNow())
+  }
+
+  private autosaveTimer: ReturnType<typeof setTimeout> | null = null
+
+  private scheduleAutosave() {
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
+    this.autosaveTimer = setTimeout(() => this.autosaveNow(), AUTOSAVE_DELAY_MS)
+  }
+
+  /** Write the current grammar to localStorage now (best effort). */
+  autosaveNow() {
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
+    this.autosaveTimer = null
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(GRAMMAR_AUTOSAVE_KEY, exportGrammar(this.grammar))
+    } catch {
+      /* storage full / unavailable , the grammar stays in memory only */
+    }
   }
 
   on(ev: AppEvent, fn: Listener): () => void {
@@ -226,6 +265,7 @@ export class AppState {
 
   /** Announce a tracked, undoable change (no-op while restoring). */
   private commit(label: string) {
+    this.scheduleAutosave()
     if (!this.restoring) this.onCommit?.(label)
   }
 
