@@ -81,9 +81,32 @@ export interface PatternEdge extends GEdge {
   anyDirection?: boolean
 }
 
+/**
+ * Cross-node relation ops. `within` / `beyond` compare the absolute
+ * difference |A − B| to `value`; the others compare A to (B + `value`).
+ * `eq` / `neq` with no `value` also work on non-numeric props (strict equality).
+ */
+export type RelationOp = 'within' | 'beyond' | 'eq' | 'neq' | 'lt' | 'lte' | 'gt' | 'gte'
+
+/**
+ * A check between two matched pattern nodes, evaluated once every node in the
+ * pattern is bound: "prop `aKey` of node `a` <op> prop `bKey` of node `b`
+ * (+ `value`)". A relation that names a node not in the pattern is ignored.
+ */
+export interface PatternRelation {
+  a: string
+  aKey: string
+  op: RelationOp
+  b: string
+  bKey: string
+  value?: number
+}
+
 export interface PatternGraph {
   nodes: PatternNode[]
   edges: PatternEdge[]
+  /** Optional cross-node property relations (see PatternRelation). */
+  relations?: PatternRelation[]
 }
 
 // ---------------------------------------------------------------------------

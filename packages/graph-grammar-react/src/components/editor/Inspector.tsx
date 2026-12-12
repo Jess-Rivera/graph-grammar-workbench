@@ -8,6 +8,8 @@ import type {
   RhsEdge,
   PropExpr,
   PredicateOp,
+  PatternRelation,
+  RelationOp,
   EmbeddingRule,
   EmbeddingStrategy,
 } from 'graph-grammar'
@@ -28,6 +30,7 @@ interface Props {
 }
 
 const OPS: PredicateOp[] = ['exists', 'absent', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'regex', 'in']
+const RELATION_OPS: RelationOp[] = ['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte']
 const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
 
 export function Inspector({ rule, sel, commit, onDelete }: Props) {
@@ -85,6 +88,7 @@ function NodeInspector({
       {isPattern(panel) ? (
         <>
           <LhsExtras pn={node as PatternNode} commit={commit} />
+          {panel === 'lhs' && <RelationEditor rule={rule} nodeId={id} commit={commit} />}
           {/* Embedding (what happens to a deleted node's edges) only applies to
                 the LHS , NAC nodes are never deleted/mapped, they only forbid. */}
           {panel === 'lhs' && !rule.rhs.nodes.some((n) => n.mapFrom === id) && (
@@ -127,6 +131,96 @@ function LhsExtras({ pn, commit }: { pn: PatternNode; commit: () => void }) {
       </Field>
       <h5>Property predicates</h5>
       <PredicateEditor pn={pn} commit={commit} />
+    </>
+  )
+}
+
+/**
+ * Cross-node relations whose first node is this LHS node: "this.key <op>
+ * other.key (+ value)". Stored on the rule's LHS pattern; the matcher checks
+ * them once every LHS node is bound.
+ */
+function RelationEditor({ rule, nodeId, commit }: { rule: Rule; nodeId: string; commit: () => void }) {
+  const others = rule.lhs.nodes.filter((n) => n.id !== nodeId)
+  const all = rule.lhs.relations ?? []
+  const mine = all.filter((r) => r.a === nodeId)
+  const update = (rel: PatternRelation, patch: Partial<PatternRelation>) => {
+    Object.assign(rel, patch)
+    commit()
+  }
+  return (
+    <>
+      <h5>Relations to other LHS nodes</h5>
+      <div className="insp-note">
+        within / beyond: |this − other| ≤ / &gt; value. Others: this vs other + value. Blank value with eq / neq
+        compares any props.
+      </div>
+      <div className="pred-list">
+        {mine.map((rel, i) => (
+          <div className="pred-row" key={i}>
+            <input
+              className="pred-key"
+              value={rel.aKey}
+              placeholder="this key"
+              onChange={(e) => update(rel, { aKey: e.target.value })}
+            />
+            <select value={rel.op} onChange={(e) => update(rel, { op: e.target.value as RelationOp })}>
+              {RELATION_OPS.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+            <select
+              className="pred-val"
+              title="The other matched LHS node"
+              value={others.some((n) => n.id === rel.b) ? rel.b : ''}
+              onChange={(e) => update(rel, { b: e.target.value })}
+            >
+              <option value="">, other node ,</option>
+              {others.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {(n.label || '?') + ' · ' + n.id.slice(-4)}
+                </option>
+              ))}
+            </select>
+            <input
+              className="pred-key"
+              value={rel.bKey}
+              placeholder="other key"
+              onChange={(e) => update(rel, { bKey: e.target.value })}
+            />
+            <input
+              className="pred-val"
+              type="number"
+              value={rel.value ?? ''}
+              placeholder="value"
+              onChange={(e) => update(rel, { value: e.target.value === '' ? undefined : Number(e.target.value) })}
+            />
+            <button
+              className="icon-btn"
+              onClick={() => {
+                all.splice(all.indexOf(rel), 1)
+                if (all.length === 0) delete rule.lhs.relations
+                commit()
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+        <button
+          className="small"
+          disabled={others.length === 0}
+          onClick={() => {
+            rule.lhs.relations = all
+            all.push({ a: nodeId, aKey: '', op: 'within', b: others[0]?.id ?? '', bKey: '', value: 0 })
+            commit()
+          }}
+        >
+          <Plus size={13} /> relation
+        </button>
+      </div>
     </>
   )
 }

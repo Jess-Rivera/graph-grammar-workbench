@@ -1,4 +1,14 @@
-import type { PatternGraph, PatternNode, PatternEdge, PropPredicate, Props, GNode, GEdge, Match } from './types.ts'
+import type {
+  PatternGraph,
+  PatternNode,
+  PatternEdge,
+  PatternRelation,
+  PropPredicate,
+  Props,
+  GNode,
+  GEdge,
+  Match,
+} from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
 
@@ -62,6 +72,35 @@ function isWildLabel(pn: PatternNode): boolean {
   return !!pn.wildcard || pn.label === '*' || pn.label === ''
 }
 
+/** Evaluate a cross-node relation on two bound host nodes' props. */
+export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation): boolean {
+  const a = aProps[r.aKey]
+  const b = bProps[r.bKey]
+  const offset = r.value ?? 0
+  if ((r.op === 'eq' || r.op === 'neq') && r.value === undefined) return (a === b) === (r.op === 'eq')
+  if (typeof a !== 'number' || typeof b !== 'number') return false
+  switch (r.op) {
+    case 'within':
+      return Math.abs(a - b) <= offset
+    case 'beyond':
+      return Math.abs(a - b) > offset
+    case 'eq':
+      return a === b + offset
+    case 'neq':
+      return a !== b + offset
+    case 'lt':
+      return a < b + offset
+    case 'lte':
+      return a <= b + offset
+    case 'gt':
+      return a > b + offset
+    case 'gte':
+      return a >= b + offset
+    default:
+      return false
+  }
+}
+
 function nodeMatches(pn: PatternNode, hn: GNode): boolean {
   if (!isWildLabel(pn) && pn.label !== hn.label) return false
   const preds = pn.predicates
@@ -111,11 +150,19 @@ interface BackEdge {
   thisIsSource: boolean
 }
 
+interface CompiledRelation {
+  ai: number
+  bi: number
+  rel: PatternRelation
+}
+
 interface CompiledPattern {
   order: PatternNode[]
   backEdges: BackEdge[][]
   patEdgeIndex: Map<string, number>
   edgeCount: number
+  /** Relations whose two nodes are both in the pattern, as binding positions. */
+  relations: CompiledRelation[]
 }
 
 /**
@@ -172,7 +219,13 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
       if (otherIdx < i) backEdges[i].push({ pe: e, otherIdx, thisIsSource: e.source === n.id })
     }
   }
-  return { order, backEdges, patEdgeIndex, edgeCount: pat.edges.length }
+  const relations: CompiledRelation[] = []
+  for (const rel of pat.relations ?? []) {
+    const ai = indexOf.get(rel.a)
+    const bi = indexOf.get(rel.b)
+    if (ai !== undefined && bi !== undefined) relations.push({ ai, bi, rel })
+  }
+  return { order, backEdges, patEdgeIndex, edgeCount: pat.edges.length, relations }
 }
 
 export interface MatchOptions {
@@ -292,9 +345,18 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
     return pn.exactDegree == null || host.degree(hid) === pn.exactDegree
   }
 
+  // Cross-node relations need every node bound, so they gate the full match.
+  function relationsOk(): boolean {
+    for (const { ai, bi, rel } of cp.relations) {
+      if (!evalRelation(host.nodes.get(boundHost[ai]!)!.props, host.nodes.get(boundHost[bi]!)!.props, rel)) return false
+    }
+    return true
+  }
+
   function recurse(pi: number): boolean {
     if (limit && results.length >= limit) return true
     if (pi === P) {
+      if (!relationsOk()) return false
       const nodeMap: Record<string, string> = {}
       for (let i = 0; i < P; i++) nodeMap[cp.order[i].id] = boundHost[i]!
       const edgeMap: Record<string, string> = {}

@@ -22,6 +22,8 @@ import type {
   PropPredicate,
   PatternNode,
   PatternEdge,
+  RelationOp,
+  PatternRelation,
   PatternGraph,
   RhsNode,
   RhsEdge,
@@ -110,9 +112,21 @@ export const PatternEdgeSchema = GEdgeSchema.extend({
   anyDirection: z.boolean().optional(),
 })
 
+export const RelationOpSchema = z.enum(['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte'])
+
+export const PatternRelationSchema = z.object({
+  a: z.string(),
+  aKey: z.string(),
+  op: RelationOpSchema,
+  b: z.string(),
+  bKey: z.string(),
+  value: z.number().optional(),
+})
+
 export const PatternGraphSchema = z.object({
   nodes: z.array(PatternNodeSchema),
   edges: z.array(PatternEdgeSchema),
+  relations: z.array(PatternRelationSchema).optional(),
 })
 
 // --- RHS replacement --------------------------------------------------------
@@ -221,6 +235,8 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof PropPredicateSchema>, PropPredicate>>,
   AssertSync<Exact<z.infer<typeof PatternNodeSchema>, PatternNode>>,
   AssertSync<Exact<z.infer<typeof PatternEdgeSchema>, PatternEdge>>,
+  AssertSync<Exact<z.infer<typeof RelationOpSchema>, RelationOp>>,
+  AssertSync<Exact<z.infer<typeof PatternRelationSchema>, PatternRelation>>,
   AssertSync<Exact<z.infer<typeof PatternGraphSchema>, PatternGraph>>,
   AssertSync<Exact<z.infer<typeof PropExprSchema>, PropExpr>>,
   AssertSync<Exact<z.infer<typeof RhsNodeSchema>, RhsNode>>,
