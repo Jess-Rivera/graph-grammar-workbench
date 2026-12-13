@@ -1,6 +1,6 @@
 # Handoff: graph-grammar-workbench fork
 
-Last updated: 2026-12-13, second session (Claude Code, home). Rewrite this file each session; do not append.
+Last updated: 2026-12-13, third session (Claude Code, home). Rewrite this file each session; do not append.
 
 ## What this repo is for
 
@@ -16,6 +16,7 @@ Last updated: 2026-12-13, second session (Claude Code, home). Rewrite this file 
 - Live mirror: while the dev server runs, the page writes `working/live.grammar.json` (rules, axiom, globals) and `working/live.graph.json` (the graph on screen plus the run's global values). Read these to see Jess's workspace. They are gitignored.
 - Do not open the page in a plain fresh browser: it posts a blank grammar over the mirror. To check UI safely, use Playwright with Edge (`chromium.launch({ channel: 'msedge' })`; the bundled Chromium is not downloaded) and block the mirror with `page.route('**/__mirror/**', r => r.abort())`.
 - A refresh of Jess's tab is safe: the grammar autosaves to localStorage, also on page unload. Ask for one when a change does not show (it happened with the globals grip).
+- Jess checks layout and visual changes in the live tab (hot reload). Do not run headless sims or Playwright to tune them; run typecheck and tests, then hand off.
 - Run Prettier on single files, not folders: on folders it rewrites CRLF line endings in files nobody edited.
 
 ## What Jess is building
@@ -23,10 +24,11 @@ Last updated: 2026-12-13, second session (Claude Code, home). Rewrite this file 
 - A base rule set shared by every gym map, plus signature (modifier) rules per map on top. Modules (several grammars loaded at once) are the likely way to layer them.
 - Plan: this tool generates map structure only (nodes, links, the props that steer growth). A later "phase 2" takes the finished map and computes values such as danger averages over neighbours. So no multi-node math (`calc` / avg) here for now.
 - Current experiment, `cyclic-base` (live mirror): the axiom is Start, two routes, Tip (a loop). Strategy `priority`.
-  - R0.0 Set Path Globals (priority 1000) splits the routes (`Path`/`pathPos`, `nPath`/`npathPos`) and rolls `pathLen = randInt(pathMin, pathMax)` and `npathLen = randInt(pathMax + npathMinAdj, pathMax + npathMaxAdj)`.
-  - R1.1 Grow Path (w2) while `pathPos lt pathLen`. R1.3 Grow ¬Path (w4) while `npathPos lt npathLen`. R1.2 Stop Path (w1) turns Tip into Gym when `pathPos gt pathMin` and `npathPos gt pathPos`. All three at priority 999.
-  - Globals: `pathMin` 7, `pathMax` 10, `npathMinAdj` 1, `npathMaxAdj` 5 (protected); `pathLen`, `npathLen` (writable).
-  - Noticed, not raised yet: Stop still checks `gt pathMin`, not `pathLen`, so it can fire before Path reaches its rolled length, and the 2:1 weights still shape the length. Jess may be mid-change.
+  - R0.0 Set Path Globals (p1000) splits the routes (`Path`/`pathPos`, `nPath`/`npathPos`) and rolls `pathLen = randInt(pathMin, pathMax)` and `npathLen = randInt(pathMax + npathMinAdj, pathMax + npathMaxAdj)`.
+  - R1.1 Grow Path and R1.2 Grow nPath (w1, p999) have no predicates now; their max apps are the globals `pathLen` / `npathLen`. R1.3 Stop Path → Gym (p998, no predicates) caps the loop once both grow rules are spent (a lower tier only runs when the higher one has no match).
+  - R2.1 / R2.2 Dead End Start (p900) hang `branchDead` leaves off Path / nPath, max apps `pathLen` / `npathLen`, predicate `pathBranchCount lte pathBranchMax`.
+  - Globals: `pathMin` 6, `pathMax` 8, `npathMinAdj` 1, `npathMaxAdj` 3, `pathBranchMax` 2, `npathBranchMax` 2 (protected); `pathLen`, `npathLen` (writable).
+  - Raised with Jess (2026-12-13), not fixed: the grow caps count firings, and R0.0 already makes the first node of each route, so a route ends at `pathLen + 1` nodes (a run with `pathLen` 8 had Path 1..9). Also `lte pathBranchMax` lets a node take max + 1 branches.
 - The spine-first set (Extend, Seal, Branch Sprout, 2:2 Loop) is saved as `working/spine-base.grammar.json`.
 - Goal: maps that are "thoroughly interesting". Ideas on the table: rules that rewrite links (not only add leaves), loop themes (lock and key, long way vs gauntlet, one-way valve, nested loop), variable-length wrong turns, loop backs near `branchHome`.
 
@@ -48,6 +50,9 @@ Last updated: 2026-12-13, second session (Claude Code, home). Rewrite this file 
   - "◆ Set globals" button beside "+ NAC" in the rule editor opens the rule-level inspector (it was unreachable before).
   - Batch results: stats box (counts, label chips) plus the avg/min/max table in one box, then the run selector, seed line and chips. The rail's stats box hides while a batch is loaded.
   - Globals panel rows reorder by dragging the grip.
+
+- 2026-12-13 (46ee961): label pulls for the force layout. Layout settings: per-label angle (0 right, 90 up) set with a dial, plus a pull strength slider (default 10). A pulled node gets a constant push along its angle and loses the centring force on the axes it moves on. Saved in workbench settings, not the grammar.
+- 2026-12-13 (385de70): a rule's max apps takes a number or a global (`Offset`). Read live when the rule is considered; 0 is unlimited, a missing global blocks the rule. Covered by the warning chip and global rename. The Rust port still expects a number.
 
 ## Open
 
