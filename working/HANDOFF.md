@@ -29,7 +29,7 @@ Last updated: 2026-12-13 (Claude Code, home). Rewrite this file each session; do
 - A Graph view prop edit changes only the live graph. Use "Pin as start" to make it the axiom.
 - Under `random` strategy, priorities do nothing.
 
-## Fork features added this session (not committed yet)
+## Fork features added 2026-12-13 (commit 79577d8)
 
 - New edges in the rule editor default to undirected.
 - The live mirror (`apps/web/vite.config.ts` plugin plus `apps/web/src/main.tsx`).
@@ -38,4 +38,3 @@ Last updated: 2026-12-13 (Claude Code, home). Rewrite this file each session; do
 ## Open
 
 - Module override rule for globals (now the first module wins on a name clash). Jess: "deal with that later".
-- Commit the work above (Jess decides one commit or one per feature).
