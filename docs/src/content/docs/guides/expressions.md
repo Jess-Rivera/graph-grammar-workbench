@@ -3,6 +3,8 @@ title: Expressions and path links
 description: Arithmetic over matched nodes and globals, rule conditions, and links that span any number of nodes.
 ---
 
+Rules now keep their logic in two text boxes; see [Rule text](/guides/rule-text/). This page covers the value boxes that still take `=` expressions (max apps, path link bounds, link predicates) and path links.
+
 Expressions are small formulas over the matched nodes' props and the grammar globals. They sharpen _when_ a rule matches and _what values_ it writes. They cannot loop, branch or read nodes outside the match (apart from `dist`, which counts steps). Values for the whole finished map belong in a later pass, not in rules.
 
 ## Where you can type one

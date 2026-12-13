@@ -1,6 +1,7 @@
 import type { GlobalVar, Offset, PatternGraph, PropBound, PropExpr, PropPredicate, Rule } from 'graph-grammar'
 import { exprNames, isGapRef, isGlobalRef, offsetGlobal } from 'graph-grammar'
 import { renameGlobalInExprs, ruleExprSites } from './ruleExprs.ts'
+import { renameGlobalInTexts } from './ruleText.ts'
 
 // ============================================================================
 // Where a rule uses grammar globals, for the editor: the rule-list warning chip
@@ -120,6 +121,7 @@ export function renameGlobalInRule(rule: Rule, from: string, to: string): void {
       renameInOffset(e.path?.max, from, to)
     }
   renameGlobalInExprs(rule, from, to)
+  renameGlobalInTexts(rule, from, to)
   if (rule.setGlobals && from in rule.setGlobals) {
     rule.setGlobals[to] = rule.setGlobals[from]
     delete rule.setGlobals[from]

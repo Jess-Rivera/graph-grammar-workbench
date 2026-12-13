@@ -13,6 +13,7 @@ import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
 import { isExprRef, isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
 import { evalExprSrc, exprNames, patternRefs, truthy, type ExprScope } from './expr.ts'
+import { checkSources } from './script.ts'
 
 // ============================================================================
 // Subgraph matching.
@@ -275,7 +276,8 @@ interface CompiledPattern {
   refIndex: Map<string, number>
   /** Predicates that read other nodes, checked on the full match. */
   deferred: DeferredPredicate[]
-  conditions: string[]
+  /** Conditions and check lines, by the binding position after which all their nodes are bound. */
+  checksAt: string[][]
 }
 
 /**
@@ -356,7 +358,19 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
   order.forEach((n, idx) => {
     for (const pred of n.predicates ?? []) if (readsOtherNodes(pred)) deferred.push({ idx, pred })
   })
-  const conditions = (pat.conditions ?? []).filter((c) => c.trim() !== '')
+  // Each condition or check line runs as soon as every node it names is
+  // bound, so a check on one node prunes as early as a predicate would. A line
+  // naming a node that is not in the pattern waits for the end (and fails).
+  const checksAt: string[][] = order.map(() => [])
+  const last = order.length - 1
+  for (const src of [...(pat.conditions ?? []).filter((c) => c.trim() !== ''), ...checkSources(pat.checks)]) {
+    let at = 0
+    for (const ref of exprNames(src).refs) {
+      const idx = refIndex.get(ref)
+      at = Math.max(at, idx === undefined ? last : idx)
+    }
+    if (last >= 0) checksAt[at].push(src)
+  }
   return {
     order,
     backEdges,
@@ -366,7 +380,7 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
     pathChecks,
     refIndex,
     deferred,
-    conditions,
+    checksAt,
   }
 }
 
@@ -515,6 +529,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
       },
       hostId: hostIdOf,
       dist: (a, b, via) => hostDist(host, a, b, { via }),
+      degree: (id) => host.degree(id),
     }
   }
 
@@ -529,10 +544,15 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
       const props = host.nodes.get(boundHost[idx]!)!.props
       if (!evalPredicate(props, pred, globals, scopeFor(idx))) return false
     }
-    if (cp.conditions.length) {
-      const scope = scopeFor(undefined)
-      for (const c of cp.conditions) if (!truthy(evalExprSrc(c, scope))) return false
-    }
+    return true
+  }
+
+  /** Conditions and check lines whose nodes are all bound once position `pi` is. */
+  function checksOk(pi: number): boolean {
+    const list = cp.checksAt[pi]
+    if (!list.length) return true
+    const scope = scopeFor(undefined)
+    for (const c of list) if (!truthy(evalExprSrc(c, scope))) return false
     return true
   }
 
@@ -561,6 +581,10 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
       if (sat === null) continue
       if (cp.pathChecks[pi].length && !pathsOk(pi, hid)) continue
       boundHost[pi] = hid
+      if (!checksOk(pi)) {
+        boundHost[pi] = null
+        continue
+      }
       usedHost.add(hid)
       for (let k = 0; k < back.length; k++) edgeBindings[cp.patEdgeIndex.get(back[k].pe.id)!] = sat[k]
       const done = recurse(pi + 1)

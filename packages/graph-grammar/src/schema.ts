@@ -114,6 +114,7 @@ export const PatternNodeSchema = z
     predicates: z.array(PropPredicateSchema).optional(),
     exactDegree: z.number().nullable().optional(),
     ref: z.string().optional(),
+    refAuto: z.boolean().optional(),
   })
   .catchall(z.unknown())
 
@@ -140,6 +141,7 @@ export const PatternGraphSchema = z.object({
   edges: z.array(PatternEdgeSchema),
   relations: z.array(PatternRelationSchema).optional(),
   conditions: z.array(z.string()).optional(),
+  checks: z.string().optional(),
 })
 
 // --- RHS replacement --------------------------------------------------------
@@ -170,6 +172,8 @@ export const RhsNodeSchema = z
     ...NodeShape,
     mapFrom: z.string().nullable().optional(),
     setProps: z.record(z.string(), PropExprSchema).optional(),
+    ref: z.string().optional(),
+    refAuto: z.boolean().optional(),
   })
   .catchall(z.unknown())
 
@@ -217,6 +221,9 @@ export const RuleSchema = z.object({
   embedding: z.array(EmbeddingRuleSchema),
   nac: z.array(PatternGraphSchema).optional(),
   setGlobals: z.record(z.string(), PropExprSchema).optional(),
+  script: z.string().optional(),
+  refSeq: z.record(z.string(), z.number()).optional(),
+  panelPos: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).optional(),
   description: z.string().optional(),
   color: z.string().optional(),
   group: z.string().optional(),

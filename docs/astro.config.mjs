@@ -103,6 +103,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Authoring rules', slug: 'guides/authoring-rules' },
+            { label: 'Rule text', slug: 'guides/rule-text' },
             { label: 'Expressions and path links', slug: 'guides/expressions' },
             { label: 'Application strategies', slug: 'guides/strategies' },
             { label: 'Serialization & validation', slug: 'guides/serialization' },

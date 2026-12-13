@@ -9,6 +9,8 @@ import { useContextMenu } from '../ContextMenu.tsx'
 import { getClip, setClip, hasClip } from '../../clipboard.ts'
 import { flash } from '../../toast.ts'
 import { useNodeHighlight } from './nodeHighlight.ts'
+import { displayName } from '../../ruleText.ts'
+import { RuleTextBox } from './RuleTextPanel.tsx'
 import { nodeHalfWidth, pillReach, insidePill } from './nodeSize.ts'
 import {
   panelGeom,
@@ -26,6 +28,10 @@ import {
   nacIndex,
   type PanelId,
   type Sel,
+  setPanelPos,
+  setTextSize,
+  textBoxGeom,
+  textHeight,
 } from './model.ts'
 
 interface Props {
@@ -95,14 +101,14 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   const copySel = (): boolean => {
     const m = multiRef.current
     if (!m || m.ids.size === 0) return false
-    const g = panelGeom(m.panel)
+    const g = panelGeom(rule, m.panel)
     const arr = nodesOf(rule, m.panel)
     const nodes = [...m.ids].map((id) => arr.find((n) => n.id === id)).filter(Boolean) as (PatternNode | RhsNode)[]
     if (!nodes.length) return false
     let cx = 0
     let cy = 0
     for (const n of nodes) {
-      cx += g.x0 + (n.x ?? 0)
+      cx += g.ox + (n.x ?? 0)
       cy += g.y0 + (n.y ?? 0)
     }
     cx /= nodes.length
@@ -117,7 +123,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
         id: n.id,
         label: n.label,
         props: { ...n.props },
-        dx: g.x0 + (n.x ?? 0) - cx,
+        dx: g.ox + (n.x ?? 0) - cx,
         dy: g.y0 + (n.y ?? 0) - cy,
         extra: structuredClone(n),
       })),
@@ -131,7 +137,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const c = getClip()
     if (!c || !c.nodes.length) return
     const panel = panelAt(rule, lastLocal.current.x, lastLocal.current.y) ?? (c.kind === 'rhs' ? 'rhs' : 'lhs')
-    const g = panelGeom(panel)
+    const g = panelGeom(rule, panel)
     const arr = nodesOf(rule, panel)
     const edges = edgesOf(rule, panel)
     const tx = lastLocal.current.x
@@ -140,7 +146,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const newIds = new Set<string>()
     for (const cn of c.nodes) {
       const id = uid(panel === 'rhs' ? 'r' : 'l')
-      const x = clamp(tx + cn.dx - g.x0, R, g.w - R)
+      const x = clamp(tx + cn.dx - g.ox, g.x0 - g.ox + R, g.x0 - g.ox + g.w - R)
       const y = clamp(ty + cn.dy - g.y0, R, g.h - R)
       const base: any = cn.extra ? structuredClone(cn.extra) : { label: cn.label, props: { ...cn.props } }
       base.id = id
@@ -197,10 +203,54 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   /** Remove the NAC behind a panel id, clearing any selection into it. */
   const deleteNac = (panel: PanelId) => {
     if (!isNac(panel) || !rule.nac) return
-    rule.nac.splice(nacIndex(panel), 1)
+    const gone = nacIndex(panel)
+    rule.nac.splice(gone, 1)
     if (rule.nac.length === 0) delete rule.nac
+    // later NACs move down one index; their saved spots go with them
+    if (rule.panelPos) {
+      const pos = rule.panelPos
+      const next: Record<string, { x: number; y: number }> = {}
+      for (const [k, v] of Object.entries(pos)) {
+        if (!k.startsWith('nac:')) next[k] = v
+        else if (Number(k.slice(4)) < gone) next[k] = v
+        else if (Number(k.slice(4)) > gone) next[`nac:${Number(k.slice(4)) - 1}`] = v
+      }
+      rule.panelPos = next
+    }
     setSel(null)
     setMulti(null)
+    commit()
+  }
+
+  // Drag a panel's title row to move the panel and its text box together.
+  // Double-click the row to put the panel back in its default spot.
+  const startPanelMove = (e: React.PointerEvent, panel: PanelId) => {
+    e.stopPropagation()
+    e.preventDefault()
+    const g = panelGeom(rule, panel)
+    const start = toLocal(e.clientX, e.clientY)
+    const origin = { x: g.ox, y: g.y0 }
+    let moved = false
+    const onMove = (ev: PointerEvent) => {
+      const at = toLocal(ev.clientX, ev.clientY)
+      setPanelPos(rule, panel, origin.x + at.x - start.x, origin.y + at.y - start.y)
+      moved = true
+      redraw((x) => x + 1)
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', up)
+      if (moved) commit()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', up)
+  }
+
+  const resetPanelPos = (e: React.MouseEvent, panel: PanelId) => {
+    e.stopPropagation()
+    if (!rule.panelPos?.[panel]) return
+    delete rule.panelPos[panel]
+    if (!Object.keys(rule.panelPos).length) delete rule.panelPos
     commit()
   }
 
@@ -245,8 +295,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   const nodeById = (p: PanelId, id: string) => nodesOf(rule, p).find((n) => n.id === id)
   const nodeCenter = (p: PanelId, id: string) => {
     const n = nodeById(p, id)
-    const g = panelGeom(p)
-    return n ? { x: g.x0 + (n.x ?? 0), y: g.y0 + (n.y ?? 0) } : null
+    const g = panelGeom(rule, p)
+    return n ? { x: g.ox + (n.x ?? 0), y: g.y0 + (n.y ?? 0) } : null
   }
   /** What a node's body shows, and its half-width (a pill when the text is wider than the circle). */
   const bodyOf = (p: PanelId, n: PatternNode | RhsNode) => {
@@ -324,9 +374,9 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
 
   const nodeAtLocal = (lx: number, ly: number): { panel: PanelId; id: string } | null => {
     for (const panel of panelIds(rule)) {
-      const p = panelGeom(panel)
+      const p = panelGeom(rule, panel)
       for (const n of nodesOf(rule, panel)) {
-        const cx = p.x0 + (n.x ?? 0)
+        const cx = p.ox + (n.x ?? 0)
         const cy = p.y0 + (n.y ?? 0)
         if (insidePill(lx - cx, ly - cy, bodyOf(panel, n).halfWidth, 4)) return { panel, id: n.id }
       }
@@ -356,8 +406,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   // ---- mutations ----
   const createNode = (panel: PanelId, x: number, y: number): string => {
     const id = uid(panel === 'rhs' ? 'r' : isNac(panel) ? 'x' : 'l')
-    const g = panelGeom(panel)
-    const cx = clamp(x, R, g.w - R)
+    const g = panelGeom(rule, panel)
+    const cx = clamp(x, g.x0 - g.ox + R, g.x0 - g.ox + g.w - R)
     const cy = clamp(y, R, g.h - R)
     if (panel === 'rhs') rule.rhs.nodes.push({ id, label: brush, props: {}, x: cx, y: cy, mapFrom: null })
     else (nodesOf(rule, panel) as PatternNode[]).push({ id, label: brush, props: {}, x: cx, y: cy })
@@ -418,8 +468,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const hitNode = nodeAtLocal(local.x, local.y)
     if (hitNode) {
       const node = nodeById(hitNode.panel, hitNode.id)!
-      const g = panelGeom(hitNode.panel)
-      const px = g.x0 + (node.x ?? 0)
+      const g = panelGeom(rule, hitNode.panel)
+      const px = g.ox + (node.x ?? 0)
       const py = g.y0 + (node.y ?? 0)
       if (e.shiftKey) {
         drag.current = { mode: 'connect', panel: hitNode.panel, from: hitNode.id, x: local.x, y: local.y }
@@ -479,9 +529,9 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     if (d.mode === 'move') {
       const node = nodeById(d.panel, d.id)
       if (!node) return
-      const p = panelGeom(d.panel)
+      const p = panelGeom(rule, d.panel)
       const halfWidth = halfWidthOf(d.panel, d.id)
-      node.x = clamp(local.x - p.x0 - d.ox, halfWidth, p.w - halfWidth)
+      node.x = clamp(local.x - p.ox - d.ox, p.x0 - p.ox + halfWidth, p.x0 - p.ox + p.w - halfWidth)
       node.y = clamp(local.y - p.y0 - d.oy, R, p.h - R)
       redraw((x) => x + 1)
     } else {
@@ -504,10 +554,10 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       const x1 = Math.max(m.x0, m.x1)
       const y0 = Math.min(m.y0, m.y1)
       const y1 = Math.max(m.y0, m.y1)
-      const g = panelGeom(m.panel)
+      const g = panelGeom(rule, m.panel)
       const ids = new Set<string>()
       for (const n of nodesOf(rule, m.panel)) {
-        const cx = g.x0 + (n.x ?? 0)
+        const cx = g.ox + (n.x ?? 0)
         const cy = g.y0 + (n.y ?? 0)
         if (cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1) ids.add(n.id)
       }
@@ -532,8 +582,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       } else if (!hit) {
         const panel = panelAt(rule, local.x, local.y)
         if (panel) {
-          const g = panelGeom(panel)
-          const newId = createNode(panel, local.x - g.x0, local.y - g.y0)
+          const g = panelGeom(rule, panel)
+          const newId = createNode(panel, local.x - g.ox, local.y - g.y0)
           completeConnect(d.panel, d.from, panel, newId)
         }
       }
@@ -547,8 +597,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     if (nodeAtLocal(local.x, local.y)) return
     const panel = panelAt(rule, local.x, local.y)
     if (panel) {
-      const g = panelGeom(panel)
-      addNode(panel, local.x - g.x0, local.y - g.y0)
+      const g = panelGeom(rule, panel)
+      addNode(panel, local.x - g.ox, local.y - g.y0)
     }
   }
 
@@ -616,8 +666,8 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
         {
           label: `Add “${brush}” node here`,
           action: () => {
-            const g = panelGeom(panel)
-            addNode(panel, local.x - g.x0, local.y - g.y0)
+            const g = panelGeom(rule, panel)
+            addNode(panel, local.x - g.ox, local.y - g.y0)
           },
         },
         ...(hasClip() ? [{ label: 'Paste here', hint: 'Ctrl+V', action: paste }] : []),
@@ -735,7 +785,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
           {ids.map((panel) => {
-            const p = panelGeom(panel)
+            const p = panelGeom(rule, panel)
             const nac = isNac(panel)
             return (
               <g key={'frame-' + panel}>
@@ -747,9 +797,26 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                   rx={12}
                   className={nac ? 'panel-frame nac' : 'panel-frame'}
                 />
-                <text x={p.x0 + 14} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
-                  {p.title}
-                </text>
+                <g
+                  className="panel-handle"
+                  onPointerDown={(ev) => startPanelMove(ev, panel)}
+                  onDoubleClick={(ev) => resetPanelPos(ev, panel)}
+                >
+                  <title>Drag to move this panel and its text box. Double-click to put it back.</title>
+                  <rect
+                    x={p.x0}
+                    y={p.y0 - 34}
+                    width={Math.min(p.w - 40, 260)}
+                    height={30}
+                    className="panel-handle-hit"
+                  />
+                  <text x={p.x0 + 10} y={p.y0 - 14} className="panel-grip">
+                    ⠿
+                  </text>
+                  <text x={p.x0 + 26} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
+                    {p.title}
+                  </text>
+                </g>
                 {nac && (
                   <g
                     className="nac-del"
@@ -870,15 +937,15 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
             (() => {
               const from = nodeById(d.panel, d.from)
               if (!from) return null
-              const g = panelGeom(d.panel)
-              const fx = g.x0 + (from.x ?? 0)
+              const g = panelGeom(rule, d.panel)
+              const fx = g.ox + (from.x ?? 0)
               const fy = g.y0 + (from.y ?? 0)
               return <line x1={fx} y1={fy} x2={d.x} y2={d.y} className="live-link" />
             })()}
           {ids.map((panel) =>
             nodesOf(rule, panel).map((n) => {
-              const g = panelGeom(panel)
-              const cx = g.x0 + (n.x ?? 0)
+              const g = panelGeom(rule, panel)
+              const cx = g.ox + (n.x ?? 0)
               const cy = g.y0 + (n.y ?? 0)
               const pattern = isPattern(panel)
               const { st, text: bodyText, halfWidth } = bodyOf(panel, n)
@@ -950,7 +1017,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                     </text>
                   )}
                   <text x={cx} y={cy + R + 13} className={highlighted ? 'node-id hl' : 'node-id'} textAnchor="middle">
-                    {n.id.slice(-4)}
+                    {displayName(rule, n) ?? n.id.slice(-4)}
                   </text>
                   <circle
                     cx={cx + halfWidth}
@@ -981,6 +1048,29 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               className="marquee-rect"
             />
           )}
+          {/* each panel's text box, drawn last so its suggestion list sits on top */}
+          {ids.map((panel) => {
+            const b = textBoxGeom(rule, panel)
+            return (
+              <foreignObject
+                key={'text-' + panel}
+                x={b.x}
+                y={b.y}
+                width={b.w}
+                height={textHeight(rule, panel)}
+                style={{ overflow: 'visible' }}
+              >
+                <RuleTextBox
+                  rule={rule}
+                  panel={panel}
+                  commit={commit}
+                  onSize={(size) => {
+                    if (setTextSize(rule, panel, size)) redraw((x) => x + 1)
+                  }}
+                />
+              </foreignObject>
+            )
+          })}
         </g>
       </svg>
       <div className="ec-corner">

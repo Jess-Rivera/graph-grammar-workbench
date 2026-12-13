@@ -42,28 +42,104 @@ export const R = 22
 
 const LHS_GEOM = { x0: 12, y0: 50, w: 470, h: 470, title: 'LHS · Match pattern' }
 const RHS_GEOM = { x0: 558, y0: 50, w: 470, h: 470, title: 'RHS · Result' }
-// NAC panels sit in a row beneath the LHS/RHS row.
+// NAC panels sit in a row beneath the LHS/RHS row and its text boxes.
 const NAC_X0 = 12
-const NAC_Y0 = 588
 const NAC_W = 340
 const NAC_H = 300
 const NAC_GAP = 28
 const BASE_W = 1040
-const BASE_H = 540
+// Each panel has its text box (checks or changes) right under it. A box grows
+// with its lines; the NAC row moves down to stay below the taller LHS/RHS box.
+const TEXT_GAP = 10
+/** A box's height before it is measured. The view size uses it, so typing never rescales the view. */
+const TEXT_MIN_H = 150
+const NAC_ROW_GAP = 56
+
+interface TextSize {
+  h: number
+  /** Width the longest line needs. */
+  need: number
+}
+const textSizes = new WeakMap<Rule, Map<PanelId, TextSize>>()
+
+/** Record a text box's measured size. True when it changed (the layout needs a redraw). */
+export function setTextSize(rule: Rule, panel: PanelId, size: TextSize): boolean {
+  let m = textSizes.get(rule)
+  if (!m) textSizes.set(rule, (m = new Map()))
+  const old = m.get(panel)
+  if (old && old.h === size.h && old.need === size.need) return false
+  m.set(panel, size)
+  return true
+}
+
+export function textHeight(rule: Rule, panel: PanelId): number {
+  return textSizes.get(rule)?.get(panel)?.h ?? TEXT_MIN_H
+}
+
+/** Where a panel's text box sits: under the panel, as wide as it. */
+export function textBoxGeom(rule: Rule, panel: PanelId): { x: number; y: number; w: number } {
+  const g = panelGeom(rule, panel)
+  return { x: g.x0, y: g.y0 + g.h + TEXT_GAP, w: g.w }
+}
 
 export interface PanelGeom {
+  /** The frame: left, top, width, height. */
   x0: number
   y0: number
   w: number
   h: number
+  /** Where node x = 0 sits. The LHS widens to the left, so its frame can start before this. */
+  ox: number
   title: string
 }
 
-export function panelGeom(panel: PanelId): PanelGeom {
-  if (panel === 'lhs') return LHS_GEOM
-  if (panel === 'rhs') return RHS_GEOM
+/** How far a panel's frame reaches past its base width: to fit the longest text line, and any node out there. */
+function extraWidth(rule: Rule, panel: PanelId, baseW: number, growsLeft: boolean): number {
+  const need = textSizes.get(rule)?.get(panel)?.need ?? 0
+  let extra = Math.max(0, need - baseW)
+  for (const n of nodesOf(rule, panel)) {
+    const x = n.x ?? 0
+    extra = Math.max(extra, growsLeft ? R - x : x + R - baseW)
+  }
+  return Math.ceil(extra)
+}
+
+/** A panel dragged by its handle keeps that spot (stored on the rule, base corner). */
+function savedPos(rule: Rule, panel: PanelId): { x: number; y: number } | undefined {
+  return rule.panelPos?.[panel]
+}
+
+export function panelGeom(rule: Rule, panel: PanelId): PanelGeom {
+  if (panel === 'lhs' || panel === 'rhs') {
+    const base = panel === 'lhs' ? LHS_GEOM : RHS_GEOM
+    const pos = savedPos(rule, panel) ?? { x: base.x0, y: base.y0 }
+    const extra = extraWidth(rule, panel, base.w, panel === 'lhs')
+    // The LHS widens leftward (away from the RHS), the RHS rightward.
+    const x0 = panel === 'lhs' ? pos.x - extra : pos.x
+    return { x0, y0: pos.y, w: base.w + extra, h: base.h, ox: pos.x, title: base.title }
+  }
   const i = nacIndex(panel)
-  return { x0: NAC_X0 + i * (NAC_W + NAC_GAP), y0: NAC_Y0, w: NAC_W, h: NAC_H, title: `NAC ${i + 1} · Forbidden` }
+  const title = `NAC ${i + 1} · Forbidden`
+  const w = NAC_W + extraWidth(rule, panel, NAC_W, false)
+  const pos = savedPos(rule, panel)
+  if (pos) return { x0: pos.x, y0: pos.y, w, h: NAC_H, ox: pos.x, title }
+  // the NAC row: below the lower of the LHS/RHS boxes, each NAC after the one before
+  let y0 = 0
+  for (const p of ['lhs', 'rhs'] as const) {
+    const g = panelGeom(rule, p)
+    y0 = Math.max(y0, g.y0 + g.h + TEXT_GAP + textHeight(rule, p) + NAC_ROW_GAP)
+  }
+  let x0 = NAC_X0
+  if (i > 0) {
+    const prev = panelGeom(rule, nacId(i - 1))
+    x0 = savedPos(rule, nacId(i - 1)) ? NAC_X0 + i * (NAC_W + NAC_GAP) : prev.x0 + prev.w + NAC_GAP
+  }
+  return { x0, y0, w, h: NAC_H, ox: x0, title }
+}
+
+/** Move a panel (and its text box) so its node origin sits at x, y. */
+export function setPanelPos(rule: Rule, panel: PanelId, x: number, y: number) {
+  rule.panelPos = { ...rule.panelPos, [panel]: { x: Math.round(x), y: Math.round(y) } }
 }
 
 /** Ordered list of panel ids for a rule: lhs, rhs, then one per NAC. */
@@ -84,9 +160,10 @@ export function panelLabel(panel: PanelId): string {
 /** Overall content size of the SVG (grows to fit the NAC row). */
 export function viewSize(rule: Rule): { w: number; h: number } {
   const n = rule.nac?.length ?? 0
-  if (n === 0) return { w: BASE_W, h: BASE_H }
+  const below = LHS_GEOM.y0 + LHS_GEOM.h + TEXT_GAP + TEXT_MIN_H + 20
+  if (n === 0) return { w: BASE_W, h: below }
   const w = Math.max(BASE_W, NAC_X0 + n * (NAC_W + NAC_GAP) - NAC_GAP + NAC_X0)
-  return { w, h: NAC_Y0 + NAC_H + 30 }
+  return { w, h: below + NAC_ROW_GAP + NAC_H + TEXT_GAP + TEXT_MIN_H }
 }
 
 /** The nodes array for a panel (PatternNodes for lhs/nac, RhsNodes for rhs). */
@@ -111,7 +188,7 @@ export type Sel =
 
 export function panelAt(rule: Rule, x: number, y: number): PanelId | null {
   for (const id of panelIds(rule)) {
-    const p = panelGeom(id)
+    const p = panelGeom(rule, id)
     if (x >= p.x0 && x <= p.x0 + p.w && y >= p.y0 && y <= p.y0 + p.h) return id
   }
   return null
@@ -134,7 +211,7 @@ export function ensureLayout(rule: Rule) {
     const nodes = nodesOf(rule, panel)
     const missing = nodes.filter((n) => n.x == null || n.y == null)
     if (!missing.length) continue
-    const p = panelGeom(panel)
+    const p = panelGeom(rule, panel)
     const cx = p.w / 2
     const cy = p.h / 2
     const radius = Math.min(p.w, p.h) * 0.32

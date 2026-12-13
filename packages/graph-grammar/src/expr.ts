@@ -16,7 +16,7 @@ import type { RNG } from './util.ts'
 //   + - * / %            arithmetic (a missing value or /0 gives null)
 //   < <= > >= == !=      comparison (false when either side is missing)
 //   and or not, && || !  logic
-//   abs floor ceil round min max clamp exists randInt randFloat dist
+//   abs floor ceil round min max clamp exists randInt randFloat dist degree
 //
 // A pattern node is named by its `ref`, or else by its label when that label
 // is a plain word and unique in the pattern.
@@ -29,6 +29,7 @@ export type Ast =
   | { t: 'un'; op: '-' | '!'; a: Ast }
   | { t: 'bin'; op: string; a: Ast; b: Ast }
   | { t: 'call'; fn: string; args: Ast[] }
+  | { t: 'in'; a: Ast; list: Ast[] }
 
 export interface ParseError {
   error: string
@@ -45,13 +46,23 @@ type Tok =
 
 const OPS = ['<=', '>=', '==', '!=', '&&', '||', '+', '-', '*', '/', '%', '<', '>', '!', '(', ')', ',', '.', '=']
 
-function tokenize(src: string): Tok[] | ParseError {
+/**
+ * Split text into tokens. `//` starts a comment to the end of the line.
+ * `lenient` skips characters it does not know instead of failing (used to
+ * rename names inside whole rule texts, which also hold `:` and `++`).
+ */
+function tokenize(src: string, lenient = false): Tok[] | ParseError {
   const out: Tok[] = []
   let i = 0
   while (i < src.length) {
     const c = src[i]
     if (/\s/.test(c) || c === '◆') {
       i++
+      continue
+    }
+    if (c === '/' && src[i + 1] === '/') {
+      const end = src.indexOf('\n', i)
+      i = end < 0 ? src.length : end
       continue
     }
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
@@ -68,13 +79,22 @@ function tokenize(src: string): Tok[] | ParseError {
     }
     if (c === '"' || c === "'") {
       const end = src.indexOf(c, i + 1)
-      if (end < 0) return { error: 'unclosed quote', pos: i }
+      if (end < 0) {
+        if (lenient) break
+        return { error: 'unclosed quote', pos: i }
+      }
       out.push({ k: 'str', v: src.slice(i + 1, end), p: i })
       i = end + 1
       continue
     }
     const op = OPS.find((o) => src.startsWith(o, i))
-    if (!op) return { error: `unexpected “${c}”`, pos: i }
+    if (!op) {
+      if (lenient) {
+        i++
+        continue
+      }
+      return { error: `unexpected “${c}”`, pos: i }
+    }
     out.push({ k: 'op', v: op === '=' ? '==' : op, p: i })
     i += op.length
   }
@@ -82,13 +102,16 @@ function tokenize(src: string): Tok[] | ParseError {
   return out
 }
 
+/** Precedence of the comparison operators, which chain. */
+const COMPARE = 4
+
 const BINARY: Record<string, number> = {
   '||': 1,
   or: 1,
   '&&': 2,
   and: 2,
-  '==': 3,
-  '!=': 3,
+  '==': 4,
+  '!=': 4,
   '<': 4,
   '<=': 4,
   '>': 4,
@@ -111,6 +134,13 @@ export const EXPR_FUNCTIONS: Record<string, { args: [number, number]; help: stri
   exists: { args: [1, 1], help: 'exists(node.key): true when the prop is set' },
   randInt: { args: [2, 2], help: 'randInt(lo, hi): a random whole number, both ends included' },
   randFloat: { args: [2, 2], help: 'randFloat(lo, hi): a random number in the range' },
+  counter: { args: [0, 0], help: 'counter(): the run counter, 1, 2, 3 and so on, one per use' },
+  contains: { args: [2, 2], help: 'contains(text, part): true when the text includes the part' },
+  matches: { args: [2, 2], help: 'matches(text, "pattern"): true when the text matches a regular expression' },
+  degree: {
+    args: [1, 1],
+    help: 'degree(a): how many links a matched node has in the map',
+  },
   dist: {
     args: [2, 3],
     help: 'dist(a, b) or dist(a, b, "Label"): fewest steps between two matched nodes (through nodes with that label)',
@@ -178,7 +208,9 @@ function parseUncached(src: string): Ast | ParseError {
     }
     if (isOp(t, '-') || isOp(t, '!') || (t.k === 'id' && t.v === 'not')) {
       i++
-      return { t: 'un', op: isOp(t, '-') ? '-' : '!', a: unaryOperand() }
+      // `-` binds tightest; `not` takes a whole comparison: not a < b is not (a < b).
+      if (isOp(t, '-')) return { t: 'un', op: '-', a: unaryOperand() }
+      return { t: 'un', op: '!', a: expr(BINARY['&&']) }
     }
     if (t.k === 'id') {
       i++
@@ -220,16 +252,44 @@ function parseUncached(src: string): Ast | ParseError {
     return primary()
   }
 
+  const isCompare = (op: string) => BINARY[op] === COMPARE
+
+  /** `x in (a, b, c)`, after x has been read. */
+  function inList(a: Ast): Ast {
+    i++ // 'in'
+    expect('(')
+    const list: Ast[] = [expr(0)]
+    while (isOp(peek(), ',')) {
+      i++
+      list.push(expr(0))
+    }
+    expect(')')
+    return { t: 'in', a, list }
+  }
+
   function expr(minPrec: number): Ast {
     let left = primary()
+    // the last comparison in a chain, so `1 < x <= 4` reads as 1 < x and x <= 4
+    let lastCompare: Ast | null = null
     for (;;) {
+      if (peek().k === 'id' && (peek() as { v: string }).v === 'in' && minPrec < COMPARE) {
+        left = inList(left)
+        continue
+      }
       const op = binOp(peek())
       if (!op) break
       const prec = BINARY[op]
       if (prec <= minPrec) break
       i++
       const right = expr(prec)
-      left = { t: 'bin', op, a: left, b: right }
+      if (isCompare(op) && lastCompare) {
+        const link: Ast = { t: 'bin', op, a: (lastCompare as { b: Ast }).b, b: right }
+        left = { t: 'bin', op: '&&', a: left, b: link }
+        lastCompare = link
+      } else {
+        left = { t: 'bin', op, a: left, b: right }
+        lastCompare = isCompare(op) ? left : null
+      }
     }
     return left
   }
@@ -270,10 +330,15 @@ export function exprNames(src: string): ExprNames {
         walk(a.a)
         walk(a.b)
         break
+      case 'in':
+        walk(a.a)
+        a.list.forEach(walk)
+        break
       case 'call':
-        if (a.fn === 'dist') {
-          a.args.slice(0, 2).forEach((x) => (x.t === 'name' ? refs.add(x.name) : walk(x)))
-          a.args.slice(2).forEach(walk)
+        if (a.fn in REF_ARGS) {
+          const n = REF_ARGS[a.fn]
+          a.args.slice(0, n).forEach((x) => (x.t === 'name' ? refs.add(x.name) : walk(x)))
+          a.args.slice(n).forEach(walk)
         } else a.args.forEach(walk)
         break
     }
@@ -288,7 +353,7 @@ export function exprNames(src: string): ExprNames {
  * before a dot (or a dist argument).
  */
 export function renameInExpr(src: string, kind: 'global' | 'ref', from: string, to: string): string {
-  const toks = tokenize(src)
+  const toks = tokenize(src, true)
   if (isParseError(toks)) return src
   let out = ''
   let last = 0
@@ -301,8 +366,8 @@ export function renameInExpr(src: string, kind: 'global' | 'ref', from: string, 
     const isKey = prev?.k === 'op' && prev.v === '.'
     const isRef = next?.k === 'op' && next.v === '.'
     if (isCall || isKey) continue
-    // dist(a, b): the first two arguments are refs, not globals.
-    const inDist = distArgAt(toks, i)
+    // dist(a, b) and degree(a): those arguments are refs, not globals.
+    const inDist = refArgAt(toks, i)
     const matches = kind === 'ref' ? isRef || inDist : !isRef && !inDist
     if (!matches) continue
     out += src.slice(last, t.p) + to
@@ -311,7 +376,10 @@ export function renameInExpr(src: string, kind: 'global' | 'ref', from: string, 
   return out + src.slice(last)
 }
 
-function distArgAt(toks: Tok[], i: number): boolean {
+/** Functions whose first arguments name nodes: how many. */
+const REF_ARGS: Record<string, number> = { dist: 2, degree: 1 }
+
+function refArgAt(toks: Tok[], i: number): boolean {
   // Walk back to the call this token sits in, counting commas at depth 0.
   let depth = 0
   let commas = 0
@@ -322,7 +390,7 @@ function distArgAt(toks: Tok[], i: number): boolean {
     else if (t.v === '(') {
       if (depth === 0) {
         const fn = toks[j - 1]
-        return fn?.k === 'id' && fn.v === 'dist' && commas < 2 && isLoneArg(toks, i)
+        return fn?.k === 'id' && commas < (REF_ARGS[fn.v] ?? 0) && isLoneArg(toks, i)
       }
       depth--
     } else if (t.v === ',' && depth === 0) commas++
@@ -343,12 +411,18 @@ function isLoneArg(toks: Tok[], i: number): boolean {
 
 export interface ExprScope {
   globals?: Props
+  /** Names made in a rule's `before:` section; they hide a global of the same name. */
+  locals?: Props
+  /** The run counter, for counter(). */
+  counter?: () => number
   /** Props of a named node (`this` included), or undefined when it is not bound. */
   props(ref: string): Props | undefined
   /** Host id of a named node, for dist. */
   hostId?(ref: string): string | undefined
   /** Fewest steps between two host nodes (through `via`-labelled nodes), or null. */
   dist?(a: string, b: string, via?: string): number | null
+  /** How many links a host node has. */
+  degree?(id: string): number
   rng?: RNG
 }
 
@@ -373,7 +447,7 @@ export function evalAst(a: Ast, s: ExprScope): PropValue {
     case 'lit':
       return a.v
     case 'name': {
-      const v = s.globals?.[a.name]
+      const v = s.locals && a.name in s.locals ? s.locals[a.name] : s.globals?.[a.name]
       return v === undefined ? null : v
     }
     case 'prop': {
@@ -389,6 +463,10 @@ export function evalAst(a: Ast, s: ExprScope): PropValue {
       return evalBinary(a.op, a.a, a.b, s)
     case 'call':
       return evalCall(a.fn, a.args, s)
+    case 'in': {
+      const v = evalAst(a.a, s)
+      return a.list.some((x) => evalAst(x, s) === v)
+    }
   }
 }
 
@@ -430,9 +508,25 @@ function evalBinary(op: string, aa: Ast, bb: Ast, s: ExprScope): PropValue {
 }
 
 function evalCall(fn: string, args: Ast[], s: ExprScope): PropValue {
+  if (fn === 'counter') return s.counter ? s.counter() : null
+  if (fn === 'contains' || fn === 'matches') {
+    const text = evalAst(args[0], s)
+    const part = evalAst(args[1], s)
+    if (typeof text !== 'string' || typeof part !== 'string') return false
+    if (fn === 'contains') return text.includes(part)
+    try {
+      return new RegExp(part).test(text)
+    } catch {
+      return false
+    }
+  }
   if (fn === 'exists') {
     const v = evalAst(args[0], s)
     return v !== null
+  }
+  if (fn === 'degree') {
+    const id = args[0].t === 'name' ? s.hostId?.(args[0].name) : undefined
+    return id && s.degree ? s.degree(id) : null
   }
   if (fn === 'dist') {
     const host = (x: Ast) => (x.t === 'name' ? s.hostId?.(x.name) : undefined)

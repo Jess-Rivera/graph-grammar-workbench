@@ -7,6 +7,8 @@ import { EditorCanvas } from './EditorCanvas.tsx'
 import { Inspector } from './Inspector.tsx'
 import { RuleHeader } from './RuleHeader.tsx'
 import { NodeHighlightContext } from './nodeHighlight.ts'
+import { convertRuleToText, ensureNames } from '../../ruleText.ts'
+import { findLeftovers } from '../../leftovers.ts'
 
 // The inspector floats over the canvas and docks opposite the panel being
 // edited. Drag its top bar to move it out of the way for now: the next
@@ -77,6 +79,16 @@ export function RuleEditor() {
   }, [inspectorSize])
   const inspectorRef = useRef<HTMLDivElement>(null)
 
+  // Opening a rule names its nodes and moves its older panels (predicates,
+  // relations, Set properties, Set globals) into the two text boxes, once.
+  useEffect(() => {
+    if (!rule) return
+    const named = ensureNames(rule)
+    const moved = convertRuleToText(rule)
+    if (named || moved) app.touchRules(moved ? 'Move rule logic into the text boxes' : 'Name nodes')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rule?.id])
+
   if (!rule) {
     return (
       <div className="rule-editor">
@@ -86,6 +98,9 @@ export function RuleEditor() {
   }
 
   ensureLayout(rule)
+  // New nodes and relabels get their names as you draw.
+  ensureNames(rule)
+  const leftovers = findLeftovers(rule)
 
   const commit = () => {
     app.touchRules()
@@ -121,7 +136,7 @@ export function RuleEditor() {
   // gets a right-docked inspector and vice-versa (so it never covers your work).
   const dockSide =
     sel && sel.kind !== 'map'
-      ? panelGeom(sel.panel).x0 + panelGeom(sel.panel).w / 2 >= viewSize(rule).w / 2
+      ? panelGeom(rule, sel.panel).x0 + panelGeom(rule, sel.panel).w / 2 >= viewSize(rule).w / 2
         ? 'left'
         : 'right'
       : 'left'
@@ -192,13 +207,14 @@ export function RuleEditor() {
             onDelete={deleteSelection}
             cornerExtra={
               !sel &&
-              !ruleInspector && (
+              !ruleInspector &&
+              leftovers.length > 0 && (
                 <button
                   className="ec-add-nac"
-                  title="Globals this rule writes when it fires"
+                  title="Parts of this rule the engine ignores"
                   onClick={() => setRuleInspector(true)}
                 >
-                  ◆ Set globals{rule.setGlobals ? ` (${Object.keys(rule.setGlobals).length})` : ''}
+                  Leftovers ({leftovers.length})
                 </button>
               )
             }

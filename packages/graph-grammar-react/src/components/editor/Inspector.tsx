@@ -8,12 +8,10 @@ import type {
   RhsEdge,
   PropExpr,
   PredicateOp,
-  PatternRelation,
-  RelationOp,
   EmbeddingRule,
   EmbeddingStrategy,
 } from 'graph-grammar'
-import { isExprRef, isGlobalRef, isValidRef, patternRefs, refOf } from 'graph-grammar'
+import { isExprRef, isGlobalRef, isValidRef, patternRefs } from 'graph-grammar'
 import type { PatternGraph } from 'graph-grammar'
 
 /** Anything carrying a `setProps` map , an RHS node or an RHS edge. The
@@ -27,9 +25,8 @@ import { ExprFields } from './ExprEditor.tsx'
 import { FloatingPanel } from './FloatingPanel.tsx'
 import { exprText } from './exprText.ts'
 import { findLeftovers, removeLeftovers } from '../../leftovers.ts'
-import { renameRefInExprs } from '../../ruleExprs.ts'
+import { ensureNames, renameRefInTexts, ruleNames } from '../../ruleText.ts'
 import { ExprReachContext, type ExprReach } from './exprCheck.ts'
-import { ExprTextInput } from './ExprTextInput.tsx'
 import {
   hostLabels,
   isPattern,
@@ -50,7 +47,6 @@ interface Props {
 }
 
 const OPS: PredicateOp[] = ['exists', 'absent', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'regex', 'in']
-const RELATION_OPS: RelationOp[] = ['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte']
 
 /** The pattern a panel's expressions read: its own for a NAC, else the LHS. */
 function patternFor(rule: Rule, panel: PanelId): PatternGraph {
@@ -83,10 +79,6 @@ function InspectorBody({ rule, sel, commit, onDelete }: Props) {
     return (
       <div className="insp">
         <div className="insp-empty">Select a node, edge, or mapping line to edit its details.</div>
-        <h5>Conditions (all must hold)</h5>
-        <ConditionsEditor pattern={rule.lhs} commit={commit} />
-        <h5>Set globals (on apply)</h5>
-        <SetGlobalsEditor rule={rule} commit={commit} />
         <LeftoversEditor rule={rule} commit={commit} />
       </div>
     )
@@ -95,170 +87,6 @@ function InspectorBody({ rule, sel, commit, onDelete }: Props) {
   if (sel.kind === 'edge')
     return <EdgeInspector key={sel.id} rule={rule} panel={sel.panel} id={sel.id} commit={commit} onDelete={onDelete} />
   return <MapInspector key={sel.rhsNodeId} rule={rule} rhsNodeId={sel.rhsNodeId} onDelete={onDelete} />
-}
-
-/**
- * Expressions the whole match must pass, checked once every node is bound
- * (e.g. `prev.corridorStep < tip.corridorLeft`). Nodes are named as in the
- * node inspector's "Name in expressions".
- */
-function ConditionsEditor({ pattern, commit }: { pattern: PatternGraph; commit: () => void }) {
-  const list = pattern.conditions ?? []
-  const names = [...patternRefs(pattern).keys()]
-  return (
-    <div className="pred-list">
-      <div className="insp-note">
-        Checked on the whole match. Nodes by name ({names.length ? names.join(', ') : 'none named yet'}), globals by
-        name; e.g. <code>a.pos &lt; b.pos - 1</code>, <code>dist(a, b) &gt;= 3</code>.
-      </div>
-      {list.map((c, i) => (
-        <div className="pred-row" key={i}>
-          <ExprTextInput
-            value={c}
-            placeholder="e.g. a.x < b.x"
-            onChange={(v) => {
-              list[i] = v
-              commit()
-            }}
-          />
-          <button
-            className="icon-btn"
-            title="Remove"
-            onClick={() => {
-              list.splice(i, 1)
-              if (list.length === 0) delete pattern.conditions
-              commit()
-            }}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      ))}
-      <button
-        className="small"
-        onClick={() => {
-          pattern.conditions = [...list, '']
-          commit()
-        }}
-      >
-        <Plus size={13} /> condition
-      </button>
-    </div>
-  )
-}
-
-/**
- * The name expressions use for a pattern node. Blank falls back to the label
- * when the label is one plain word that no other node in the pattern uses.
- * Renaming rewrites the expressions that used the old name.
- */
-function RefField({
-  rule,
-  pattern,
-  node,
-  commit,
-}: {
-  rule: Rule
-  pattern: PatternGraph
-  node: PatternNode
-  commit: () => void
-}) {
-  const current = refOf(pattern, node.id)
-  const [draft, setDraft] = useState(node.ref ?? '')
-  const bad = draft !== '' && !isValidRef(draft)
-  const taken = draft !== '' && pattern.nodes.some((n) => n !== node && refOf(pattern, n.id) === draft)
-  return (
-    <Field label="Name in expressions">
-      <input
-        className={bad || taken ? 'expr-bad' : undefined}
-        value={draft}
-        placeholder={current ? `${current} (from the label)` : 'none: label repeats or has spaces'}
-        title={
-          bad
-            ? 'One word: letters, digits and _, not starting with a digit'
-            : taken
-              ? 'Another node already uses this name'
-              : undefined
-        }
-        onChange={(e) => {
-          const next = e.target.value.trim()
-          setDraft(next)
-          if (
-            (next !== '' && !isValidRef(next)) ||
-            pattern.nodes.some((n) => n !== node && refOf(pattern, n.id) === next && next !== '')
-          )
-            return
-          const before = refOf(pattern, node.id)
-          if (next === '') delete node.ref
-          else node.ref = next
-          const after = refOf(pattern, node.id)
-          if (before && after && before !== after) renameRefInExprs(rule, pattern, before, after)
-          commit()
-        }}
-      />
-    </Field>
-  )
-}
-
-/**
- * The rule's writes to grammar globals. Each write is an expression (the same
- * kinds as Set properties); all of them read the values from before the rule
- * fired. Only writable globals are offered.
- */
-function SetGlobalsEditor({ rule, commit }: { rule: Rule; commit: () => void }) {
-  const app = useApp()
-  const writable = app.globals.filter((g) => g.writable).map((g) => g.name)
-  const unused = writable.filter((n) => !(n in (rule.setGlobals ?? {})))
-  const holder: PropTarget = {
-    get setProps() {
-      return rule.setGlobals
-    },
-    set setProps(v) {
-      rule.setGlobals = v && Object.keys(v).length ? v : undefined
-    },
-  }
-  return (
-    <div className="pred-list">
-      {Object.entries(rule.setGlobals ?? {}).map(([name, expr]) => (
-        <ExprRow
-          key={name}
-          rule={rule}
-          target={holder}
-          propKey={name}
-          expr={expr}
-          commit={() => {
-            if (rule.setGlobals && Object.keys(rule.setGlobals).length === 0) rule.setGlobals = undefined
-            commit()
-          }}
-        />
-      ))}
-      {writable.length === 0 ? (
-        <div className="insp-note">No writable globals. Tick “writable” on a global in the Globals panel first.</div>
-      ) : (
-        unused.length > 0 && (
-          <div className="pred-row">
-            <select
-              className="pred-val"
-              value=""
-              onChange={(e) => {
-                const name = e.target.value
-                if (!name) return
-                rule.setGlobals = { ...(rule.setGlobals ?? {}), [name]: { kind: 'global', name } }
-                commit()
-              }}
-            >
-              <option value="">+ set a global…</option>
-              {unused.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-        )
-      )}
-    </div>
-  )
 }
 
 /**
@@ -351,9 +179,8 @@ function NodeInspector({
       </Field>
       {isPattern(panel) ? (
         <>
-          <RefField rule={rule} pattern={patternFor(rule, panel)} node={node as PatternNode} commit={commit} />
+          <NameField rule={rule} node={node as PatternNode} commit={commit} />
           <LhsExtras pn={node as PatternNode} commit={commit} />
-          {panel === 'lhs' && <RelationEditor rule={rule} nodeId={id} commit={commit} />}
           {/* Embedding (what happens to a deleted node's edges) only applies to
                 the LHS , NAC nodes are never deleted/mapped, they only forbid. */}
           {panel === 'lhs' && !rule.rhs.nodes.some((n) => n.mapFrom === id) && (
@@ -383,106 +210,16 @@ function LhsExtras({ pn, commit }: { pn: PatternNode; commit: () => void }) {
           }}
         />
       </Field>
-      <Field label="Exact degree (context)">
-        <input
-          type="number"
-          value={pn.exactDegree ?? ''}
-          placeholder="any"
-          onChange={(e) => {
-            pn.exactDegree = e.target.value === '' ? null : Number(e.target.value)
-            commit()
-          }}
-        />
-      </Field>
-      <h5>Property predicates</h5>
-      <PredicateEditor pn={pn} commit={commit} />
-    </>
-  )
-}
-
-/**
- * Cross-node relations whose first node is this LHS node: "this.key <op>
- * other.key (+ value)". Stored on the rule's LHS pattern; the matcher checks
- * them once every LHS node is bound.
- */
-function RelationEditor({ rule, nodeId, commit }: { rule: Rule; nodeId: string; commit: () => void }) {
-  const others = rule.lhs.nodes.filter((n) => n.id !== nodeId)
-  const all = rule.lhs.relations ?? []
-  const mine = all.filter((r) => r.a === nodeId)
-  const update = (rel: PatternRelation, patch: Partial<PatternRelation>) => {
-    Object.assign(rel, patch)
-    commit()
-  }
-  return (
-    <>
-      <h5>Relations to other LHS nodes</h5>
       <div className="insp-note">
-        within / beyond: |this − other| ≤ / &gt; value. Others: this vs other + value. The value is a number or a ◆
-        global. Blank value with eq / neq compares any props.
+        Checks on this node go in the Checks box under its panel, link counts too: degree({pn.ref ?? 'name'}) == 2
       </div>
-      <div className="pred-list">
-        {mine.map((rel, i) => (
-          <div className="pred-row" key={i}>
-            <input
-              className="pred-key"
-              value={rel.aKey}
-              placeholder="this key"
-              onChange={(e) => update(rel, { aKey: e.target.value })}
-            />
-            <select value={rel.op} onChange={(e) => update(rel, { op: e.target.value as RelationOp })}>
-              {RELATION_OPS.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
-            <NodePicker
-              className="pred-val"
-              title="The other matched LHS node"
-              value={rel.b}
-              placeholder=", other node ,"
-              options={others.map((n) => ({ id: n.id, label: (n.label || '?') + ' · ' + n.id.slice(-4) }))}
-              onChange={(id) => update(rel, { b: id })}
-            />
-            <input
-              className="pred-key"
-              value={rel.bKey}
-              placeholder="other key"
-              onChange={(e) => update(rel, { bKey: e.target.value })}
-            />
-            <ValueOrGlobalInput
-              offset={false}
-              value={fromOffset(rel.value, '')}
-              onChange={(v) => {
-                if (isGlobalRef(v) || isExprRef(v)) return update(rel, { value: toOffset(v) })
-                const n = typeof v === 'number' ? v : v === '' ? undefined : Number(v)
-                update(rel, { value: n === undefined || isNaN(n) ? undefined : n })
-              }}
-            />
-            <button
-              className="icon-btn"
-              onClick={() => {
-                all.splice(all.indexOf(rel), 1)
-                if (all.length === 0) delete rule.lhs.relations
-                commit()
-              }}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ))}
-        <button
-          className="small"
-          disabled={others.length === 0}
-          onClick={() => {
-            rule.lhs.relations = all
-            all.push({ a: nodeId, aKey: '', op: 'within', b: others[0]?.id ?? '', bKey: '', value: 0 })
-            commit()
-          }}
-        >
-          <Plus size={13} /> relation
-        </button>
-      </div>
+      {/* a node still carrying old predicates (from an import) shows them until they move */}
+      {!!pn.predicates?.length && (
+        <>
+          <h5>Property predicates</h5>
+          <PredicateEditor pn={pn} commit={commit} />
+        </>
+      )}
     </>
   )
 }
@@ -653,12 +390,64 @@ function RhsExtras({ rule, rn, commit }: { rule: Rule; rn: RhsNode; commit: () =
     <>
       <div className="insp-note">
         {rn.mapFrom
-          ? 'Preserves LHS node , relabels/keeps it. (drag the ↦ line to remap)'
+          ? 'Preserves LHS node , relabels/keeps it. (drag the ↦ line to remap) It goes by its LHS name in the text.'
           : 'New node , created by this rule.'}
       </div>
-      <h5>Set properties (on apply)</h5>
-      <SetPropsEditor rule={rule} target={rn} commit={commit} />
+      {!rn.mapFrom && <NameField rule={rule} node={rn} commit={commit} />}
+      <div className="insp-note">Changes to this node go in the RHS changes box under the canvas.</div>
+      {!!rn.setProps && Object.keys(rn.setProps).length > 0 && (
+        <>
+          <h5>Set properties (on apply)</h5>
+          <SetPropsEditor rule={rule} target={rn} commit={commit} />
+        </>
+      )}
     </>
+  )
+}
+
+/**
+ * The name the text boxes use for this node. The editor gives one (label +
+ * number); type another to replace it everywhere in the text, or clear the
+ * box to get an automatic one back.
+ */
+function NameField({ rule, node, commit }: { rule: Rule; node: PatternNode | RhsNode; commit: () => void }) {
+  const [draft, setDraft] = useState(node.ref ?? '')
+  const others = ruleNames(rule)
+    .map((n) => n.name)
+    .filter((n) => n !== node.ref)
+  const bad = draft !== '' && !isValidRef(draft)
+  const taken = draft !== '' && others.includes(draft)
+  return (
+    <Field label={node.refAuto ? 'Name in the text (automatic)' : 'Name in the text'}>
+      <input
+        className={bad || taken ? 'expr-bad' : undefined}
+        value={draft}
+        placeholder="automatic"
+        title={
+          bad
+            ? 'One word: letters, digits and _, not starting with a digit'
+            : taken
+              ? 'Another node already uses this name'
+              : 'Renaming updates the text boxes'
+        }
+        onChange={(e) => {
+          const next = e.target.value.trim()
+          setDraft(next)
+          if (next !== '' && (!isValidRef(next) || others.includes(next))) return
+          const old = node.ref
+          if (next === '') {
+            delete node.ref
+            delete node.refAuto
+            ensureNames(rule)
+          } else {
+            node.ref = next
+            node.refAuto = false
+          }
+          if (old && node.ref && old !== node.ref) renameRefInTexts(rule, old, node.ref)
+          commit()
+        }}
+      />
+    </Field>
   )
 }
 

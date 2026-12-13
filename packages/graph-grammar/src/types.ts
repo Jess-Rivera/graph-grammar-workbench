@@ -98,8 +98,10 @@ export interface PatternNode extends GNode {
    * match beyond what the pattern specifies. Used for context-sensitive rules.
    */
   exactDegree?: number | null
-  /** The name expressions use for this node (`tip.corridorLeft`). Defaults to the label when unique. */
+  /** The name rule text uses for this node (`nPath1.npathPos`). Defaults to the label when unique. */
   ref?: string
+  /** The editor gave the name (label + number); it follows label changes. */
+  refAuto?: boolean
 }
 
 /**
@@ -158,6 +160,8 @@ export interface PatternGraph {
    * `prev.corridorStep < tip.corridorLeft` (see expr.ts).
    */
   conditions?: string[]
+  /** The checks box: one expression per line, all must hold (see script.ts). */
+  checks?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +177,10 @@ export interface RhsNode extends GNode {
    * Supports literal values and a few expressions (see rewrite.ts).
    */
   setProps?: Record<string, PropExpr>
+  /** The name rule text uses for a node this rule creates (`branch1`). */
+  ref?: string
+  /** The editor gave the name (label + number); it follows label changes. */
+  refAuto?: boolean
 }
 
 export interface RhsEdge extends GEdge {
@@ -301,6 +309,12 @@ export interface Rule {
    * is skipped.
    */
   setGlobals?: Record<string, PropExpr>
+  /** The changes box: `before:` and `on:` lines (see script.ts). Runs after setProps and setGlobals. */
+  script?: string
+  /** The last number the editor gave each node-name base (so numbers are never reused). */
+  refSeq?: Record<string, number>
+  /** Editor only: where each canvas panel was dragged to (`lhs`, `rhs`, `nac:0`...). */
+  panelPos?: Record<string, { x: number; y: number }>
   description?: string
   color?: string
   /** Optional display grouping for the rule list (e.g. a reaction phase).

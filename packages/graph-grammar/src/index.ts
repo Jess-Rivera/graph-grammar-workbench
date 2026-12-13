@@ -72,6 +72,8 @@ export {
   EXPR_FUNCTIONS,
 } from './expr.ts'
 export type { Ast, ParseError, ExprScope, ExprNames } from './expr.ts'
+export { codeLines, parseChecks, checkSources, parseScript, scriptNames } from './script.ts'
+export type { TextLine, LineError, CheckLine, Target, AssignOp, Stmt, Local, Script, ScriptNames } from './script.ts'
 export { applyRule } from './rewrite.ts'
 export type { RewriteContext, ApplyResult } from './rewrite.ts'
 export {

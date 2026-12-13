@@ -3,6 +3,7 @@ import { GripVertical, Copy, X, Lock, AlertTriangle } from 'lucide-react'
 import { globalProblems } from '../../globalRefs.ts'
 import { findLeftovers } from '../../leftovers.ts'
 import { ruleExprProblems } from '../../ruleExprs.ts'
+import { ruleTextProblemLines } from '../../ruleText.ts'
 import { useApp } from '../../AppContext.tsx'
 import { labelColor } from '../../colors.ts'
 import { rule as makeRule } from 'graph-grammar'
@@ -41,7 +42,7 @@ export function RuleRow({
   const badge = count >= cap ? `${cap}+` : String(count)
   const problems = globalProblems(rule, app.grammar.globals)
   const leftovers = findLeftovers(rule)
-  const exprIssues = ruleExprProblems(rule, null)
+  const exprIssues = [...ruleTextProblemLines(rule, app.globals), ...ruleExprProblems(rule, null)]
 
   const duplicate = () => {
     const copy = structuredClone(rule)
@@ -130,7 +131,7 @@ export function RuleRow({
             )}
             {exprIssues.length > 0 && (
               <span className="meta-chip warn" title={exprIssues.join('\n')}>
-                <AlertTriangle size={10} /> expression
+                <AlertTriangle size={10} /> text
               </span>
             )}
             {leftovers.length > 0 && (

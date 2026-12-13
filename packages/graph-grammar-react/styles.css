@@ -2490,3 +2490,140 @@
   color: var(--text-dim);
   overflow-wrap: anywhere;
 }
+
+/* the text box under each canvas panel (RuleTextBox / CodeBox), inside a foreignObject */
+.gg-root .rule-text-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  cursor: auto;
+}
+.gg-root .rt-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.gg-root .rt-sub {
+  font-weight: 400;
+  color: var(--text-dim);
+  margin-left: 6px;
+}
+.gg-root .rt-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.gg-root .rt-name.gone {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.gg-root .rt-note {
+  opacity: 0.65;
+}
+.gg-root .code-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gg-root .code-wrap {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+.gg-root .code-gutter {
+  flex: none;
+  width: 30px;
+  padding: 6px 0;
+  overflow: hidden;
+  text-align: right;
+  color: var(--text-dim);
+  opacity: 0.6;
+  user-select: none;
+  border-right: 1px solid var(--border);
+}
+.gg-root .code-ln {
+  padding-right: 6px;
+  height: 18px;
+}
+.gg-root .code-ln.bad {
+  color: color-mix(in oklch, var(--warn) 80%, #fff);
+  opacity: 1;
+  background: color-mix(in oklch, var(--warn) 18%, transparent);
+}
+.gg-root .code-area {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: text;
+}
+.gg-root .code-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 180px;
+  max-width: 420px;
+  padding: 3px 0;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--bg-2);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+}
+.gg-root .code-item {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gg-root .code-item.sel {
+  background: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.gg-root .code-item-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.gg-root .code-problems {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--warn) 75%, #fff);
+}
+/* a canvas panel's title row: drag it to move the panel and its text box */
+.gg-root .panel-handle {
+  cursor: move;
+}
+.gg-root .panel-handle-hit {
+  fill: transparent;
+}
+.gg-root .panel-grip {
+  fill: var(--text-dim);
+  font-size: 14px;
+  opacity: 0.6;
+  user-select: none;
+}
+.gg-root .panel-handle:hover .panel-grip {
+  opacity: 1;
+}
