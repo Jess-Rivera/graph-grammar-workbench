@@ -196,7 +196,7 @@ export const RuleSchema = z.object({
   weight: z.number(),
   probability: z.number(),
   priority: z.number(),
-  maxApplications: z.number(),
+  maxApplications: OffsetSchema,
   lhs: PatternGraphSchema,
   rhs: RhsGraphSchema,
   morphism: z.array(MorphismSchema),

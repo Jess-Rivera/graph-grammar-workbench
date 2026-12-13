@@ -1570,7 +1570,7 @@
   flex: 1;
   min-width: 64px;
 }
-.gg-root .rh-param span {
+.gg-root .rh-param > span {
   font-size: 10px;
   color: var(--text-faint);
   text-transform: uppercase;

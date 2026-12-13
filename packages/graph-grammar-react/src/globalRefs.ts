@@ -41,7 +41,7 @@ function expressionReads(expr: PropExpr): string[] {
   return []
 }
 
-/** The global names a rule reads (predicates and expressions). */
+/** The global names a rule reads (predicates, expressions, its max-apps cap). */
 export function globalsReadBy(rule: Rule): string[] {
   const fromPredicates = rulePredicates(rule).flatMap((p) =>
     isGlobalRef(p.value) ? [p.value.global, ...offsetGlobals(p.value.add)] : [],
@@ -49,7 +49,14 @@ export function globalsReadBy(rule: Rule): string[] {
   const fromRelations = [rule.lhs, ...(rule.nac ?? [])].flatMap((p) =>
     (p.relations ?? []).flatMap((r) => offsetGlobals(r.value)),
   )
-  return [...new Set([...fromPredicates, ...fromRelations, ...ruleExpressions(rule).flatMap(expressionReads)])]
+  return [
+    ...new Set([
+      ...fromPredicates,
+      ...fromRelations,
+      ...ruleExpressions(rule).flatMap(expressionReads),
+      ...offsetGlobals(rule.maxApplications),
+    ]),
+  ]
 }
 
 /**
@@ -94,6 +101,7 @@ export function renameGlobalInRule(rule: Rule, from: string, to: string): void {
   for (const p of rulePredicates(rule)) if (isGlobalRef(p.value)) renameInBound(p.value, from, to)
   for (const expr of ruleExpressions(rule)) renameInExpression(expr, from, to)
   for (const p of [rule.lhs, ...(rule.nac ?? [])]) for (const r of p.relations ?? []) renameInOffset(r.value, from, to)
+  renameInOffset(rule.maxApplications, from, to)
   if (rule.setGlobals && from in rule.setGlobals) {
     rule.setGlobals[to] = rule.setGlobals[from]
     delete rule.setGlobals[from]

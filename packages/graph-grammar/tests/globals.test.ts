@@ -32,6 +32,45 @@ function selfRule(name: string, extras: Partial<Parameters<typeof rule>[0]> = {}
 }
 
 describe('grammar globals', () => {
+  it('max apps can be a global, read when the rule is considered', () => {
+    const tick = selfRule('tick', {
+      maxApplications: { global: 'cap' },
+      setGlobals: { count: globalValue('count', 1) },
+    })
+    // `roll` fires first (higher priority) and sets the cap that `tick` then obeys.
+    const roll = selfRule('roll', { priority: 10, maxApplications: 1, setGlobals: { cap: globalValue('rolled') } })
+    const engine = new Engine(
+      withGlobals(
+        [roll, tick],
+        [
+          { name: 'rolled', value: 4, writable: false },
+          { name: 'cap', value: 0, writable: true },
+          { name: 'count', value: 0, writable: true },
+        ],
+      ),
+    )
+    engine.run()
+    expect(engine.globals.cap).toBe(4)
+    expect(engine.globals.count).toBe(4)
+  })
+
+  it('a max-apps global that is missing blocks the rule', () => {
+    const tick = selfRule('tick', {
+      maxApplications: { global: 'nope' },
+      setGlobals: { count: globalValue('count', 1) },
+    })
+    const engine = new Engine(withGlobals([tick], [{ name: 'count', value: 0, writable: true }]))
+    engine.run()
+    expect(engine.globals.count).toBe(0)
+  })
+
+  it('a global max apps survives export and import', () => {
+    const tick = selfRule('tick', { maxApplications: { global: 'cap' } })
+    const g = withGlobals([tick], [{ name: 'cap', value: 2, writable: false }])
+    const back = importGrammar(exportGrammar(g))
+    expect(back.rules[0].maxApplications).toEqual({ global: 'cap' })
+  })
+
   it('a predicate compares a prop against a global, with no node for it in the pattern', () => {
     expect(evalPredicate({ n: 3 }, { key: 'n', op: 'lt', value: { global: 'max' } }, { max: 5 })).toBe(true)
     expect(evalPredicate({ n: 5 }, { key: 'n', op: 'lt', value: { global: 'max' } }, { max: 5 })).toBe(false)

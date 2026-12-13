@@ -225,8 +225,12 @@ export interface Rule {
   probability: number
   /** Priority , higher priority rules are tried first in priority mode. */
   priority: number
-  /** Maximum times this rule may fire in a single run (0 = unlimited). */
-  maxApplications: number
+  /**
+   * Maximum times this rule may fire in a single run (0 = unlimited): a number,
+   * or a global whose current value is the cap. A missing or non-numeric global
+   * stops the rule from firing.
+   */
+  maxApplications: Offset
   lhs: PatternGraph
   rhs: RhsGraph
   /** node id -> node id morphism is implicit via RhsNode.mapFrom, but we keep

@@ -1,5 +1,5 @@
 import type { Grammar, Rule, Match, Graph, Props, RewriteResult } from './types.ts'
-import { initGlobals } from './globals.ts'
+import { initGlobals, resolveOffset } from './globals.ts'
 import { GraphIndex, cloneGraph } from './graph.ts'
 import { findMatches, findOneMatch, hasMatch, countMatches } from './match.ts'
 import { applyRule, type RewriteContext } from './rewrite.ts'
@@ -76,12 +76,19 @@ export class Engine {
 
   private enabledRules(): Rule[] {
     return this.grammar.rules.filter(
-      (r) =>
-        r.enabled &&
-        r.lhs.nodes.length > 0 &&
-        (r.maxApplications === 0 || (this.appCount.get(r.id) ?? 0) < r.maxApplications) &&
-        this.fitsNodeBudget(r),
+      (r) => r.enabled && r.lhs.nodes.length > 0 && this.underCap(r) && this.fitsNodeBudget(r),
     )
+  }
+
+  /**
+   * May the rule fire again under its max-applications cap? The cap is a number
+   * or a global read now, so a cap rolled earlier in the run applies. 0 means
+   * unlimited; a missing or non-numeric global blocks the rule.
+   */
+  underCap(rule: Rule): boolean {
+    const cap = resolveOffset(rule.maxApplications, this.globals)
+    if (cap === undefined) return false
+    return cap === 0 || (this.appCount.get(rule.id) ?? 0) < cap
   }
 
   /** Net change in node count if this rule fires once: created − deleted. */
@@ -244,7 +251,7 @@ export class Engine {
       const nodes = Object.values(m.nodeMap)
       if (nodes.some((n) => used.has(n))) continue
       if (rule.probability < 1 && this.ctx.rng.next() > rule.probability) continue
-      if (rule.maxApplications && (this.appCount.get(rule.id) ?? 0) >= rule.maxApplications) break
+      if (!this.underCap(rule)) break
       if (!this.fitsNodeBudget(rule)) break // stop before exceeding maxNodes
       const changes = applyRule(this.index, rule, m, this.ctx)
       for (const n of nodes) used.add(n)

@@ -15,6 +15,7 @@ import type {
   Grammar,
   GrammarConfig,
   Graph,
+  Offset,
 } from './types.ts'
 import { uid } from './util.ts'
 
@@ -128,7 +129,7 @@ export interface RuleSpec {
   weight?: number
   probability?: number
   priority?: number
-  maxApplications?: number
+  maxApplications?: Offset
   enabled?: boolean
   description?: string
   color?: string

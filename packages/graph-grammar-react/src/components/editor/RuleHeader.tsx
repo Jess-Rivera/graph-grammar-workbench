@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Rule } from 'graph-grammar'
+import { isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
+import { ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -26,6 +28,8 @@ export function RuleHeader({ rule }: { rule: Rule }) {
   // re-render this header). Keyed by rule id at the call site, so it resets
   // when a different rule is opened.
   const [group, setGroup] = useState(rule.group ?? '')
+  // Same for the cap: it can switch between a number box and a global tag.
+  const [maxApps, setMaxApps] = useState(rule.maxApplications)
 
   return (
     <div className="rule-header">
@@ -117,15 +121,17 @@ export function RuleHeader({ rule }: { rule: Rule }) {
             }}
           />
         </label>
-        <label className="rh-param">
+        <label className="rh-param" title="Cap on firings per run: a number or a ◆ global (0 = unlimited)">
           <span>max apps</span>
-          <input
-            type="number"
-            min={0}
-            defaultValue={rule.maxApplications}
-            title="Cap on firings per run (0 = unlimited)"
-            onChange={(e) => {
-              rule.maxApplications = Number(e.target.value) || 0
+          <ValueOrGlobalInput
+            numeric
+            offset={false}
+            placeholder="0"
+            value={maxApps}
+            onChange={(v) => {
+              const next = isGlobalRef(v) ? { global: v.global } : Math.max(0, Number(v) || 0)
+              rule.maxApplications = next
+              setMaxApps(next)
               touch()
             }}
           />
