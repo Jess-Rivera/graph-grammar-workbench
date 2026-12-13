@@ -589,6 +589,46 @@
 .gg-root .force-knobs input[type='range'] {
   width: 100%;
 }
+/* one label-pull row: label, angle dial, degrees, remove */
+.gg-root .pull-row {
+  display: grid;
+  grid-template-columns: 1fr auto 56px auto;
+  gap: 6px;
+  align-items: center;
+}
+.gg-root .pull-row .pull-deg {
+  width: 100%;
+  min-width: 0;
+  appearance: textfield; /* no spinner arrows (Firefox) */
+}
+.gg-root .pull-row .pull-deg::-webkit-inner-spin-button,
+.gg-root .pull-row .pull-deg::-webkit-outer-spin-button {
+  -webkit-appearance: none; /* no spinner arrows (Edge / Chrome) */
+  margin: 0;
+}
+/* the angle wheel (lighting-dial style) */
+.gg-root .angle-dial {
+  cursor: crosshair;
+  touch-action: none;
+  flex: none;
+}
+.gg-root .angle-dial:focus-visible {
+  outline: 1px solid var(--accent, var(--text));
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+.gg-root .angle-dial-ring {
+  fill: var(--bg-1);
+  stroke: var(--border);
+}
+.gg-root .angle-dial-needle {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.gg-root .angle-dial-hub {
+  fill: var(--text);
+}
 
 /* stats */
 .gg-root .stats {

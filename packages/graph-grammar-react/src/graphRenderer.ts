@@ -12,6 +12,7 @@ import {
   DEFAULT_FORCE,
   type ForceParams,
   type GraphLayout,
+  type LabelPulls,
   type LayoutKind,
   type LayoutLink,
   type LayoutNode,
@@ -51,8 +52,8 @@ interface BodyGeom {
 }
 const DIM_EDGE = 0.05
 
-/** Shallow equality for two label→colour maps (cheap: a handful of labels). */
-function sameLabelColors(a: Record<string, string>, b: Record<string, string>): boolean {
+/** Shallow equality for two per-label maps (colours, pull angles; a handful of labels). */
+function sameLabelColors<T>(a: Record<string, T>, b: Record<string, T>): boolean {
   if (a === b) return true
   const ka = Object.keys(a)
   if (ka.length !== Object.keys(b).length) return false
@@ -94,6 +95,8 @@ export class GraphRenderer {
   /** Live force tuning. Seeded from app.settings and re-applied to whichever
    *  layout is current (so a layout swap inherits it). */
   private forceParams: ForceParams = { ...DEFAULT_FORCE }
+  /** Per-label pulls, likewise re-applied to whichever layout is current. */
+  private labelPulls: LabelPulls = {}
   /** Last settings the renderer applied, so `applySettings` can diff and touch
    *  only what actually changed (e.g. flipping `showLabels` won't reheat the sim). */
   private appliedSettings: WorkbenchSettings = defaultSettings()
@@ -203,7 +206,7 @@ export class GraphRenderer {
     this.ctx = canvas.getContext('2d')!
     this.bindEvents()
 
-    this.layout = createLayout(this.layoutKind, this.layoutCallbacks(), this.forceParams)
+    this.layout = createLayout(this.layoutKind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
 
     this.unsubs.push(this.app.on('graph', () => this.syncFromEngine(true)))
     this.unsubs.push(this.app.on('grammar', () => this.syncFromEngine(true)))
@@ -258,7 +261,7 @@ export class GraphRenderer {
     if (kind === this.layoutKind) return
     this.layout.destroy()
     this.layoutKind = kind
-    this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams)
+    this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
     this.layout.setGraph(this.nodes, this.links)
     this.fitAfterSettle = true // re-frame once the new layout settles
     this.layout.run(true)
@@ -293,8 +296,17 @@ export class GraphRenderer {
     if (s.respread !== prev.respread) this.setRespread(s.respread)
     const f = s.force
     const pf = prev.force
-    if (f.charge !== pf.charge || f.linkDistance !== pf.linkDistance || f.collideRadius !== pf.collideRadius) {
+    if (
+      f.charge !== pf.charge ||
+      f.linkDistance !== pf.linkDistance ||
+      f.collideRadius !== pf.collideRadius ||
+      f.pull !== pf.pull
+    ) {
       this.setForceParams(f)
+    }
+    if (!sameLabelColors(prev.labelPulls, s.labelPulls)) {
+      this.labelPulls = { ...s.labelPulls }
+      this.layout.setLabelPulls?.(this.labelPulls)
     }
     // A per-label colour change doesn't touch topology or positions, but it does
     // invalidate the resolved-style cache: bump the epoch so the next draw recolours.

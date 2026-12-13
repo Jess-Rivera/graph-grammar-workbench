@@ -1,8 +1,10 @@
 import * as d3 from 'd3'
 import {
   DEFAULT_FORCE,
+  pullVector,
   type ForceParams,
   type GraphLayout,
+  type LabelPulls,
   type LayoutLink,
   type LayoutHandlers,
   type LayoutNode,
@@ -24,12 +26,18 @@ export class ForceLayout implements GraphLayout {
    *  caller (so a layout swap inherits the current settings) and mutated by
    *  setForceParams. */
   private params: ForceParams
+  /** Per-label pulls (label → side). A pulled node gets a steady push toward its
+   *  side and drops the centring force on that axis, so the two don't fight. */
+  private pulls: LabelPulls
 
   constructor(
     private h: LayoutHandlers,
     params?: Partial<ForceParams>,
+    pulls?: LabelPulls,
   ) {
     this.params = { ...DEFAULT_FORCE, ...params }
+    this.pulls = { ...pulls }
+    this.cachePulls()
     this.linkForce = d3
       .forceLink<LayoutNode, LayoutLink>([])
       .id((d) => d.id)
@@ -40,12 +48,59 @@ export class ForceLayout implements GraphLayout {
       .force('link', this.linkForce)
       .force('charge', d3.forceManyBody<LayoutNode>().strength(this.params.charge).theta(0.9).distanceMax(400))
       .force('collide', d3.forceCollide<LayoutNode>(this.params.collideRadius))
-      .force('x', d3.forceX<LayoutNode>(0).strength(0.03))
-      .force('y', d3.forceY<LayoutNode>(0).strength(0.03))
+      .force(
+        'x',
+        d3.forceX<LayoutNode>(0).strength((n) => (this.pullsX(n) ? 0 : 0.03)),
+      )
+      .force(
+        'y',
+        d3.forceY<LayoutNode>(0).strength((n) => (this.pullsY(n) ? 0 : 0.03)),
+      )
+      .force('pull', (alpha: number) => this.applyPull(alpha))
       .alphaDecay(0.025)
       .on('tick', () => this.h.onTick())
       .on('end', () => this.h.onEnd())
     this.sim.stop()
+  }
+
+  /** Pull vectors per label, cached so the tick loop does no trig. */
+  private pullVecs = new Map<string, { x: number; y: number }>()
+
+  private pullsX(n: LayoutNode): boolean {
+    return (this.pullVecs.get(n.label)?.x ?? 0) !== 0
+  }
+
+  private pullsY(n: LayoutNode): boolean {
+    return (this.pullVecs.get(n.label)?.y ?? 0) !== 0
+  }
+
+  /** The pull force: a constant push (scaled by alpha like every d3 force) on
+   *  each node whose label has an angle. Constant rather than spring-like, so
+   *  it works the same however big the graph is. */
+  private applyPull(alpha: number) {
+    const k = this.params.pull * alpha
+    if (k === 0 || this.pullVecs.size === 0) return
+    for (const n of this.nodes) {
+      const v = this.pullVecs.get(n.label)
+      if (!v) continue
+      n.vx = (n.vx ?? 0) + v.x * k
+      n.vy = (n.vy ?? 0) + v.y * k
+    }
+  }
+
+  private cachePulls() {
+    this.pullVecs = new Map(Object.entries(this.pulls).map(([l, deg]) => [l, pullVector(deg)]))
+  }
+
+  setLabelPulls(pulls: LabelPulls) {
+    this.pulls = { ...pulls }
+    this.cachePulls()
+    // Re-evaluate the per-node centring strengths for the new pull set.
+    const fx = this.sim.force('x') as d3.ForceX<LayoutNode> | undefined
+    fx?.strength((n) => (this.pullsX(n) ? 0 : 0.03))
+    const fy = this.sim.force('y') as d3.ForceY<LayoutNode> | undefined
+    fy?.strength((n) => (this.pullsY(n) ? 0 : 0.03))
+    this.sim.alpha(Math.max(this.sim.alpha(), 0.3)).restart()
   }
 
   getForceParams(): ForceParams {

@@ -23,7 +23,8 @@ describe('workbench settings', () => {
       ...defaultSettings(),
       layout: 'dagre',
       showLabels: false,
-      force: { charge: -800, linkDistance: 120, collideRadius: 30 },
+      force: { charge: -800, linkDistance: 120, collideRadius: 30, pull: 9 },
+      labelPulls: { Start: 180, Gym: 0, Boss: 45 },
     }
     const res = parseSettings(serializeSettings(s))
     expect(res.ok).toBe(true)
@@ -95,5 +96,27 @@ describe('workbench settings', () => {
     const res = parseSettings(serializeSettings(s))
     expect(res.ok).toBe(true)
     if (res.ok) expect(res.settings.labelColors).toEqual({ Quest: '#abcdef', Token: '#123456' })
+  })
+
+  it('keeps only well-formed label pulls and clamps the pull strength', () => {
+    const clamped = clampSettings({
+      ...defaultSettings(),
+      force: { ...defaultSettings().force, pull: 999 },
+      labelPulls: { Start: 180, Gym: -90, Big: 725, Bad: 'sideways', Nan: NaN, '': 90 } as never,
+    })
+    // Angles normalise into [0, 360); junk entries drop.
+    expect(clamped.labelPulls).toEqual({ Start: 180, Gym: 270, Big: 5 })
+    expect(clamped.force.pull).toBe(FORCE_BOUNDS.pull.max)
+  })
+
+  it('converts side-name pulls from older settings to angles', () => {
+    const merged = mergeSettings({ labelPulls: { Start: 'left', Gym: 'right', Up: 'up', Down: 'down' } } as never)
+    expect(merged.labelPulls).toEqual({ Start: 180, Gym: 0, Up: 90, Down: 270 })
+  })
+
+  it('fills label pulls in for older settings that lack them', () => {
+    const merged = mergeSettings({ force: { charge: -200 } } as never)
+    expect(merged.labelPulls).toEqual({})
+    expect(merged.force.pull).toBe(defaultSettings().force.pull)
   })
 })

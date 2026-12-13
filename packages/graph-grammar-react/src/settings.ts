@@ -1,4 +1,4 @@
-import { DEFAULT_FORCE, type ForceParams, type LayoutKind } from './layout/types.ts'
+import { DEFAULT_FORCE, normAngle, type ForceParams, type LabelPulls, type LayoutKind } from './layout/types.ts'
 import { isHexColor } from './colors.ts'
 
 // ============================================================================
@@ -10,7 +10,7 @@ import { isHexColor } from './colors.ts'
 // portable JSON file so a tuned setup can be saved and shared.
 // ============================================================================
 
-export type { ForceParams } from './layout/types.ts'
+export type { ForceParams, LabelPulls } from './layout/types.ts'
 
 /** The full, serialisable set of frequently-adjusted workbench preferences. */
 export interface WorkbenchSettings {
@@ -40,6 +40,11 @@ export interface WorkbenchSettings {
    * entry here pins a label to a chosen colour so the user can tell them apart.
    */
   labelColors: Record<string, string>
+  /**
+   * Per-label pulls for the force layout (label → angle in degrees, 0 = right,
+   * 90 = up), so e.g. Start drifts left (180) and Gym right (0). Empty by default.
+   */
+  labelPulls: LabelPulls
 }
 
 /** Allowed layout kinds, for validating imported / stored values. */
@@ -54,6 +59,7 @@ export const FORCE_BOUNDS: Record<keyof ForceParams, { min: number; max: number 
   charge: { min: -3000, max: 0 }, // negative = repulsion; bigger magnitude spreads dense graphs
   linkDistance: { min: 5, max: 600 },
   collideRadius: { min: 0, max: 120 },
+  pull: { min: 0, max: 30 },
 }
 
 /** Factory for the stock settings (deep copy so callers can mutate freely). */
@@ -68,6 +74,7 @@ export function defaultSettings(): WorkbenchSettings {
     hiddenNodes: [],
     hiddenEdges: [],
     labelColors: {},
+    labelPulls: {},
   }
 }
 
@@ -92,6 +99,23 @@ function sanitizeLabelColors(raw: unknown): Record<string, string> {
   return out
 }
 
+/** Older settings stored a side name; map it to its angle. */
+const SIDE_ANGLES: Record<string, number> = { right: 0, up: 90, left: 180, down: 270 }
+
+/** Keep only well-formed `label → angle` entries from an untrusted pulls map,
+ *  normalised to [0, 360). */
+function sanitizeLabelPulls(raw: unknown): LabelPulls {
+  const out: LabelPulls = {}
+  if (raw && typeof raw === 'object') {
+    for (const [label, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (!label) continue
+      const deg = typeof v === 'string' ? SIDE_ANGLES[v] : v
+      if (typeof deg === 'number' && Number.isFinite(deg)) out[label] = normAngle(Math.round(deg))
+    }
+  }
+  return out
+}
+
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 /** Coerce one possibly-bad force value to a finite number within its bound. */
@@ -110,6 +134,7 @@ export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
       charge: clampForce('charge', s.force?.charge),
       linkDistance: clampForce('linkDistance', s.force?.linkDistance),
       collideRadius: clampForce('collideRadius', s.force?.collideRadius),
+      pull: clampForce('pull', s.force?.pull),
     },
     showLabels: !!s.showLabels,
     preview: !!s.preview,
@@ -118,6 +143,7 @@ export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
     hiddenNodes: sanitizeLabelList(s.hiddenNodes),
     hiddenEdges: sanitizeLabelList(s.hiddenEdges),
     labelColors: sanitizeLabelColors(s.labelColors),
+    labelPulls: sanitizeLabelPulls(s.labelPulls),
   }
 }
 

@@ -29,10 +29,32 @@ export interface ForceParams {
   linkDistance: number
   /** Hard collision radius so node circles don't overlap (0 disables it). */
   collideRadius: number
+  /** How hard a node with a label pull (see {@link LabelPulls}) is pushed toward
+   *  its side. A steady push per tick, so it does not grow with distance. */
+  pull: number
 }
 
 /** Stock force parameters — the values the simulation has always shipped with. */
-export const DEFAULT_FORCE: ForceParams = { charge: -120, linkDistance: 60, collideRadius: 18 }
+export const DEFAULT_FORCE: ForceParams = { charge: -120, linkDistance: 60, collideRadius: 18, pull: 10 }
+
+/**
+ * Per-label pulls for the force layout (label → angle in degrees). The angle
+ * reads like a lighting dial: 0 = right, 90 = up, 180 = left, 270 = down. Nodes
+ * of a pulled label drift that way instead of toward the centre.
+ */
+export type LabelPulls = Record<string, number>
+
+/** Normalise an angle to [0, 360). */
+export const normAngle = (deg: number): number => ((deg % 360) + 360) % 360
+
+/** Unit vector for a pull angle in canvas space (y grows downward). */
+export function pullVector(deg: number): { x: number; y: number } {
+  const r = (deg * Math.PI) / 180
+  // Round off float dust so 90 gives exactly x = 0 (keeps the centring force on that axis).
+  const x = Math.round(Math.cos(r) * 1e9) / 1e9
+  const y = Math.round(-Math.sin(r) * 1e9) / 1e9
+  return { x, y }
+}
 
 /**
  * A host-graph node as the renderer sees it: the engine's `GNode` (which already
@@ -80,6 +102,8 @@ export interface GraphLayout {
   setForceParams?(p: Partial<ForceParams>): void
   /** Current force parameters, if this layout has any. */
   getForceParams?(): ForceParams
+  /** Set the per-label pulls. Only the force layout implements this. */
+  setLabelPulls?(pulls: LabelPulls): void
   // --- drag: force pins via fx/fy; static layouts just move the node ---
   dragStart(n: LayoutNode): void
   dragMove(n: LayoutNode, x: number, y: number): void

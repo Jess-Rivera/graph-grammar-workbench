@@ -37,7 +37,7 @@ export {
   parseSettings,
   FORCE_BOUNDS,
 } from './settings.ts'
-export type { WorkbenchSettings, ForceParams, ParseSettingsResult } from './settings.ts'
+export type { WorkbenchSettings, ForceParams, LabelPulls, ParseSettingsResult } from './settings.ts'
 export { LayoutSettings } from './components/controls/LayoutSettings.tsx'
 
 // --- multi-grammar composition (grammars as composable modules) -------------
