@@ -1,4 +1,4 @@
-import type { GlobalVar, PatternGraph, PropBound, PropExpr, PropPredicate, Rule } from 'graph-grammar'
+import type { GlobalVar, Offset, PatternGraph, PropBound, PropExpr, PropPredicate, Rule } from 'graph-grammar'
 import { isGlobalRef } from 'graph-grammar'
 
 // ============================================================================
@@ -22,25 +22,34 @@ function ruleExpressions(rule: Rule): PropExpr[] {
   return [...fromRhs, ...Object.values(rule.setGlobals ?? {})]
 }
 
-function boundGlobal(bound: PropBound): string | null {
-  return isGlobalRef(bound) ? bound.global : null
+/** The global an offset reads, if any. */
+function offsetGlobals(add: Offset | undefined): string[] {
+  return add !== undefined && typeof add !== 'number' ? [add.global] : []
+}
+
+/** The globals a bound reads: the bound's own global and its offset's. */
+function boundGlobals(bound: PropBound): string[] {
+  if (typeof bound === 'number') return []
+  return [...(isGlobalRef(bound) ? [bound.global] : []), ...offsetGlobals(bound.add)]
 }
 
 /** The global names an expression reads. */
 function expressionReads(expr: PropExpr): string[] {
-  if (expr.kind === 'global') return [expr.name]
-  if (expr.kind === 'randInt' || expr.kind === 'randFloat') {
-    return [boundGlobal(expr.min), boundGlobal(expr.max)].filter((name): name is string => name !== null)
-  }
+  if (expr.kind === 'global') return [expr.name, ...offsetGlobals(expr.add)]
+  if (expr.kind === 'randInt' || expr.kind === 'randFloat')
+    return [...boundGlobals(expr.min), ...boundGlobals(expr.max)]
   return []
 }
 
 /** The global names a rule reads (predicates and expressions). */
 export function globalsReadBy(rule: Rule): string[] {
-  const fromPredicates = rulePredicates(rule)
-    .map((p) => (isGlobalRef(p.value) ? p.value.global : null))
-    .filter((name): name is string => name !== null)
-  return [...new Set([...fromPredicates, ...ruleExpressions(rule).flatMap(expressionReads)])]
+  const fromPredicates = rulePredicates(rule).flatMap((p) =>
+    isGlobalRef(p.value) ? [p.value.global, ...offsetGlobals(p.value.add)] : [],
+  )
+  const fromRelations = [rule.lhs, ...(rule.nac ?? [])].flatMap((p) =>
+    (p.relations ?? []).flatMap((r) => offsetGlobals(r.value)),
+  )
+  return [...new Set([...fromPredicates, ...fromRelations, ...ruleExpressions(rule).flatMap(expressionReads)])]
 }
 
 /**
@@ -59,12 +68,21 @@ export function globalProblems(rule: Rule, globals: GlobalVar[] | undefined): st
   return problems
 }
 
+function renameInOffset(add: Offset | undefined, from: string, to: string): void {
+  if (add !== undefined && typeof add !== 'number' && add.global === from) add.global = to
+}
+
 function renameInBound(bound: PropBound, from: string, to: string): void {
+  if (typeof bound === 'number') return
   if (isGlobalRef(bound) && bound.global === from) bound.global = to
+  renameInOffset(bound.add, from, to)
 }
 
 function renameInExpression(expr: PropExpr, from: string, to: string): void {
-  if (expr.kind === 'global' && expr.name === from) expr.name = to
+  if (expr.kind === 'global') {
+    if (expr.name === from) expr.name = to
+    renameInOffset(expr.add, from, to)
+  }
   if (expr.kind === 'randInt' || expr.kind === 'randFloat') {
     renameInBound(expr.min, from, to)
     renameInBound(expr.max, from, to)
@@ -73,8 +91,9 @@ function renameInExpression(expr: PropExpr, from: string, to: string): void {
 
 /** Point every reference to global `from` in the rule at `to` instead. */
 export function renameGlobalInRule(rule: Rule, from: string, to: string): void {
-  for (const p of rulePredicates(rule)) if (isGlobalRef(p.value) && p.value.global === from) p.value.global = to
+  for (const p of rulePredicates(rule)) if (isGlobalRef(p.value)) renameInBound(p.value, from, to)
   for (const expr of ruleExpressions(rule)) renameInExpression(expr, from, to)
+  for (const p of [rule.lhs, ...(rule.nac ?? [])]) for (const r of p.relations ?? []) renameInOffset(r.value, from, to)
   if (rule.setGlobals && from in rule.setGlobals) {
     rule.setGlobals[to] = rule.setGlobals[from]
     delete rule.setGlobals[from]

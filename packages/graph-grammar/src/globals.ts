@@ -1,4 +1,4 @@
-import type { GlobalRef, GlobalVar, PropValue, Props } from './types.ts'
+import type { GlobalRef, GlobalVar, Offset, PropValue, Props } from './types.ts'
 
 // ============================================================================
 // Grammar globals at run time.
@@ -35,11 +35,26 @@ export function isGlobalRef(x: unknown): x is GlobalRef {
 }
 
 /**
+ * The number an offset stands for: itself, or the value of the global it names
+ * (0 when there is no offset). Undefined when that global is missing or not a
+ * number.
+ */
+export function resolveOffset(add: Offset | undefined, values: Props | undefined): number | undefined {
+  if (add === undefined) return 0
+  if (typeof add === 'number') return add
+  const v = values?.[add.global]
+  return typeof v === 'number' ? v : undefined
+}
+
+/**
  * The value a global reference stands for: the global's value, plus `add` when
- * both are numbers. Undefined when the global does not exist.
+ * it is a number. Undefined when the global does not exist, or when it is a
+ * number and its offset names a missing or non-numeric global.
  */
 export function readGlobal(ref: GlobalRef, values: Props | undefined): PropValue | undefined {
   if (!values || !(ref.global in values)) return undefined
   const v = values[ref.global]
-  return typeof v === 'number' && ref.add ? v + ref.add : v
+  if (typeof v !== 'number') return v
+  const off = resolveOffset(ref.add, values)
+  return off === undefined ? undefined : v + off
 }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { X } from 'lucide-react'
-import type { GlobalRef, PropValue } from 'graph-grammar'
+import type { GlobalRef, Offset, PropValue } from 'graph-grammar'
 import { isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { coerce } from '../../util.ts'
@@ -14,7 +14,8 @@ type Value = PropValue | PropValue[] | GlobalRef | undefined
  * One value box that holds either a fixed value or a grammar global. Type a
  * value as usual, or open the box's list and pick a global; a picked global
  * shows as a tag (switch it with the tag's list, clear it with ✕) with a `+n`
- * offset beside it. `numeric` keeps fixed values numbers (for random bounds).
+ * offset beside it (a number or another global). `numeric` keeps fixed values
+ * numbers (for random bounds); `offset={false}` hides the offset box.
  */
 export function ValueOrGlobalInput({
   value,
@@ -22,12 +23,14 @@ export function ValueOrGlobalInput({
   numeric = false,
   disabled = false,
   placeholder = 'value',
+  offset = true,
 }: {
   value: Value
   onChange: (v: PropValue | GlobalRef) => void
   numeric?: boolean
   disabled?: boolean
   placeholder?: string
+  offset?: boolean
 }) {
   const app = useApp()
   const listId = useId()
@@ -60,13 +63,13 @@ export function ValueOrGlobalInput({
             <X size={11} />
           </button>
         </span>
-        <input
-          className="bound-add"
-          type="number"
-          title="Added to the global (use a negative number to subtract)"
-          value={value.add ?? 0}
-          onChange={(e) => onChange({ ...value, add: Number(e.target.value) || undefined })}
-        />
+        {offset && (
+          <OffsetInput
+            title="Added to the global: a number (negative subtracts) or another global"
+            value={value.add}
+            onChange={(add) => onChange({ ...value, add })}
+          />
+        )}
       </span>
     )
   }
@@ -94,6 +97,33 @@ export function ValueOrGlobalInput({
           ))}
         </datalist>
       )}
+    </span>
+  )
+}
+
+/**
+ * The `+` offset after a global or a prop: a number, or another global (its
+ * value is added). Empty or 0 means no offset.
+ */
+export function OffsetInput({
+  value,
+  onChange,
+  title,
+}: {
+  value: Offset | undefined
+  onChange: (v: Offset | undefined) => void
+  title: string
+}) {
+  return (
+    <span className="offset-input" title={title}>
+      <span className="offset-plus">+</span>
+      <ValueOrGlobalInput
+        numeric
+        offset={false}
+        placeholder="0"
+        value={value === undefined ? 0 : typeof value === 'number' ? value : { global: value.global }}
+        onChange={(v) => onChange(isGlobalRef(v) ? { global: v.global } : Number(v) || undefined)}
+      />
     </span>
   )
 }

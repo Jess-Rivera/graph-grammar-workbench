@@ -93,7 +93,8 @@ export const PredicateOpSchema = z.enum([
   'in',
 ])
 
-export const GlobalRefSchema = z.object({ global: z.string(), add: z.number().optional() })
+export const OffsetSchema = z.union([z.number(), z.object({ global: z.string() })])
+export const GlobalRefSchema = z.object({ global: z.string(), add: OffsetSchema.optional() })
 
 export const PropPredicateSchema = z.object({
   key: z.string(),
@@ -126,7 +127,7 @@ export const PatternRelationSchema = z.object({
   op: RelationOpSchema,
   b: z.string(),
   bKey: z.string(),
-  value: z.number().optional(),
+  value: OffsetSchema.optional(),
 })
 
 export const PatternGraphSchema = z.object({
@@ -137,7 +138,7 @@ export const PatternGraphSchema = z.object({
 
 // --- RHS replacement --------------------------------------------------------
 
-export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: z.number().optional() })
+export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: OffsetSchema.optional() })
 export const PropBoundSchema = z.union([z.number(), PropRefSchema, GlobalRefSchema])
 
 export const PropExprSchema = z.discriminatedUnion('kind', [
@@ -147,7 +148,7 @@ export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('randFloat'), min: PropBoundSchema, max: PropBoundSchema }),
   z.object({ kind: z.literal('increment'), from: z.string(), key: z.string(), by: z.number() }),
   z.object({ kind: z.literal('counter') }),
-  z.object({ kind: z.literal('global'), name: z.string(), add: z.number().optional() }),
+  z.object({ kind: z.literal('global'), name: z.string(), add: OffsetSchema.optional() }),
 ])
 
 export const RhsNodeSchema = z

@@ -22,7 +22,7 @@ type PropTarget = { setProps?: Record<string, PropExpr> }
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
 import { NodePicker } from './NodePicker.tsx'
-import { ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
+import { OffsetInput, ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
 import { defaultExpr, hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
 
 interface Props {
@@ -225,8 +225,8 @@ function RelationEditor({ rule, nodeId, commit }: { rule: Rule; nodeId: string; 
     <>
       <h5>Relations to other LHS nodes</h5>
       <div className="insp-note">
-        within / beyond: |this − other| ≤ / &gt; value. Others: this vs other + value. Blank value with eq / neq
-        compares any props.
+        within / beyond: |this − other| ≤ / &gt; value. Others: this vs other + value. The value is a number or a ◆
+        global. Blank value with eq / neq compares any props.
       </div>
       <div className="pred-list">
         {mine.map((rel, i) => (
@@ -258,12 +258,16 @@ function RelationEditor({ rule, nodeId, commit }: { rule: Rule; nodeId: string; 
               placeholder="other key"
               onChange={(e) => update(rel, { bKey: e.target.value })}
             />
-            <input
-              className="pred-val"
-              type="number"
-              value={rel.value ?? ''}
-              placeholder="value"
-              onChange={(e) => update(rel, { value: e.target.value === '' ? undefined : Number(e.target.value) })}
+            <ValueOrGlobalInput
+              offset={false}
+              value={
+                rel.value === undefined ? '' : typeof rel.value === 'number' ? rel.value : { global: rel.value.global }
+              }
+              onChange={(v) => {
+                if (isGlobalRef(v)) return update(rel, { value: { global: v.global } })
+                const n = typeof v === 'number' ? v : v === '' ? undefined : Number(v)
+                update(rel, { value: n === undefined || isNaN(n) ? undefined : n })
+              }}
             />
             <button
               className="icon-btn"
@@ -611,8 +615,8 @@ function ExprRow({
 
 /**
  * One randInt / randFloat bound: a fixed number, a prop of a matched LHS node
- * plus a constant (for example "mainPos of the Tip, + -1"), or a grammar global
- * plus a constant.
+ * plus an offset (for example "mainPos of the Tip, + -1"), or a grammar global
+ * plus an offset. An offset is a number or another global.
  */
 function BoundInput({
   title,
@@ -654,12 +658,10 @@ function BoundInput({
             value={value.key}
             onChange={(e) => onChange({ ...value, key: e.target.value })}
           />
-          <input
-            className="pred-val bound-add"
-            type="number"
-            title="added to the prop (use a negative number to subtract)"
-            value={value.add ?? 0}
-            onChange={(e) => onChange({ ...value, add: Number(e.target.value) || 0 })}
+          <OffsetInput
+            title="Added to the prop: a number (negative subtracts) or a global"
+            value={value.add}
+            onChange={(add) => onChange({ ...value, add })}
           />
         </>
       ) : (

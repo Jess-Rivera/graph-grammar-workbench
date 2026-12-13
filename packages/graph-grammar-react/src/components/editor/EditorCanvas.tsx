@@ -36,6 +36,8 @@ interface Props {
   newEdgeDirected: boolean
   commit: () => void
   onDelete: () => void
+  /** Extra buttons shown beside "+ NAC" in the top-left corner. */
+  cornerExtra?: React.ReactNode
 }
 
 type Drag =
@@ -59,7 +61,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * LHS/RHS gutter is the morphism. NAC panels are pattern panels like the LHS but
  * never map , the engine matches each independently and blocks the rule if found.
  */
-export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit, onDelete }: Props) {
+export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit, onDelete, cornerExtra }: Props) {
   const app = useApp()
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag>(null)
@@ -980,13 +982,16 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
           )}
         </g>
       </svg>
-      <button
-        className="ec-add-nac"
-        title="Add a NAC , a forbidden pattern that blocks the rule when present"
-        onClick={addNac}
-      >
-        + NAC
-      </button>
+      <div className="ec-corner">
+        <button
+          className="ec-add-nac"
+          title="Add a NAC , a forbidden pattern that blocks the rule when present"
+          onClick={addNac}
+        >
+          + NAC
+        </button>
+        {cornerExtra}
+      </div>
       <div className="ec-zoom">
         <button title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
           <Minus size={14} />

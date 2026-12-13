@@ -11,7 +11,7 @@ import type {
 } from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
-import { isGlobalRef, readGlobal } from './globals.ts'
+import { isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
 
 // ============================================================================
 // Subgraph matching.
@@ -84,12 +84,16 @@ function isWildLabel(pn: PatternNode): boolean {
   return !!pn.wildcard || pn.label === '*' || pn.label === ''
 }
 
-/** Evaluate a cross-node relation on two bound host nodes' props. */
-export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation): boolean {
+/**
+ * Evaluate a cross-node relation on two bound host nodes' props. A global
+ * offset reads `globals`; a missing or non-numeric one fails the relation.
+ */
+export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation, globals?: Props): boolean {
   const a = aProps[r.aKey]
   const b = bProps[r.bKey]
-  const offset = r.value ?? 0
   if ((r.op === 'eq' || r.op === 'neq') && r.value === undefined) return (a === b) === (r.op === 'eq')
+  const offset = resolveOffset(r.value, globals)
+  if (offset === undefined) return false
   if (typeof a !== 'number' || typeof b !== 'number') return false
   switch (r.op) {
     case 'within':
@@ -369,7 +373,8 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
   // Cross-node relations need every node bound, so they gate the full match.
   function relationsOk(): boolean {
     for (const { ai, bi, rel } of cp.relations) {
-      if (!evalRelation(host.nodes.get(boundHost[ai]!)!.props, host.nodes.get(boundHost[bi]!)!.props, rel)) return false
+      if (!evalRelation(host.nodes.get(boundHost[ai]!)!.props, host.nodes.get(boundHost[bi]!)!.props, rel, globals))
+        return false
     }
     return true
   }

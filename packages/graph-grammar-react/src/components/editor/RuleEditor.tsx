@@ -28,6 +28,11 @@ export function RuleEditor() {
   // Map rules use undirected links, so new edges start undirected.
   const [newEdgeDirected, setNewEdgeDirected] = useState(false)
   const [sel, setSel] = useState<Sel>(null)
+  // the rule-level inspector (Set globals), shown while nothing is selected
+  const [ruleInspector, setRuleInspector] = useState(false)
+  useEffect(() => {
+    if (sel) setRuleInspector(false)
+  }, [sel])
   // bump to re-render after a structural edit (positions, labels, topology)
   const [, commitTick] = useReducer((x: number) => x + 1, 0)
   // the node an inspector control points at (hover / focus), highlighted on the canvas
@@ -130,8 +135,20 @@ export function RuleEditor() {
             newEdgeDirected={newEdgeDirected}
             commit={commit}
             onDelete={deleteSelection}
+            cornerExtra={
+              !sel &&
+              !ruleInspector && (
+                <button
+                  className="ec-add-nac"
+                  title="Globals this rule writes when it fires"
+                  onClick={() => setRuleInspector(true)}
+                >
+                  ◆ Set globals{rule.setGlobals ? ` (${Object.keys(rule.setGlobals).length})` : ''}
+                </button>
+              )
+            }
           />
-          {sel && (
+          {(sel || ruleInspector) && (
             // Dock the inspector on the OPPOSITE side of the element being edited so
             // it doesn't cover (and block clicks on) the panel you're working in.
             <div
@@ -144,11 +161,24 @@ export function RuleEditor() {
                 onPointerDown={startInspectorResize}
                 onDoubleClick={() => setInspectorWidth(null)}
               />
-              <button className="ei-close icon-btn" title="Close (deselect)" onClick={() => setSel(null)}>
+              <button
+                className="ei-close icon-btn"
+                title="Close (deselect)"
+                onClick={() => {
+                  setSel(null)
+                  setRuleInspector(false)
+                }}
+              >
                 <X size={15} />
               </button>
               <Inspector
-                key={sel.kind === 'map' ? 'map-' + sel.rhsNodeId : sel.kind + '-' + sel.panel + '-' + sel.id}
+                key={
+                  !sel
+                    ? 'rule'
+                    : sel.kind === 'map'
+                      ? 'map-' + sel.rhsNodeId
+                      : sel.kind + '-' + sel.panel + '-' + sel.id
+                }
                 rule={rule}
                 sel={sel}
                 commit={commit}

@@ -1,7 +1,7 @@
 import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
-import { isGlobalRef, readGlobal, type GlobalState } from './globals.ts'
+import { isGlobalRef, readGlobal, resolveOffset, type GlobalState } from './globals.ts'
 
 // ============================================================================
 // Rewriting (the "double pushout"-flavoured rewrite step, simplified).
@@ -40,7 +40,8 @@ function resolveBound(
   }
   const hid = nodeMap[bound.from]
   const v = hid ? host.nodes.get(hid)?.props[bound.key] : undefined
-  return typeof v === 'number' ? v + (bound.add ?? 0) : null
+  const off = resolveOffset(bound.add, ctx.globals?.values)
+  return typeof v === 'number' && off !== undefined ? v + off : null
 }
 
 function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap: Record<string, string>): PropValue {

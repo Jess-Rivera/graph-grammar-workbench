@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { GripVertical, Plus, X } from 'lucide-react'
 import type { GlobalVar } from 'graph-grammar'
 import { useApp, useAppEvent } from '../../AppContext.tsx'
 import { CollapsibleGroup } from '../Collapsible.tsx'
@@ -10,12 +10,19 @@ import { coerce } from '../../util.ts'
  * them in its pattern. A global is protected (read-only) unless "writable" is
  * ticked; only writable globals can be changed by a rule's "Set globals".
  * "now" is the current run's value, which a writable global can move away from
- * its start value; Reset puts it back.
+ * its start value; Reset puts it back. Drag a row by its grip to reorder.
  */
 export function GlobalsPanel() {
   const app = useAppEvent('config', 'graph', 'grammar')
   const [collapsed, setCollapsed] = useState(false)
   const globals = app.globals
+  // drag-to-reorder: the row being dragged, and the row + half it is over
+  const [dragName, setDragName] = useState<string | null>(null)
+  const [over, setOver] = useState<{ name: string; after: boolean } | null>(null)
+  const endDrag = () => {
+    setDragName(null)
+    setOver(null)
+  }
 
   return (
     <section className="panel-section">
@@ -28,6 +35,7 @@ export function GlobalsPanel() {
           )}
           {globals.length > 0 && (
             <div className="globals-head" aria-hidden>
+              <span />
               <span>name</span>
               <span>start</span>
               <span title="Ticked: rules may change it. Unticked: protected (read-only).">writable</span>
@@ -36,7 +44,22 @@ export function GlobalsPanel() {
             </div>
           )}
           {globals.map((g) => (
-            <GlobalRow key={g.name} global={g} runValue={app.engine.globals[g.name]} />
+            <GlobalRow
+              key={g.name}
+              global={g}
+              runValue={app.engine.globals[g.name]}
+              dragging={dragName === g.name}
+              dropEdge={over?.name === g.name && dragName !== g.name ? (over.after ? 'after' : 'before') : null}
+              onDragStart={() => setDragName(g.name)}
+              onDragOver={(after) => {
+                if (over?.name !== g.name || over.after !== after) setOver({ name: g.name, after })
+              }}
+              onDrop={(after) => {
+                if (dragName) app.moveGlobal(dragName, g.name, after)
+                endDrag()
+              }}
+              onDragEnd={endDrag}
+            />
           ))}
           <button className="small" onClick={() => app.addGlobal()}>
             <Plus size={13} /> global
@@ -47,8 +70,33 @@ export function GlobalsPanel() {
   )
 }
 
-function GlobalRow({ global, runValue }: { global: GlobalVar; runValue: GlobalVar['value'] | undefined }) {
+function GlobalRow({
+  global,
+  runValue,
+  dragging,
+  dropEdge,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+}: {
+  global: GlobalVar
+  runValue: GlobalVar['value'] | undefined
+  dragging: boolean
+  dropEdge: 'before' | 'after' | null
+  onDragStart: () => void
+  onDragOver: (after: boolean) => void
+  onDrop: (after: boolean) => void
+  onDragEnd: () => void
+}) {
   const app = useApp()
+  // Only the grip starts a drag, so the text boxes keep normal text selection.
+  const [armed, setArmed] = useState(false)
+  // true when the pointer is over the lower half of this row (drop after it)
+  const lowerHalf = (e: React.DragEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return e.clientY > r.top + r.height / 2
+  }
   // The name commits on blur / Enter, so a rename never runs per keystroke
   // (each rename rewrites every rule reference).
   const [draftName, setDraftName] = useState(global.name)
@@ -67,7 +115,36 @@ function GlobalRow({ global, runValue }: { global: GlobalVar; runValue: GlobalVa
   const moved = runValue !== undefined && runValue !== global.value
 
   return (
-    <div className="globals-row">
+    <div
+      className={'globals-row' + (dragging ? ' dragging' : '') + (dropEdge ? ' drop-' + dropEdge : '')}
+      draggable={armed}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', global.name)
+        onDragStart()
+      }}
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        onDragOver(lowerHalf(e))
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        onDrop(lowerHalf(e))
+      }}
+      onDragEnd={() => {
+        setArmed(false)
+        onDragEnd()
+      }}
+    >
+      <span
+        className="drag-handle"
+        title="Drag to reorder"
+        onPointerDown={() => setArmed(true)}
+        onPointerUp={() => setArmed(false)}
+      >
+        <GripVertical size={13} />
+      </span>
       <input
         className="pred-key"
         value={draftName}

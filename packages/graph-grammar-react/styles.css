@@ -932,6 +932,7 @@
 }
 .gg-root .module-row:hover .drag-handle,
 .gg-root .rule-row:hover .drag-handle,
+.gg-root .globals-row:hover .drag-handle,
 .gg-root .collapsible-head:hover .drag-handle {
   color: var(--text-dim);
 }
@@ -1711,11 +1712,15 @@
 .gg-root .nac-del:hover .nac-del-x {
   fill: #fff;
 }
-.gg-root .ec-add-nac {
+.gg-root .ec-corner {
   position: absolute;
   left: 10px;
   top: 10px;
   z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+.gg-root .ec-add-nac {
   background: color-mix(in srgb, var(--bg-1) 86%, transparent);
   backdrop-filter: blur(6px);
   border: 1px solid var(--border-2);
@@ -2150,9 +2155,22 @@
 .gg-root .globals-head,
 .gg-root .globals-row {
   display: grid;
-  grid-template-columns: minmax(70px, 1.2fr) minmax(50px, 1fr) auto minmax(32px, auto) auto;
+  grid-template-columns: auto minmax(70px, 1.2fr) minmax(50px, 1fr) auto minmax(32px, auto) auto;
   gap: 5px;
   align-items: center;
+}
+/* the globals grip sits in a dense grid, so keep it visible without hover */
+.gg-root .globals-row .drag-handle {
+  color: var(--text-dim);
+}
+.gg-root .globals-row.dragging {
+  opacity: 0.4;
+}
+.gg-root .globals-row.drop-before {
+  box-shadow: 0 -2px 0 -1px var(--accent);
+}
+.gg-root .globals-row.drop-after {
+  box-shadow: 0 2px 0 -1px var(--accent);
 }
 .gg-root .globals-head {
   font-size: 10px;
@@ -2194,6 +2212,24 @@
 }
 .gg-root .value-combo .bound-add {
   width: 52px;
+}
+/* the + offset after a global or prop: a number or another global */
+.gg-root .offset-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.gg-root .offset-plus {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.gg-root .offset-input .value-combo {
+  flex: none;
+}
+.gg-root .offset-input .value-combo .pred-val {
+  flex: none;
+  width: 64px;
 }
 .gg-root .global-tag {
   display: inline-flex;

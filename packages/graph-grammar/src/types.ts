@@ -60,8 +60,15 @@ export type PredicateOp = 'exists' | 'absent' | 'eq' | 'neq' | 'gt' | 'gte' | 'l
  */
 export interface GlobalRef {
   global: string
-  add?: number
+  add?: Offset
 }
+
+/**
+ * The `+ add` on a global or a prop reference: a fixed number, or the current
+ * value of another global (`{ global: name }`). A missing or non-numeric
+ * offset global makes the whole reference unresolved.
+ */
+export type Offset = number | { global: string }
 
 export interface PropPredicate {
   key: string
@@ -109,7 +116,8 @@ export interface PatternRelation {
   op: RelationOp
   b: string
   bKey: string
-  value?: number
+  /** The offset or tolerance: a number or a global. Blank with eq / neq compares any props. */
+  value?: Offset
 }
 
 export interface PatternGraph {
@@ -158,7 +166,7 @@ export interface RhsGraph {
 export interface PropRef {
   from: string
   key: string
-  add?: number
+  add?: Offset
 }
 
 /** A random-range bound: a fixed number, a prop of a matched LHS node, or a
@@ -172,7 +180,7 @@ export type PropExpr =
   | { kind: 'randFloat'; min: PropBound; max: PropBound }
   | { kind: 'increment'; from: string; key: string; by: number }
   | { kind: 'counter' } // global monotonically increasing counter
-  | { kind: 'global'; name: string; add?: number } // a grammar global (+ add when numeric)
+  | { kind: 'global'; name: string; add?: Offset } // a grammar global (+ add when numeric)
 
 // ---------------------------------------------------------------------------
 // Edge embedding / gluing instructions. When an LHS node is deleted but had

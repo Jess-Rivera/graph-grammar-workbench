@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Engine } from '../src/engine.ts'
 import { plan, hasNodeLabeled } from '../src/plan.ts'
-import { evalPredicate } from '../src/match.ts'
+import { evalPredicate, evalRelation } from '../src/match.ts'
 import { exportGrammar, importGrammar } from '../src/serialize.ts'
 import { makeNode, emptyGraph } from '../src/graph.ts'
 import { pn, rn, rule, grammar, incProp, globalValue } from '../src/builders.ts'
@@ -87,6 +87,59 @@ describe('grammar globals', () => {
     const engine = new Engine(withGlobals([roll], [{ name: 'lo', value: 9, writable: false }]))
     engine.run()
     expect(engine.graph.nodes[0].props.v).toBe(9)
+  })
+
+  it('an offset can be another global, on a global or a prop bound', () => {
+    const vals = { pathMax: 10, adj: 3 }
+    const lt = (n: number) =>
+      evalPredicate({ n }, { key: 'n', op: 'lt', value: { global: 'pathMax', add: { global: 'adj' } } }, vals)
+    expect(lt(12)).toBe(true)
+    expect(lt(13)).toBe(false)
+    // a missing offset global leaves the reference unresolved, so the comparison fails
+    expect(
+      evalPredicate({ n: 1 }, { key: 'n', op: 'lt', value: { global: 'pathMax', add: { global: 'nope' } } }, vals),
+    ).toBe(false)
+
+    const roll = selfRule('roll', {
+      maxApplications: 1,
+      setGlobals: {
+        len: {
+          kind: 'randInt',
+          min: { global: 'pathMax', add: { global: 'adj' } },
+          max: { global: 'pathMax', add: { global: 'adj' } },
+        },
+      },
+    })
+    roll.rhs.nodes[0].setProps = {
+      v: {
+        kind: 'randInt',
+        min: { from: 'a', key: 'n', add: { global: 'adj' } },
+        max: { from: 'a', key: 'n', add: { global: 'adj' } },
+      },
+    }
+    const engine = new Engine(
+      withGlobals(
+        [roll],
+        [
+          { name: 'pathMax', value: 10, writable: false },
+          { name: 'adj', value: 3, writable: false },
+          { name: 'len', value: 0, writable: true },
+        ],
+        { n: 4 },
+      ),
+    )
+    engine.run()
+    expect(engine.globals.len).toBe(13)
+    expect(engine.graph.nodes[0].props.v).toBe(7)
+  })
+
+  it('a relation offset can be a global', () => {
+    const rel = { a: 'x', aKey: 'n', op: 'gt' as const, b: 'y', bKey: 'm', value: { global: 'gap' } }
+    expect(evalRelation({ n: 9 }, { m: 5 }, rel, { gap: 3 })).toBe(true)
+    expect(evalRelation({ n: 8 }, { m: 5 }, rel, { gap: 3 })).toBe(false)
+    expect(evalRelation({ n: 9 }, { m: 5 }, rel, {})).toBe(false)
+    // a blank value with eq still compares any props
+    expect(evalRelation({ n: 'a' }, { m: 'a' }, { ...rel, op: 'eq', value: undefined })).toBe(true)
   })
 
   it('the planner treats states that differ only in a global as different states', () => {

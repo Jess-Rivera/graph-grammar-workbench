@@ -778,6 +778,19 @@ export class AppState {
     this.afterGlobalsEdit('Edit global')
   }
 
+  /** Move a global to just before or after another one (panel order only). */
+  moveGlobal(name: string, target: string, after: boolean) {
+    if (name === target) return
+    const moving = this.globals.find((g) => g.name === name)
+    if (!moving) return
+    const rest = this.globals.filter((g) => g.name !== name)
+    const at = rest.findIndex((g) => g.name === target)
+    if (at < 0) return
+    rest.splice(after ? at + 1 : at, 0, moving)
+    this.grammar.globals = rest
+    this.afterGlobalsEdit('Reorder globals')
+  }
+
   /** Delete a global. Rules that use it keep the reference and get flagged. */
   removeGlobal(name: string) {
     const rest = this.globals.filter((g) => g.name !== name)
