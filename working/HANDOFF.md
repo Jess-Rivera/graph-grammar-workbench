@@ -17,6 +17,7 @@ Last updated: 2026-12-13, third session (Claude Code, home). Rewrite this file e
 - Do not open the page in a plain fresh browser: it posts a blank grammar over the mirror. To check UI safely, use Playwright with Edge (`chromium.launch({ channel: 'msedge' })`; the bundled Chromium is not downloaded) and block the mirror with `page.route('**/__mirror/**', r => r.abort())`.
 - A refresh of Jess's tab is safe: the grammar autosaves to localStorage, also on page unload. Ask for one when a change does not show (it happened with the globals grip).
 - Jess checks layout and visual changes in the live tab (hot reload). Do not run headless sims or Playwright to tune them; run typecheck and tests, then hand off.
+- Something in Jess's setup sometimes rewrites non-ASCII in a .tsx file as `\u` escapes after an edit. Harmless in JS strings, but it shows literally in JSX text. Keep symbols in JSX as `{'\u2212'}` expressions or plain ASCII.
 - Run Prettier on single files, not folders: on folders it rewrites CRLF line endings in files nobody edited.
 
 ## What Jess is building
@@ -26,9 +27,11 @@ Last updated: 2026-12-13, third session (Claude Code, home). Rewrite this file e
 - Current experiment, `cyclic-base` (live mirror): the axiom is Start, two routes, Tip (a loop). Strategy `priority`.
   - R0.0 Set Path Globals (p1000) splits the routes (`Path`/`pathPos`, `nPath`/`npathPos`) and rolls `pathLen = randInt(pathMin, pathMax)` and `npathLen = randInt(pathMax + npathMinAdj, pathMax + npathMaxAdj)`.
   - R1.1 Grow Path and R1.2 Grow nPath (w1, p999) have no predicates now; their max apps are the globals `pathLen` / `npathLen`. R1.3 Stop Path → Gym (p998, no predicates) caps the loop once both grow rules are spent (a lower tier only runs when the higher one has no match).
-  - R2.1 / R2.2 Dead End Start (p900) hang `branchDead` leaves off Path / nPath, max apps `pathLen` / `npathLen`, predicate `pathBranchCount lte pathBranchMax`.
+  - R2.1 / R2.2 Dead End Start (p900) hang `branchDead` leaves off Path / nPath, max apps `pathLen` / `npathLen`, predicate `pathBranchCount lt pathBranchMax`. Each new branch gets `rootPos` (copied `pathPos` / `npathPos`).
+  - R2.3 Convert (p0, max 4) joins two `branchDead` whose `rootPos` are `within` 3 with an edge. No relabel or NAC, on purpose: Jess likes that a branch can join again.
+  - Next idea: a corridor between joined branches, two-step (Open rolls `left` on a tip, Extend counts it down), with `left = randInt((gap + 1) × 1, (gap + 1) × 2)` from the gap bound.
   - Globals: `pathMin` 6, `pathMax` 8, `npathMinAdj` 1, `npathMaxAdj` 3, `pathBranchMax` 2, `npathBranchMax` 2 (protected); `pathLen`, `npathLen` (writable).
-  - Raised with Jess (2026-12-13), not fixed: the grow caps count firings, and R0.0 already makes the first node of each route, so a route ends at `pathLen + 1` nodes (a run with `pathLen` 8 had Path 1..9). Also `lte pathBranchMax` lets a node take max + 1 branches.
+  - Known and accepted by Jess (2026-12-13): the grow caps count firings and R0.0 already makes the first node, so a route ends at `pathLen + 1` nodes.
 - The spine-first set (Extend, Seal, Branch Sprout, 2:2 Loop) is saved as `working/spine-base.grammar.json`.
 - Goal: maps that are "thoroughly interesting". Ideas on the table: rules that rewrite links (not only add leaves), loop themes (lock and key, long way vs gauntlet, one-way valve, nested loop), variable-length wrong turns, loop backs near `branchHome`.
 
@@ -53,6 +56,11 @@ Last updated: 2026-12-13, third session (Claude Code, home). Rewrite this file e
 
 - 2026-12-13 (46ee961): label pulls for the force layout. Layout settings: per-label angle (0 right, 90 up) set with a dial, plus a pull strength slider (default 10). A pulled node gets a constant push along its angle and loses the centring force on the axes it moves on. Saved in workbench settings, not the grammar.
 - 2026-12-13 (385de70): a rule's max apps takes a number or a global (`Offset`). Read live when the rule is considered; 0 is unlimited, a missing global blocks the rule. Covered by the warning chip and global rename. The Rust port still expects a number.
+
+- 2026-12-13 (083d1ff):
+  - Gap bound for randInt / randFloat: `(|A.key − B.key| + n) × m + x` (`GapRef`: `gap.a`, `gap.b`, `add`, `mul`, `plus`; each a number or a global). Missing prop or global gives null.
+  - A Set property / Set global row shows its expression as text (`exprText.ts`) with an Edit button; Edit opens a draggable, resizable `FloatingPanel` with one line per part (`ExprEditor.tsx`).
+  - The Inspector moves by its top bar and resizes from its corner (saved as `gg.inspectorPos` / `gg.inspectorSize`); double-click the bar to re-dock.
 
 ## Open
 
