@@ -95,13 +95,14 @@ export const PredicateOpSchema = z.enum([
   'in',
 ])
 
-export const OffsetSchema = z.union([z.number(), z.object({ global: z.string() })])
+export const ExprRefSchema = z.object({ expr: z.string() })
+export const OffsetSchema = z.union([z.number(), z.object({ global: z.string() }), ExprRefSchema])
 export const GlobalRefSchema = z.object({ global: z.string(), add: OffsetSchema.optional() })
 
 export const PropPredicateSchema = z.object({
   key: z.string(),
   op: PredicateOpSchema,
-  value: z.union([PropValueSchema, z.array(PropValueSchema), GlobalRefSchema]).optional(),
+  value: z.union([PropValueSchema, z.array(PropValueSchema), GlobalRefSchema, ExprRefSchema]).optional(),
 })
 
 // --- LHS pattern ------------------------------------------------------------
@@ -112,6 +113,7 @@ export const PatternNodeSchema = z
     wildcard: z.boolean().optional(),
     predicates: z.array(PropPredicateSchema).optional(),
     exactDegree: z.number().nullable().optional(),
+    ref: z.string().optional(),
   })
   .catchall(z.unknown())
 
@@ -119,6 +121,7 @@ export const PatternEdgeSchema = GEdgeSchema.extend({
   wildcard: z.boolean().optional(),
   predicates: z.array(PropPredicateSchema).optional(),
   anyDirection: z.boolean().optional(),
+  path: z.object({ min: OffsetSchema.optional(), max: OffsetSchema.optional(), via: z.string().optional() }).optional(),
 })
 
 export const RelationOpSchema = z.enum(['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte'])
@@ -136,6 +139,7 @@ export const PatternGraphSchema = z.object({
   nodes: z.array(PatternNodeSchema),
   edges: z.array(PatternEdgeSchema),
   relations: z.array(PatternRelationSchema).optional(),
+  conditions: z.array(z.string()).optional(),
 })
 
 // --- RHS replacement --------------------------------------------------------
@@ -158,6 +162,7 @@ export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('increment'), from: z.string(), key: z.string(), by: z.number() }),
   z.object({ kind: z.literal('counter') }),
   z.object({ kind: z.literal('global'), name: z.string(), add: OffsetSchema.optional() }),
+  z.object({ kind: z.literal('expr'), src: z.string() }),
 ])
 
 export const RhsNodeSchema = z

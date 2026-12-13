@@ -1,5 +1,5 @@
 import type { Offset, PropBound, PropExpr, Rule } from 'graph-grammar'
-import { isGapRef, isGlobalRef } from 'graph-grammar'
+import { isExprRef, isGapRef, isGlobalRef } from 'graph-grammar'
 
 // ============================================================================
 // Plain-text forms of Set-property expressions, for the one-line summary in
@@ -23,7 +23,8 @@ export function nodeName(id: string, lhs: LhsNodes): string {
 
 /** An offset as text: a number or a global. */
 function offsetText(o: Offset): string {
-  return typeof o === 'number' ? String(o) : `${GLOBAL_MARK}${o.global}`
+  if (typeof o === 'number') return String(o)
+  return isExprRef(o) ? `(${o.expr})` : `${GLOBAL_MARK}${o.global}`
 }
 
 /** " + o" (or " − o" for a negative number); empty when there is no offset. */
@@ -65,6 +66,8 @@ export function exprText(expr: PropExpr, lhs: LhsNodes): string {
       return `${expr.kind}(${boundText(expr.min, lhs)}, ${boundText(expr.max, lhs)})`
     case 'counter':
       return 'counter'
+    case 'expr':
+      return expr.src.trim() === '' ? '(empty expression)' : expr.src
     default:
       return '?'
   }

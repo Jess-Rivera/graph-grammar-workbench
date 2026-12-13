@@ -11,7 +11,8 @@ import type {
 } from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
-import { isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
+import { isExprRef, isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
+import { evalExprSrc, exprNames, patternRefs, truthy, type ExprScope } from './expr.ts'
 
 // ============================================================================
 // Subgraph matching.
@@ -40,9 +41,16 @@ import { isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
  * reference compares against that global in `globals`; a missing global fails
  * every op that needs a value.
  */
-export function evalPredicate(props: Props, predicate: PropPredicate, globals?: Props): boolean {
+export function evalPredicate(props: Props, predicate: PropPredicate, globals?: Props, scope?: ExprScope): boolean {
   let p = predicate
-  if (isGlobalRef(predicate.value)) {
+  if (isExprRef(predicate.value)) {
+    const resolved = evalExprSrc(
+      predicate.value.expr,
+      scope ?? { globals, props: (ref) => (ref === 'this' ? props : undefined) },
+    )
+    if (resolved === null && predicate.op !== 'exists' && predicate.op !== 'absent') return false
+    p = { ...predicate, value: resolved }
+  } else if (isGlobalRef(predicate.value)) {
     const resolved = readGlobal(predicate.value, globals)
     if (resolved === undefined && predicate.op !== 'exists' && predicate.op !== 'absent') return false
     p = { ...predicate, value: resolved }
@@ -117,13 +125,78 @@ export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation, g
   }
 }
 
+/** Does a predicate's value read nodes other than `this`? Then it waits for the full match. */
+function readsOtherNodes(p: PropPredicate): boolean {
+  return isExprRef(p.value) && exprNames(p.value.expr).refs.some((r) => r !== 'this')
+}
+
 function nodeMatches(pn: PatternNode, hn: GNode, globals: Props | undefined): boolean {
   if (!isWildLabel(pn) && pn.label !== hn.label) return false
   const preds = pn.predicates
   if (preds) {
-    for (let i = 0; i < preds.length; i++) if (!evalPredicate(hn.props, preds[i], globals)) return false
+    for (let i = 0; i < preds.length; i++) {
+      if (readsOtherNodes(preds[i])) continue
+      if (!evalPredicate(hn.props, preds[i], globals)) return false
+    }
   }
   return true
+}
+
+export interface DistOptions {
+  /** Only pass through nodes with this label (the end node may be anything). */
+  via?: string
+  /** Follow directed edges source → target only. */
+  directed?: boolean
+  /** Give up beyond this many steps. */
+  maxSteps?: number
+}
+
+/**
+ * Fewest steps from host node `a` to host node `b` (breadth-first), or null
+ * when `b` cannot be reached within the limits. 0 when a = b.
+ */
+export function hostDist(host: GraphIndex, a: string, b: string, opts: DistOptions = {}): number | null {
+  if (a === b) return 0
+  const max = opts.maxSteps ?? Infinity
+  const seen = new Set<string>([a])
+  let frontier = [a]
+  for (let depth = 1; frontier.length && depth <= max; depth++) {
+    const next: string[] = []
+    for (const cur of frontier) {
+      const inc = host.incident.get(cur)
+      if (!inc) continue
+      for (const eid of inc) {
+        const e = host.edges.get(eid)
+        if (!e) continue
+        if (opts.directed && !(e.directed && e.source === cur)) continue
+        const other = e.source === cur ? e.target : e.source
+        if (seen.has(other)) continue
+        if (other === b) return depth
+        seen.add(other)
+        if (opts.via && host.nodes.get(other)?.label !== opts.via) continue
+        next.push(other)
+      }
+    }
+    frontier = next
+  }
+  return null
+}
+
+/** Does a path link hold between two bound host nodes? */
+function pathHolds(
+  pe: PatternEdge,
+  host: GraphIndex,
+  hostSource: string,
+  hostTarget: string,
+  globals: Props | undefined,
+): boolean {
+  const spec = pe.path!
+  const min = spec.min === undefined ? 1 : resolveOffset(spec.min, globals)
+  const max = spec.max === undefined ? Infinity : resolveOffset(spec.max, globals)
+  if (min === undefined || max === undefined) return false
+  const directed = pe.directed && !pe.anyDirection
+  const d = hostDist(host, hostSource, hostTarget, { via: spec.via || undefined, directed, maxSteps: max })
+  return d !== null && d >= min && d <= max
 }
 
 function edgeLabelMatches(pe: PatternEdge, he: GEdge): boolean {
@@ -172,6 +245,17 @@ interface BackEdge {
   thisIsSource: boolean
 }
 
+interface PathCheck {
+  pe: PatternEdge
+  otherIdx: number
+  thisIsSource: boolean
+}
+
+interface DeferredPredicate {
+  idx: number
+  pred: PropPredicate
+}
+
 interface CompiledRelation {
   ai: number
   bi: number
@@ -185,6 +269,13 @@ interface CompiledPattern {
   edgeCount: number
   /** Relations whose two nodes are both in the pattern, as binding positions. */
   relations: CompiledRelation[]
+  /** Path links to check when the later of their two ends is bound. */
+  pathChecks: PathCheck[][]
+  /** Expression name → binding position. */
+  refIndex: Map<string, number>
+  /** Predicates that read other nodes, checked on the full match. */
+  deferred: DeferredPredicate[]
+  conditions: string[]
 }
 
 /**
@@ -196,7 +287,10 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
   const nodeById = new Map(pat.nodes.map((n) => [n.id, n]))
   const adj = new Map<string, PatternEdge[]>()
   for (const n of pat.nodes) adj.set(n.id, [])
+  // Path links do not join nodes by a host edge, so they take no part in the
+  // binding order or the neighbour-candidate search; they are checked apart.
   for (const e of pat.edges) {
+    if (e.path) continue
     adj.get(e.source)?.push(e)
     adj.get(e.target)?.push(e)
   }
@@ -247,7 +341,33 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
     const bi = indexOf.get(rel.b)
     if (ai !== undefined && bi !== undefined) relations.push({ ai, bi, rel })
   }
-  return { order, backEdges, patEdgeIndex, edgeCount: pat.edges.length, relations }
+  const pathChecks: PathCheck[][] = order.map(() => [])
+  for (const e of pat.edges) {
+    if (!e.path) continue
+    const si = indexOf.get(e.source)
+    const ti = indexOf.get(e.target)
+    if (si === undefined || ti === undefined) continue
+    if (si > ti) pathChecks[si].push({ pe: e, otherIdx: ti, thisIsSource: true })
+    else pathChecks[ti].push({ pe: e, otherIdx: si, thisIsSource: false })
+  }
+  const refIndex = new Map<string, number>()
+  for (const [name, id] of patternRefs(pat)) refIndex.set(name, indexOf.get(id)!)
+  const deferred: DeferredPredicate[] = []
+  order.forEach((n, idx) => {
+    for (const pred of n.predicates ?? []) if (readsOtherNodes(pred)) deferred.push({ idx, pred })
+  })
+  const conditions = (pat.conditions ?? []).filter((c) => c.trim() !== '')
+  return {
+    order,
+    backEdges,
+    patEdgeIndex,
+    edgeCount: pat.edges.length,
+    relations,
+    pathChecks,
+    refIndex,
+    deferred,
+    conditions,
+  }
 }
 
 export interface MatchOptions {
@@ -370,11 +490,48 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
     return pn.exactDegree == null || host.degree(hid) === pn.exactDegree
   }
 
-  // Cross-node relations need every node bound, so they gate the full match.
+  function pathsOk(pi: number, hid: string): boolean {
+    for (const pc of cp.pathChecks[pi]) {
+      const other = boundHost[pc.otherIdx]!
+      const ok = pc.thisIsSource
+        ? pathHolds(pc.pe, host, hid, other, globals)
+        : pathHolds(pc.pe, host, other, hid, globals)
+      if (!ok) return false
+    }
+    return true
+  }
+
+  /** Expression scope over the current bindings; `self` is the binding position `this` stands for. */
+  function scopeFor(self: number | undefined): ExprScope {
+    const hostIdOf = (ref: string) => {
+      const idx = ref === 'this' ? self : cp.refIndex.get(ref)
+      return idx === undefined ? undefined : (boundHost[idx] ?? undefined)
+    }
+    return {
+      globals,
+      props: (ref) => {
+        const hid = hostIdOf(ref)
+        return hid ? host.nodes.get(hid)?.props : undefined
+      },
+      hostId: hostIdOf,
+      dist: (a, b, via) => hostDist(host, a, b, { via }),
+    }
+  }
+
+  // Relations, predicates that read other nodes and conditions need every
+  // node bound, so they gate the full match.
   function relationsOk(): boolean {
     for (const { ai, bi, rel } of cp.relations) {
       if (!evalRelation(host.nodes.get(boundHost[ai]!)!.props, host.nodes.get(boundHost[bi]!)!.props, rel, globals))
         return false
+    }
+    for (const { idx, pred } of cp.deferred) {
+      const props = host.nodes.get(boundHost[idx]!)!.props
+      if (!evalPredicate(props, pred, globals, scopeFor(idx))) return false
+    }
+    if (cp.conditions.length) {
+      const scope = scopeFor(undefined)
+      for (const c of cp.conditions) if (!truthy(evalExprSrc(c, scope))) return false
     }
     return true
   }
@@ -402,6 +559,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
       if (!degreeOk(pn, hid)) continue
       const sat = backEdgesOk(pi, hid)
       if (sat === null) continue
+      if (cp.pathChecks[pi].length && !pathsOk(pi, hid)) continue
       boundHost[pi] = hid
       usedHost.add(hid)
       for (let k = 0; k < back.length; k++) edgeBindings[cp.patEdgeIndex.get(back[k].pe.id)!] = sat[k]

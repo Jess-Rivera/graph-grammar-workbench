@@ -1,4 +1,5 @@
-import type { GapRef, GlobalRef, GlobalVar, Offset, PropValue, Props } from './types.ts'
+import type { ExprRef, GapRef, GlobalRef, GlobalVar, Offset, PropValue, Props } from './types.ts'
+import { evalExprSrc } from './expr.ts'
 
 // ============================================================================
 // Grammar globals at run time.
@@ -34,6 +35,15 @@ export function isGlobalRef(x: unknown): x is GlobalRef {
   return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as GlobalRef).global === 'string'
 }
 
+export function isExprRef(x: unknown): x is ExprRef {
+  return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as ExprRef).expr === 'string'
+}
+
+/** The global an offset names, if it is a plain global reference. */
+export function offsetGlobal(add: Offset | undefined): string | undefined {
+  return add !== undefined && typeof add === 'object' && 'global' in add ? add.global : undefined
+}
+
 export function isGapRef(x: unknown): x is GapRef {
   return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as GapRef).gap === 'object'
 }
@@ -46,8 +56,8 @@ export function isGapRef(x: unknown): x is GapRef {
 export function resolveOffset(add: Offset | undefined, values: Props | undefined): number | undefined {
   if (add === undefined) return 0
   if (typeof add === 'number') return add
-  const v = values?.[add.global]
-  return typeof v === 'number' ? v : undefined
+  const v = isExprRef(add) ? evalExprSrc(add.expr, { globals: values, props: () => undefined }) : values?.[add.global]
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
 }
 
 /**

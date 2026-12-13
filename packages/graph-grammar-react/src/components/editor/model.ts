@@ -173,5 +173,7 @@ export function defaultExpr(kind: PropExpr['kind'], firstGlobal = ''): PropExpr 
       return { kind: 'randFloat', min: 0, max: 1 }
     case 'counter':
       return { kind: 'counter' }
+    case 'expr':
+      return { kind: 'expr', src: '' }
   }
 }

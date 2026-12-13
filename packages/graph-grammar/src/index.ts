@@ -23,6 +23,8 @@ export type {
   PredicateOp,
   PropPredicate,
   GlobalRef,
+  ExprRef,
+  PathSpec,
   Offset,
   GlobalVar,
   RelationOp,
@@ -54,10 +56,34 @@ export { Engine } from './engine.ts'
 export { plan, hasNodeLabeled } from './plan.ts'
 export type { PlanStep, PlanResult, PlanOptions } from './plan.ts'
 export { GraphIndex, makeNode, makeEdge, emptyGraph, cloneGraph, graphStats } from './graph.ts'
-export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches } from './match.ts'
+export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches, hostDist } from './match.ts'
+export type { DistOptions } from './match.ts'
+export {
+  parseExpr,
+  isParseError,
+  evalExprSrc,
+  exprNames,
+  exprProblems,
+  renameInExpr,
+  patternRefs,
+  refOf,
+  isValidRef,
+  truthy,
+  EXPR_FUNCTIONS,
+} from './expr.ts'
+export type { Ast, ParseError, ExprScope, ExprNames } from './expr.ts'
 export { applyRule } from './rewrite.ts'
 export type { RewriteContext, ApplyResult } from './rewrite.ts'
-export { initGlobals, cloneGlobals, isGlobalRef, isGapRef, readGlobal, resolveOffset } from './globals.ts'
+export {
+  initGlobals,
+  cloneGlobals,
+  isGlobalRef,
+  isExprRef,
+  offsetGlobal,
+  isGapRef,
+  readGlobal,
+  resolveOffset,
+} from './globals.ts'
 export type { GlobalState } from './globals.ts'
 
 // --- builders DSL -----------------------------------------------------------

@@ -2270,6 +2270,45 @@
   background: color-mix(in oklch, var(--warn) 22%, var(--bg));
 }
 
+/* a path link: two pattern nodes joined by any number of nodes (check only) */
+.gg-root .edge-line.path-link {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+/* expressions typed in a value box (=...) or an expression box */
+.gg-root .expr-input {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+}
+.gg-root .expr-bad {
+  outline: 1px solid var(--warn);
+}
+.gg-root .expr-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gg-root .expr-problem {
+  font-size: 10px;
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+}
+
+/* a rule carrying parts the engine ignores (leftovers.ts) */
+.gg-root .meta-chip.leftover {
+  color: var(--text-dim);
+  border: 1px dashed var(--text-dim);
+  background: transparent;
+}
+.gg-root .pred-row .leftover-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
 /* value box that takes a fixed value or a grammar global (shown as a tag) */
 .gg-root .value-combo {
   display: inline-flex;

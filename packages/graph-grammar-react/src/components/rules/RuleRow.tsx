@@ -1,6 +1,8 @@
 import type { Rule } from 'graph-grammar'
 import { GripVertical, Copy, X, Lock, AlertTriangle } from 'lucide-react'
 import { globalProblems } from '../../globalRefs.ts'
+import { findLeftovers } from '../../leftovers.ts'
+import { ruleExprProblems } from '../../ruleExprs.ts'
 import { useApp } from '../../AppContext.tsx'
 import { labelColor } from '../../colors.ts'
 import { rule as makeRule } from 'graph-grammar'
@@ -38,6 +40,8 @@ export function RuleRow({
   const app = useApp()
   const badge = count >= cap ? `${cap}+` : String(count)
   const problems = globalProblems(rule, app.grammar.globals)
+  const leftovers = findLeftovers(rule)
+  const exprIssues = ruleExprProblems(rule, null)
 
   const duplicate = () => {
     const copy = structuredClone(rule)
@@ -122,6 +126,22 @@ export function RuleRow({
             {problems.length > 0 && (
               <span className="meta-chip warn" title={problems.join('\n')}>
                 <AlertTriangle size={10} /> global
+              </span>
+            )}
+            {exprIssues.length > 0 && (
+              <span className="meta-chip warn" title={exprIssues.join('\n')}>
+                <AlertTriangle size={10} /> expression
+              </span>
+            )}
+            {leftovers.length > 0 && (
+              <span
+                className="meta-chip leftover"
+                title={[
+                  'Leftovers the engine ignores (open the rule and click empty canvas to remove them):',
+                  ...leftovers.map((l) => l.text),
+                ].join('\n')}
+              >
+                {leftovers.length} leftover{leftovers.length > 1 ? 's' : ''}
               </span>
             )}
           </div>

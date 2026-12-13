@@ -1,5 +1,6 @@
 import type { GlobalVar, Offset, PatternGraph, PropBound, PropExpr, PropPredicate, Rule } from 'graph-grammar'
-import { isGapRef, isGlobalRef } from 'graph-grammar'
+import { exprNames, isGapRef, isGlobalRef, offsetGlobal } from 'graph-grammar'
+import { renameGlobalInExprs, ruleExprSites } from './ruleExprs.ts'
 
 // ============================================================================
 // Where a rule uses grammar globals, for the editor: the rule-list warning chip
@@ -24,7 +25,8 @@ function ruleExpressions(rule: Rule): PropExpr[] {
 
 /** The global an offset reads, if any. */
 function offsetGlobals(add: Offset | undefined): string[] {
-  return add !== undefined && typeof add !== 'number' ? [add.global] : []
+  const g = offsetGlobal(add)
+  return g === undefined ? [] : [g]
 }
 
 /** The globals a bound reads: the bound's own global, its offset's, and a gap's scale and add. */
@@ -59,6 +61,8 @@ export function globalsReadBy(rule: Rule): string[] {
       ...fromRelations,
       ...ruleExpressions(rule).flatMap(expressionReads),
       ...offsetGlobals(rule.maxApplications),
+      ...(rule.lhs.edges ?? []).flatMap((e) => [...offsetGlobals(e.path?.min), ...offsetGlobals(e.path?.max)]),
+      ...ruleExprSites(rule).flatMap((s) => exprNames(s.src).globals),
     ]),
   ]
 }
@@ -80,7 +84,7 @@ export function globalProblems(rule: Rule, globals: GlobalVar[] | undefined): st
 }
 
 function renameInOffset(add: Offset | undefined, from: string, to: string): void {
-  if (add !== undefined && typeof add !== 'number' && add.global === from) add.global = to
+  if (add !== undefined && typeof add === 'object' && 'global' in add && add.global === from) add.global = to
 }
 
 function renameInBound(bound: PropBound, from: string, to: string): void {
@@ -110,6 +114,12 @@ export function renameGlobalInRule(rule: Rule, from: string, to: string): void {
   for (const expr of ruleExpressions(rule)) renameInExpression(expr, from, to)
   for (const p of [rule.lhs, ...(rule.nac ?? [])]) for (const r of p.relations ?? []) renameInOffset(r.value, from, to)
   renameInOffset(rule.maxApplications, from, to)
+  for (const p of [rule.lhs, ...(rule.nac ?? [])])
+    for (const e of p.edges) {
+      renameInOffset(e.path?.min, from, to)
+      renameInOffset(e.path?.max, from, to)
+    }
+  renameGlobalInExprs(rule, from, to)
   if (rule.setGlobals && from in rule.setGlobals) {
     rule.setGlobals[to] = rule.setGlobals[from]
     delete rule.setGlobals[from]

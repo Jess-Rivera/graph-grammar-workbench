@@ -1,7 +1,8 @@
 import type { PropBound, PropExpr, Rule } from 'graph-grammar'
-import { isGapRef, isGlobalRef } from 'graph-grammar'
+import { isExprRef, isGapRef, isGlobalRef, EXPR_FUNCTIONS } from 'graph-grammar'
 import { NodePicker } from './NodePicker.tsx'
-import { OffsetInput, ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
+import { OffsetInput, ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
+import { ExprTextInput } from './ExprTextInput.tsx'
 import { defaultExpr } from './model.ts'
 import { exprText } from './exprText.ts'
 
@@ -17,7 +18,8 @@ const TIMES = '×'
 
 // `global` is not listed: a `literal` value box also takes a global (and then
 // the expression becomes kind `global`), so both show as `literal`.
-const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
+const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'expr', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
+const KIND_LABEL: Partial<Record<PropExpr['kind'], string>> = { expr: 'expression' }
 
 type LhsNodes = Rule['lhs']['nodes']
 
@@ -73,7 +75,7 @@ export function ExprFields({
         >
           {EXPR_KINDS.map((k) => (
             <option key={k} value={k}>
-              {k}
+              {KIND_LABEL[k] ?? k}
             </option>
           ))}
         </select>
@@ -84,10 +86,33 @@ export function ExprFields({
           <ValueOrGlobalInput
             value={expr.kind === 'global' ? { global: expr.name, add: expr.add } : expr.value}
             onChange={(v) =>
-              set(isGlobalRef(v) ? { kind: 'global', name: v.global, add: v.add } : { kind: 'literal', value: v })
+              set(
+                isGlobalRef(v)
+                  ? { kind: 'global', name: v.global, add: v.add }
+                  : isExprRef(v)
+                    ? { kind: 'expr', src: v.expr }
+                    : { kind: 'literal', value: v },
+              )
             }
           />
         </Line>
+      )}
+
+      {expr.kind === 'expr' && (
+        <>
+          <Line label="=">
+            <ExprTextInput value={expr.src} onChange={(src) => set({ ...expr, src })} />
+          </Line>
+          <div className="insp-note">
+            Globals by name, matched nodes as <code>name.key</code>
+            {target && 'mapFrom' in target && target.mapFrom ? (
+              <>
+                , this node as <code>this.key</code>
+              </>
+            ) : null}
+            . Reads the values from before the rule fired. Functions: {Object.keys(EXPR_FUNCTIONS).join(', ')}.
+          </div>
+        </>
       )}
 
       {(expr.kind === 'copy' || expr.kind === 'increment') && (
@@ -188,6 +213,7 @@ function BoundLines({
         <Line label="value" child>
           <ValueOrGlobalInput
             numeric
+            expr={false}
             value={typeof value === 'number' || isGlobalRef(value) ? value : 0}
             placeholder={title}
             onChange={(v) => onChange(isGlobalRef(v) ? v : Number(v) || 0)}
@@ -258,11 +284,9 @@ function BoundLines({
               numeric
               offset={false}
               placeholder="1"
-              value={
-                value.mul === undefined ? 1 : typeof value.mul === 'number' ? value.mul : { global: value.mul.global }
-              }
+              value={fromOffset(value.mul, 1)}
               onChange={(v) => {
-                const mul = isGlobalRef(v) ? { global: v.global } : Number(v)
+                const mul = isGlobalRef(v) || isExprRef(v) ? toOffset(v) : Number(v)
                 onChange({ ...value, mul: mul === 1 ? undefined : mul })
               }}
             />

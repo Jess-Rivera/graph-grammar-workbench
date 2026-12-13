@@ -2,6 +2,8 @@ import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, Embeddi
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
 import { isGapRef, isGlobalRef, readGlobal, resolveOffset, type GlobalState } from './globals.ts'
+import { evalExprSrc, patternRefs } from './expr.ts'
+import { hostDist } from './match.ts'
 
 // ============================================================================
 // Rewriting (the "double pushout"-flavoured rewrite step, simplified).
@@ -61,8 +63,50 @@ function resolveBound(
   return typeof v === 'number' && off !== undefined ? v + off : null
 }
 
-function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap: Record<string, string>): PropValue {
+/**
+ * What expressions in one rule application read: the matched nodes' props as
+ * they were before the rule fired, by expression name.
+ */
+interface ExprEnv {
+  refs: Map<string, string>
+  before: Map<string, Props>
+}
+
+function makeEnv(rule: Rule, host: GraphIndex, nodeMap: Record<string, string>): ExprEnv {
+  const before = new Map<string, Props>()
+  for (const [lhsId, hid] of Object.entries(nodeMap)) {
+    const n = host.nodes.get(hid)
+    if (n) before.set(lhsId, { ...n.props })
+  }
+  return { refs: patternRefs(rule.lhs), before }
+}
+
+function evalExpr(
+  expr: PropExpr,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+  env?: ExprEnv,
+  self?: string | null,
+): PropValue {
   switch (expr.kind) {
+    case 'expr': {
+      if (!env) return null
+      const lhsIdOf = (ref: string) => (ref === 'this' ? (self ?? undefined) : env.refs.get(ref))
+      return evalExprSrc(expr.src, {
+        globals: ctx.globals?.values,
+        props: (ref) => {
+          const id = lhsIdOf(ref)
+          return id ? env.before.get(id) : undefined
+        },
+        hostId: (ref) => {
+          const id = lhsIdOf(ref)
+          return id ? nodeMap[id] : undefined
+        },
+        dist: (a, b, via) => hostDist(host, a, b, { via }),
+        rng: ctx.rng,
+      })
+    }
     case 'literal':
       return expr.value
     case 'copy': {
@@ -100,11 +144,13 @@ function applySetProps(
   ctx: RewriteContext,
   host: GraphIndex,
   nodeMap: Record<string, string>,
+  env?: ExprEnv,
+  self?: string | null,
 ): Props {
   if (!setProps) return base
   const out: Props = { ...base }
   for (const [k, expr] of Object.entries(setProps)) {
-    out[k] = evalExpr(expr, ctx, host, nodeMap)
+    out[k] = evalExpr(expr, ctx, host, nodeMap, env, self)
   }
   return out
 }
@@ -128,7 +174,8 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   const deletedEdges: string[] = []
   // Global writes read the host before any change, and land at the end, so
   // every expression in this rule sees the globals as they were when it fired.
-  const globalWrites = computeGlobalWrites(rule, ctx, host, nodeMap)
+  const env = makeEnv(rule, host, nodeMap)
+  const globalWrites = computeGlobalWrites(rule, ctx, host, nodeMap, env)
 
   // 1. Which LHS nodes are preserved?
   const preservedLhs = new Set<string>()
@@ -154,7 +201,7 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
           if (!bucket) host.byLabel.set(hn.label, (bucket = new LabelBucket()))
           bucket.add(hid)
         }
-        hn.props = applySetProps(hn.props, rn.setProps, ctx, host, nodeMap)
+        hn.props = applySetProps(hn.props, rn.setProps, ctx, host, nodeMap, env, rn.mapFrom)
         rhsToHost.set(rn.id, hid)
       }
     }
@@ -220,7 +267,7 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
 
   for (const rn of rule.rhs.nodes) {
     if (rn.mapFrom && nodeMap[rn.mapFrom]) continue // preserved, already done
-    const props = applySetProps(rn.props ?? {}, rn.setProps, ctx, host, nodeMap)
+    const props = applySetProps(rn.props ?? {}, rn.setProps, ctx, host, nodeMap, env)
     const jitter = () => (ctx.rng.next() - 0.5) * 40
     const node = makeNode(
       rn.label && rn.label !== '*' ? rn.label : 'node',
@@ -304,21 +351,24 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   }
 
   // 6b. Create new RHS edges (not preserved). Resolve endpoints via rhsToHost.
+  // An RHS edge kept from an LHS path link is not a real edge: skip it.
+  const pathLinks = new Set(rule.lhs.edges.filter((e) => e.path).map((e) => e.id))
   for (const re of rule.rhs.edges) {
+    if (re.mapFrom && pathLinks.has(re.mapFrom)) continue
     if (re.mapFrom && preservedHostEdges.has(match.edgeMap[re.mapFrom] ?? '')) {
       // preserved edge: optionally relabel and merge any setProps onto it.
       const hostId = match.edgeMap[re.mapFrom]
       const he = host.edges.get(hostId)
       if (he) {
         if (re.label && re.label !== '*' && re.label !== he.label) he.label = re.label
-        he.props = applySetProps(he.props, re.setProps, ctx, host, nodeMap)
+        he.props = applySetProps(he.props, re.setProps, ctx, host, nodeMap, env)
       }
       continue
     }
     const s = rhsToHost.get(re.source)
     const t = rhsToHost.get(re.target)
     if (!s || !t) continue // endpoint not resolvable (shouldn't happen)
-    const props = applySetProps({ ...re.props }, re.setProps, ctx, host, nodeMap)
+    const props = applySetProps({ ...re.props }, re.setProps, ctx, host, nodeMap, env)
     const ne = makeEdge(s, t, re.label === '*' ? '' : re.label, re.directed, props)
     host.addEdge(ne)
     createdEdges.push(ne.id)
@@ -339,12 +389,13 @@ function computeGlobalWrites(
   ctx: RewriteContext,
   host: GraphIndex,
   nodeMap: Record<string, string>,
+  env: ExprEnv,
 ): Props {
   const writes: Props = {}
   if (!rule.setGlobals || !ctx.globals) return writes
   for (const [name, expr] of Object.entries(rule.setGlobals)) {
     if (!ctx.globals.writable.has(name)) continue
-    writes[name] = evalExpr(expr, ctx, host, nodeMap)
+    writes[name] = evalExpr(expr, ctx, host, nodeMap, env)
   }
   return writes
 }

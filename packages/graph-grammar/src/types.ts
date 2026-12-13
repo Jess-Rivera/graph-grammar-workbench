@@ -68,13 +68,22 @@ export interface GlobalRef {
  * value of another global (`{ global: name }`). A missing or non-numeric
  * offset global makes the whole reference unresolved.
  */
-export type Offset = number | { global: string }
+export type Offset = number | { global: string } | ExprRef
+
+/**
+ * An expression in place of a fixed value (see expr.ts), typed in a value box
+ * with a leading `=`. Where it sits decides what it can read: offsets and caps
+ * read globals; predicate values also read `this` and the other matched nodes.
+ */
+export interface ExprRef {
+  expr: string
+}
 
 export interface PropPredicate {
   key: string
   op: PredicateOp
   /** A fixed value, a list (for `in`), or a grammar global to compare against. */
-  value?: PropValue | PropValue[] | GlobalRef
+  value?: PropValue | PropValue[] | GlobalRef | ExprRef
 }
 
 /**
@@ -89,6 +98,23 @@ export interface PatternNode extends GNode {
    * match beyond what the pattern specifies. Used for context-sensitive rules.
    */
   exactDegree?: number | null
+  /** The name expressions use for this node (`tip.corridorLeft`). Defaults to the label when unique. */
+  ref?: string
+}
+
+/**
+ * A path link: the two end nodes are joined by a chain of any number of host
+ * nodes. Check only; the nodes in between are not matched or changed. Holds
+ * when the fewest steps from one end to the other (through `via`-labelled nodes
+ * when set, following direction when the link is directed) is within min..max.
+ */
+export interface PathSpec {
+  /** Fewest steps allowed (default 1). */
+  min?: Offset
+  /** Most steps allowed (default: no limit). */
+  max?: Offset
+  /** Only pass through nodes with this label. */
+  via?: string
 }
 
 export interface PatternEdge extends GEdge {
@@ -96,6 +122,8 @@ export interface PatternEdge extends GEdge {
   predicates?: PropPredicate[]
   /** If true, direction is ignored when matching this edge. */
   anyDirection?: boolean
+  /** Set when this is a path link rather than a single edge. */
+  path?: PathSpec
 }
 
 /**
@@ -125,6 +153,11 @@ export interface PatternGraph {
   edges: PatternEdge[]
   /** Optional cross-node property relations (see PatternRelation). */
   relations?: PatternRelation[]
+  /**
+   * Expressions that must all hold once every node is bound, e.g.
+   * `prev.corridorStep < tip.corridorLeft` (see expr.ts).
+   */
+  conditions?: string[]
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +235,7 @@ export type PropExpr =
   | { kind: 'increment'; from: string; key: string; by: number }
   | { kind: 'counter' } // global monotonically increasing counter
   | { kind: 'global'; name: string; add?: Offset } // a grammar global (+ add when numeric)
+  | { kind: 'expr'; src: string } // an expression over the matched nodes and globals (expr.ts)
 
 // ---------------------------------------------------------------------------
 // Edge embedding / gluing instructions. When an LHS node is deleted but had

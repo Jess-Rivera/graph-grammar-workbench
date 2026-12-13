@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import type { Rule, PatternNode, PatternEdge, RhsNode, RhsEdge } from 'graph-grammar'
+import type { Rule, PatternNode, PatternEdge, RhsNode, RhsEdge, Offset } from 'graph-grammar'
 import { uid } from 'graph-grammar'
 import { labelColor, darken, textOn } from '../../colors.ts'
 import { resolveNodeStyle, shapePolygonPoints } from '../../nodePaint.ts'
@@ -775,6 +775,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
               const b = nodeCenter(panel, e.target)
               if (!a || !b) return null
               const selected = sel?.kind === 'edge' && sel.panel === panel && sel.id === e.id
+              const pathText = pathLinkText(rule, panel, e)
               // trim the visible line to the node boundaries so a directed edge's
               // arrowhead sits *outside* the target node and is actually visible.
               const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
@@ -794,12 +795,12 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
                     y1={ay}
                     x2={bx}
                     y2={by}
-                    className={selected ? 'edge-line sel' : 'edge-line'}
+                    className={'edge-line' + (selected ? ' sel' : '') + (pathText !== null ? ' path-link' : '')}
                     markerEnd={e.directed ? (selected ? 'url(#arrow-sel)' : 'url(#arrow)') : undefined}
                   />
-                  {e.label && (
+                  {(e.label || pathText !== null) && (
                     <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} className="edge-label">
-                      {e.label}
+                      {[e.label, pathText].filter(Boolean).join(' ')}
                     </text>
                   )}
                   {(panel === 'lhs' || panel === 'rhs') && (
@@ -1005,4 +1006,27 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       </div>
     </div>
   )
+}
+
+/** A bound of a path link as short text. */
+function offsetShort(o: Offset | undefined): string {
+  if (o === undefined) return ''
+  if (typeof o === 'number') return String(o)
+  return 'expr' in o ? `(${o.expr})` : `${'◆'}${o.global}`
+}
+
+/**
+ * The step range drawn on a path link ("1..4 steps", "2+ steps"), or null when
+ * the edge is not one. An RHS edge kept from an LHS path link is drawn the
+ * same way: it stays a check, not a new edge.
+ */
+function pathLinkText(rule: Rule, panel: PanelId, e: PatternEdge | RhsEdge): string | null {
+  let path = isPattern(panel) ? (e as PatternEdge).path : undefined
+  if (panel === 'rhs' && (e as RhsEdge).mapFrom)
+    path = rule.lhs.edges.find((x) => x.id === (e as RhsEdge).mapFrom)?.path
+  if (!path) return null
+  const min = offsetShort(path.min) || '1'
+  const max = offsetShort(path.max)
+  const range = max ? `${min}..${max}` : `${min}+`
+  return `${'⋯'} ${range} steps${path.via ? ` via ${path.via}` : ''}`
 }

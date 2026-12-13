@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import type { Rule } from 'graph-grammar'
-import { isGlobalRef } from 'graph-grammar'
+import { isExprRef, isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
-import { ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
+import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
+import { ExprReachContext } from './exprCheck.ts'
+
+/** Max apps is read before any match, so only globals are in reach. */
+const NO_NODES = { refs: [], allowThis: false }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -121,20 +125,25 @@ export function RuleHeader({ rule }: { rule: Rule }) {
             }}
           />
         </label>
-        <label className="rh-param" title="Cap on firings per run: a number or a ◆ global (0 = unlimited)">
+        <label
+          className="rh-param"
+          title="Cap on firings per run: a number, a ◆ global or an = expression over globals (0 = unlimited)"
+        >
           <span>max apps</span>
-          <ValueOrGlobalInput
-            numeric
-            offset={false}
-            placeholder="0"
-            value={maxApps}
-            onChange={(v) => {
-              const next = isGlobalRef(v) ? { global: v.global } : Math.max(0, Number(v) || 0)
-              rule.maxApplications = next
-              setMaxApps(next)
-              touch()
-            }}
-          />
+          <ExprReachContext.Provider value={NO_NODES}>
+            <ValueOrGlobalInput
+              numeric
+              offset={false}
+              placeholder="0"
+              value={fromOffset(maxApps)}
+              onChange={(v) => {
+                const next = isGlobalRef(v) || isExprRef(v) ? toOffset(v)! : Math.max(0, Number(v) || 0)
+                rule.maxApplications = next
+                setMaxApps(next)
+                touch()
+              }}
+            />
+          </ExprReachContext.Provider>
         </label>
       </div>
     </div>
