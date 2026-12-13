@@ -1,5 +1,5 @@
 import type { GlobalVar, Offset, PatternGraph, PropBound, PropExpr, PropPredicate, Rule } from 'graph-grammar'
-import { isGlobalRef } from 'graph-grammar'
+import { isGapRef, isGlobalRef } from 'graph-grammar'
 
 // ============================================================================
 // Where a rule uses grammar globals, for the editor: the rule-list warning chip
@@ -27,10 +27,14 @@ function offsetGlobals(add: Offset | undefined): string[] {
   return add !== undefined && typeof add !== 'number' ? [add.global] : []
 }
 
-/** The globals a bound reads: the bound's own global and its offset's. */
+/** The globals a bound reads: the bound's own global, its offset's, and a gap's scale and add. */
 function boundGlobals(bound: PropBound): string[] {
   if (typeof bound === 'number') return []
-  return [...(isGlobalRef(bound) ? [bound.global] : []), ...offsetGlobals(bound.add)]
+  return [
+    ...(isGlobalRef(bound) ? [bound.global] : []),
+    ...(isGapRef(bound) ? [...offsetGlobals(bound.mul), ...offsetGlobals(bound.plus)] : []),
+    ...offsetGlobals(bound.add),
+  ]
 }
 
 /** The global names an expression reads. */
@@ -82,6 +86,10 @@ function renameInOffset(add: Offset | undefined, from: string, to: string): void
 function renameInBound(bound: PropBound, from: string, to: string): void {
   if (typeof bound === 'number') return
   if (isGlobalRef(bound) && bound.global === from) bound.global = to
+  if (isGapRef(bound)) {
+    renameInOffset(bound.mul, from, to)
+    renameInOffset(bound.plus, from, to)
+  }
   renameInOffset(bound.add, from, to)
 }
 

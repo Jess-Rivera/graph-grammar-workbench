@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, Plus, ArrowRight, ArrowLeftRight, Minus } from 'lucide-react'
+import { X, Plus, ArrowRight, ArrowLeftRight, Minus, Pencil } from 'lucide-react'
 import type {
   Rule,
   PatternNode,
@@ -7,7 +7,6 @@ import type {
   RhsNode,
   RhsEdge,
   PropExpr,
-  PropBound,
   PredicateOp,
   PatternRelation,
   RelationOp,
@@ -22,8 +21,11 @@ type PropTarget = { setProps?: Record<string, PropExpr> }
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
 import { NodePicker } from './NodePicker.tsx'
-import { OffsetInput, ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
-import { defaultExpr, hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
+import { ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
+import { ExprFields } from './ExprEditor.tsx'
+import { FloatingPanel } from './FloatingPanel.tsx'
+import { exprText } from './exprText.ts'
+import { hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
 
 interface Props {
   rule: Rule
@@ -34,9 +36,6 @@ interface Props {
 
 const OPS: PredicateOp[] = ['exists', 'absent', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'regex', 'in']
 const RELATION_OPS: RelationOp[] = ['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte']
-// `global` is not listed: a `literal` row's value box also takes a global (and
-// then the expression becomes kind `global`), so both show as `literal`.
-const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
 
 export function Inspector({ rule, sel, commit, onDelete }: Props) {
   if (!sel)
@@ -499,6 +498,10 @@ function SetPropsEditor({ rule, target, commit }: { rule: Rule; target: PropTarg
   )
 }
 
+/**
+ * One Set-property (or Set-global) row: the key, the expression as plain text,
+ * an Edit button that opens the full editor in a floating panel, and remove.
+ */
 function ExprRow({
   rule,
   target,
@@ -512,167 +515,37 @@ function ExprRow({
   expr: PropExpr
   commit: () => void
 }) {
-  const a = expr as any
-  // `copy` / `increment` read from a matched LHS node by id; offer the rule's
-  // LHS nodes as a dropdown instead of making the user type the internal id.
-  const lhsNodes = rule.lhs.nodes
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const text = exprText(expr, rule.lhs.nodes)
   return (
-    <div className="pred-row">
+    <div className="pred-row expr-row">
       <span className="prop-key">{propKey}</span>
-      <select
-        value={expr.kind === 'global' ? 'literal' : expr.kind}
-        onChange={(e) => {
-          target.setProps![propKey] = defaultExpr(e.target.value as PropExpr['kind'])
-          commit()
-        }}
-      >
-        {EXPR_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {k}
-          </option>
-        ))}
-      </select>
-      {(expr.kind === 'literal' || expr.kind === 'global') && (
-        <ValueOrGlobalInput
-          value={expr.kind === 'global' ? { global: expr.name, add: expr.add } : expr.value}
-          onChange={(v) => {
-            target.setProps![propKey] = isGlobalRef(v)
-              ? { kind: 'global', name: v.global, add: v.add }
-              : { kind: 'literal', value: v }
-            commit()
-          }}
-        />
-      )}
-      {(expr.kind === 'copy' || expr.kind === 'increment') && (
-        <>
-          <NodePicker
-            className="pred-val"
-            title="Copy from this matched LHS node"
-            value={a.from}
-            placeholder={lhsNodes.length ? ', from node ,' : ', no LHS nodes ,'}
-            options={lhsNodes.map((n) => ({ id: n.id, label: (n.label || '?') + ' · ' + n.id.slice(-4) }))}
-            onChange={(id) => {
-              a.from = id
-              commit()
-            }}
-          />
-          <input
-            className="pred-val"
-            placeholder="key"
-            value={a.key ?? ''}
-            onChange={(e) => {
-              a.key = e.target.value
-              commit()
-            }}
-          />
-        </>
-      )}
-      {expr.kind === 'increment' && (
-        <input
-          className="pred-val"
-          type="number"
-          value={a.by ?? 1}
-          onChange={(e) => {
-            a.by = Number(e.target.value)
-            commit()
-          }}
-        />
-      )}
-      {(expr.kind === 'randInt' || expr.kind === 'randFloat') && (
-        <>
-          <BoundInput
-            title="min"
-            lhsNodes={lhsNodes}
-            value={a.min}
-            onChange={(v) => {
-              a.min = v
-              commit()
-            }}
-          />
-          <BoundInput
-            title="max"
-            lhsNodes={lhsNodes}
-            value={a.max}
-            onChange={(v) => {
-              a.max = v
-              commit()
-            }}
-          />
-        </>
-      )}
+      <span className="expr-summary" title={text} onClick={(e) => setAnchor(e.currentTarget)}>
+        {text}
+      </span>
       <button
         className="icon-btn"
+        title="Edit this property"
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        <Pencil size={12} />
+      </button>
+      <button
+        className="icon-btn"
+        title="Remove"
         onClick={() => {
           delete target.setProps![propKey]
           commit()
         }}
       >
-        ✕
+        <X size={12} />
       </button>
-    </div>
-  )
-}
-
-/**
- * One randInt / randFloat bound: a fixed number, a prop of a matched LHS node
- * plus an offset (for example "mainPos of the Tip, + -1"), or a grammar global
- * plus an offset. An offset is a number or another global.
- */
-function BoundInput({
-  title,
-  lhsNodes,
-  value,
-  onChange,
-}: {
-  title: string
-  lhsNodes: Rule['lhs']['nodes']
-  value: PropBound
-  onChange: (v: PropBound) => void
-}) {
-  const mode = typeof value === 'number' || isGlobalRef(value) ? 'num' : 'prop'
-  return (
-    <span className="bound-input" title={title}>
-      <select
-        value={mode}
-        onChange={(e) => {
-          const next = e.target.value
-          onChange(next === 'prop' ? { from: lhsNodes[0]?.id ?? '', key: '', add: 0 } : 0)
-        }}
-      >
-        <option value="num">{title} #</option>
-        <option value="prop">{title} prop</option>
-      </select>
-      {typeof value !== 'number' && !isGlobalRef(value) ? (
-        <>
-          <NodePicker
-            className="pred-val"
-            title={`${title}: from this matched LHS node`}
-            value={value.from}
-            placeholder=", from node ,"
-            options={lhsNodes.map((n) => ({ id: n.id, label: (n.label || '?') + ' \u00b7 ' + n.id.slice(-4) }))}
-            onChange={(id) => onChange({ ...value, from: id })}
-          />
-          <input
-            className="pred-val"
-            placeholder="key"
-            value={value.key}
-            onChange={(e) => onChange({ ...value, key: e.target.value })}
-          />
-          <OffsetInput
-            title="Added to the prop: a number (negative subtracts) or a global"
-            value={value.add}
-            onChange={(add) => onChange({ ...value, add })}
-          />
-        </>
-      ) : (
-        <ValueOrGlobalInput
-          numeric
-          value={value}
-          placeholder={title}
-          onChange={(v) => onChange(isGlobalRef(v) ? v : Number(v) || 0)}
-        />
+      {anchor && (
+        <FloatingPanel title={propKey} anchor={anchor} onClose={() => setAnchor(null)}>
+          <ExprFields rule={rule} target={target} propKey={propKey} expr={expr} commit={commit} />
+        </FloatingPanel>
       )}
-    </span>
+    </div>
   )
 }
 

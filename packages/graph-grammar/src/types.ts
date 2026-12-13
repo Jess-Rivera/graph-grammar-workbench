@@ -169,9 +169,30 @@ export interface PropRef {
   add?: Offset
 }
 
-/** A random-range bound: a fixed number, a prop of a matched LHS node, or a
- *  grammar global (each + an optional constant). */
-export type PropBound = number | PropRef | GlobalRef
+/** One side of a gap bound: prop `key` of the bound LHS node `from`. */
+export interface PropSide {
+  from: string
+  key: string
+}
+
+/**
+ * The gap between two props of bound LHS nodes, padded, scaled and shifted:
+ * `(|a.key − b.key| + add) × mul + plus`. `add` and `plus` default to 0, `mul`
+ * to 1; each is a number or a global. Used as a randInt / randFloat bound.
+ */
+export interface GapRef {
+  gap: { a: PropSide; b: PropSide }
+  /** Added to the gap before scaling. */
+  add?: Offset
+  /** Scales the padded gap. */
+  mul?: Offset
+  /** Added after scaling. */
+  plus?: Offset
+}
+
+/** A random-range bound: a fixed number, a prop of a matched LHS node, a
+ *  grammar global (each + an optional constant), or the gap between two props. */
+export type PropBound = number | PropRef | GlobalRef | GapRef
 
 export type PropExpr =
   | { kind: 'literal'; value: PropValue }

@@ -1,7 +1,7 @@
 import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
-import { isGlobalRef, readGlobal, resolveOffset, type GlobalState } from './globals.ts'
+import { isGapRef, isGlobalRef, readGlobal, resolveOffset, type GlobalState } from './globals.ts'
 
 // ============================================================================
 // Rewriting (the "double pushout"-flavoured rewrite step, simplified).
@@ -37,6 +37,23 @@ function resolveBound(
   if (isGlobalRef(bound)) {
     const v = readGlobal(bound, ctx.globals?.values)
     return typeof v === 'number' ? v : null
+  }
+  if (isGapRef(bound)) {
+    const prop = (side: { from: string; key: string }) => {
+      const hid = nodeMap[side.from]
+      const v = hid ? host.nodes.get(hid)?.props[side.key] : undefined
+      return typeof v === 'number' ? v : undefined
+    }
+    const a = prop(bound.gap.a)
+    const b = prop(bound.gap.b)
+    // (|a − b| + add) × mul + plus. mul defaults to 1, add and plus to 0; a
+    // missing global in any of them gives null.
+    const g = ctx.globals?.values
+    const add = resolveOffset(bound.add, g)
+    const mul = bound.mul === undefined ? 1 : resolveOffset(bound.mul, g)
+    const plus = resolveOffset(bound.plus, g)
+    if (a === undefined || b === undefined || add === undefined || mul === undefined || plus === undefined) return null
+    return (Math.abs(a - b) + add) * mul + plus
   }
   const hid = nodeMap[bound.from]
   const v = hid ? host.nodes.get(hid)?.props[bound.key] : undefined

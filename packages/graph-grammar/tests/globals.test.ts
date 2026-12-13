@@ -5,7 +5,7 @@ import { evalPredicate, evalRelation } from '../src/match.ts'
 import { exportGrammar, importGrammar } from '../src/serialize.ts'
 import { makeNode, emptyGraph } from '../src/graph.ts'
 import { pn, rn, rule, grammar, incProp, globalValue } from '../src/builders.ts'
-import type { GlobalVar, Graph, Rule } from '../src/types.ts'
+import type { GlobalVar, Graph, PropBound, Rule } from '../src/types.ts'
 
 /** A start graph with one node `A` carrying `props`. */
 function oneNode(props: Record<string, number> = {}): Graph {
@@ -215,5 +215,72 @@ describe('grammar globals', () => {
     expect(back.globals).toEqual(g.globals)
     expect(back.rules[0].setGlobals).toEqual(tick.setGlobals)
     expect(back.rules[0].lhs.nodes[0].predicates).toEqual(tick.lhs.nodes[0].predicates)
+  })
+})
+
+describe('gap bounds', () => {
+  /** Two unlinked nodes, A (rootPos a) and B (rootPos b), and a rule that matches
+   *  them and writes `left` on A from a randInt whose min and max are `bound`. */
+  function gapRun(a: number, b: number, bound: PropBound, globals: GlobalVar[] = []) {
+    const start = emptyGraph()
+    start.nodes.push(makeNode('A', { rootPos: a }), makeNode('B', { rootPos: b }))
+    const r = rule({
+      name: 'measure',
+      maxApplications: 1,
+      lhs: { nodes: [pn('a', 'A'), pn('b', 'B')], edges: [] },
+      rhs: {
+        nodes: [
+          rn('a', 'A', { mapFrom: 'a', setProps: { left: { kind: 'randInt', min: bound, max: bound } } }),
+          rn('b', 'B', { mapFrom: 'b' }),
+        ],
+        edges: [],
+      },
+    })
+    const g = grammar('gap', [r], start, { strategy: 'priority' })
+    g.globals = globals
+    const engine = new Engine(g)
+    engine.run()
+    return engine.graph.nodes.find((n) => n.label === 'A')!.props.left
+  }
+  const side = (from: string) => ({ from, key: 'rootPos' })
+
+  it('is the absolute gap, whichever side is bigger', () => {
+    expect(gapRun(2, 7, { gap: { a: side('a'), b: side('b') } })).toBe(5)
+    expect(gapRun(7, 2, { gap: { a: side('a'), b: side('b') } })).toBe(5)
+  })
+
+  it('pads, then scales, then adds: (|d| + n) × m + x', () => {
+    // (|2 − 7| + 1) × 2 = 12, then + 3 = 15
+    expect(gapRun(2, 7, { gap: { a: side('a'), b: side('b') }, add: 1, mul: 2 })).toBe(12)
+    expect(gapRun(2, 7, { gap: { a: side('a'), b: side('b') }, add: 1, mul: 2, plus: 3 })).toBe(15)
+  })
+
+  it('takes globals for the pad, the scale and the add', () => {
+    const globals: GlobalVar[] = [
+      { name: 'm', value: 3, writable: false },
+      { name: 'n', value: 1, writable: false },
+    ]
+    // (|4 − 6| + 1) × 3 + 1 = 10
+    expect(
+      gapRun(
+        4,
+        6,
+        { gap: { a: side('a'), b: side('b') }, add: { global: 'n' }, mul: { global: 'm' }, plus: { global: 'n' } },
+        globals,
+      ),
+    ).toBe(10)
+  })
+
+  it('writes null when a prop or a global is missing', () => {
+    expect(gapRun(2, 7, { gap: { a: side('a'), b: { from: 'b', key: 'nope' } } })).toBeNull()
+    expect(gapRun(2, 7, { gap: { a: side('a'), b: side('b') }, mul: { global: 'nope' } })).toBeNull()
+  })
+
+  it('survives export and import', () => {
+    const bound: PropBound = { gap: { a: side('a'), b: side('b') }, add: 1, mul: 2, plus: { global: 'n' } }
+    const r = selfRule('r')
+    r.rhs.nodes[0].setProps = { left: { kind: 'randInt', min: bound, max: bound } }
+    const back = importGrammar(exportGrammar(withGlobals([r], [])))
+    expect(back.rules[0].rhs.nodes[0].setProps!.left).toEqual({ kind: 'randInt', min: bound, max: bound })
   })
 })

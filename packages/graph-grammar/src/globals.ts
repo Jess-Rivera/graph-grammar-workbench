@@ -1,4 +1,4 @@
-import type { GlobalRef, GlobalVar, Offset, PropValue, Props } from './types.ts'
+import type { GapRef, GlobalRef, GlobalVar, Offset, PropValue, Props } from './types.ts'
 
 // ============================================================================
 // Grammar globals at run time.
@@ -32,6 +32,10 @@ export function cloneGlobals(state: GlobalState): GlobalState {
 
 export function isGlobalRef(x: unknown): x is GlobalRef {
   return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as GlobalRef).global === 'string'
+}
+
+export function isGapRef(x: unknown): x is GapRef {
+  return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as GapRef).gap === 'object'
 }
 
 /**

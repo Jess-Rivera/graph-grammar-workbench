@@ -1685,7 +1685,7 @@
 .gg-root .editor-inspector {
   position: absolute;
   top: 10px;
-  width: 290px; /* overridden inline by the drag-resize width */
+  width: 290px; /* overridden inline by the dragged size */
   max-width: calc(100% - 20px);
   max-height: calc(100% - 20px);
   z-index: 4;
@@ -1693,21 +1693,46 @@
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* the scrolling part, under the top bar */
+.gg-root .ei-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* moved by hand: left / top come inline */
+.gg-root .editor-inspector.placed {
+  right: auto;
+}
+/* the top bar: drag to move, double-click to re-dock, X to close */
+.gg-root .ei-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 12px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gg-root .ei-head:active {
+  cursor: grabbing;
+}
+.gg-root .ei-grip {
+  color: var(--text-faint);
 }
 .gg-root .editor-inspector.right {
   right: 10px;
 }
 .gg-root .editor-inspector.left {
   left: 10px;
-}
-.gg-root .ei-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
 }
 
 .gg-root .panel-frame {
@@ -2063,23 +2088,40 @@
   }
 }
 
-/* drag handle on the inspector edge that faces the canvas */
+/* resize grip in the inspector's bottom-right corner */
 .gg-root .ei-resize {
   position: absolute;
-  top: 0;
+  right: 0;
   bottom: 0;
-  width: 8px;
-  cursor: ew-resize;
-  z-index: 2;
-}
-.gg-root .editor-inspector.left .ei-resize {
-  right: -4px;
-}
-.gg-root .editor-inspector.right .ei-resize {
-  left: -4px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  z-index: 3;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--border-2) 50%,
+    var(--border-2) 60%,
+    transparent 60%,
+    transparent 70%,
+    var(--border-2) 70%,
+    var(--border-2) 80%,
+    transparent 80%
+  );
+  border-bottom-right-radius: var(--radius);
 }
 .gg-root .ei-resize:hover {
-  background: color-mix(in srgb, #7b5dcd 45%, transparent);
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--accent) 50%,
+    var(--accent) 60%,
+    transparent 60%,
+    transparent 70%,
+    var(--accent) 70%,
+    var(--accent) 80%,
+    transparent 80%
+  );
 }
 
 /* short node id under each rule-editor node (matches the inspector dropdowns) */
@@ -2112,7 +2154,7 @@
   margin-left: 4px;
 }
 .gg-root .node-picker-list {
-  z-index: 50;
+  z-index: 160; /* above floating panels (150), below the context menu (200) */
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -2168,16 +2210,6 @@
 }
 .gg-root .batch-summary tr.first-label td {
   border-top: 1px solid var(--border);
-}
-
-/* randInt / randFloat bound: number, or node prop + constant */
-.gg-root .bound-input {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-}
-.gg-root .bound-input .bound-add {
-  width: 52px;
 }
 
 /* link mapping: port dot at a link's midpoint, and the kept-link line */
@@ -2292,4 +2324,130 @@
   color: color-mix(in oklch, var(--warn) 70%, #fff);
   background: color-mix(in oklch, var(--warn) 22%, var(--bg));
   border-color: color-mix(in oklch, var(--warn) 45%, var(--bg));
+}
+
+/* Set-property row: key, the expression as text, Edit, remove */
+.gg-root .expr-row .expr-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.gg-root .expr-row .expr-summary:hover {
+  color: var(--text);
+}
+
+/* floating panel: draggable by its head, above the editor (below menus) */
+.gg-root .float-panel {
+  position: fixed;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  /* drag the bottom-right corner to resize */
+  resize: both;
+  overflow: hidden;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.gg-root .float-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gg-root .float-panel-head:active {
+  cursor: grabbing;
+}
+.gg-root .float-panel-title {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--accent);
+}
+.gg-root .float-panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+/* the expression editor inside it: one line per part, a part's fields indented */
+.gg-root .xe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gg-root .xe-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .xe-line.xe-child {
+  padding-left: 16px;
+  border-left: 1px solid var(--border-2);
+  margin-left: 6px;
+}
+.gg-root .xe-label {
+  flex: none;
+  width: 44px;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+}
+.gg-root .xe-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gg-root .xe-fields > * {
+  min-width: 0;
+}
+.gg-root .xe-fields .pred-val,
+.gg-root .xe-fields .value-combo {
+  flex: 1;
+  min-width: 0;
+}
+/* a node dropdown takes more room than the key box beside it, and cuts long labels */
+.gg-root .xe-fields .node-picker {
+  flex: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gg-root .xe-fields select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.gg-root .xe-fields .global-tag {
+  min-width: 0;
+  overflow: hidden;
+}
+.gg-root .xe-fields .global-tag select {
+  min-width: 0;
+  flex: 1;
+}
+.gg-root .xe-preview {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
 }

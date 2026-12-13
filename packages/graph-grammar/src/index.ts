@@ -36,6 +36,8 @@ export type {
   PropExpr,
   PropRef,
   PropBound,
+  PropSide,
+  GapRef,
   EmbeddingStrategy,
   EmbeddingRule,
   Rule,
@@ -55,7 +57,7 @@ export { GraphIndex, makeNode, makeEdge, emptyGraph, cloneGraph, graphStats } fr
 export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches } from './match.ts'
 export { applyRule } from './rewrite.ts'
 export type { RewriteContext, ApplyResult } from './rewrite.ts'
-export { initGlobals, cloneGlobals, isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
+export { initGlobals, cloneGlobals, isGlobalRef, isGapRef, readGlobal, resolveOffset } from './globals.ts'
 export type { GlobalState } from './globals.ts'
 
 // --- builders DSL -----------------------------------------------------------
@@ -107,6 +109,8 @@ export {
   PropExprSchema,
   PropRefSchema,
   PropBoundSchema,
+  PropSideSchema,
+  GapRefSchema,
   RhsNodeSchema,
   RhsEdgeSchema,
   RhsGraphSchema,

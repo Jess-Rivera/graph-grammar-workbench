@@ -33,6 +33,8 @@ import type {
   PropExpr,
   PropRef,
   PropBound,
+  PropSide,
+  GapRef,
   EmbeddingStrategy,
   EmbeddingRule,
   Rule,
@@ -139,7 +141,14 @@ export const PatternGraphSchema = z.object({
 // --- RHS replacement --------------------------------------------------------
 
 export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: OffsetSchema.optional() })
-export const PropBoundSchema = z.union([z.number(), PropRefSchema, GlobalRefSchema])
+export const PropSideSchema = z.object({ from: z.string(), key: z.string() })
+export const GapRefSchema = z.object({
+  gap: z.object({ a: PropSideSchema, b: PropSideSchema }),
+  add: OffsetSchema.optional(),
+  mul: OffsetSchema.optional(),
+  plus: OffsetSchema.optional(),
+})
+export const PropBoundSchema = z.union([z.number(), GapRefSchema, PropRefSchema, GlobalRefSchema])
 
 export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('literal'), value: PropValueSchema }),
@@ -256,6 +265,8 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof PatternRelationSchema>, PatternRelation>>,
   AssertSync<Exact<z.infer<typeof PatternGraphSchema>, PatternGraph>>,
   AssertSync<Exact<z.infer<typeof PropRefSchema>, PropRef>>,
+  AssertSync<Exact<z.infer<typeof PropSideSchema>, PropSide>>,
+  AssertSync<Exact<z.infer<typeof GapRefSchema>, GapRef>>,
   AssertSync<Exact<z.infer<typeof PropBoundSchema>, PropBound>>,
   AssertSync<Exact<z.infer<typeof PropExprSchema>, PropExpr>>,
   AssertSync<Exact<z.infer<typeof RhsNodeSchema>, RhsNode>>,

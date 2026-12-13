@@ -1,5 +1,5 @@
-import { useEffect, useReducer, useState } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { GripHorizontal, X } from 'lucide-react'
 import { useAppEvent } from '../../AppContext.tsx'
 import { ensureLayout, hostLabels, syncMorphism, nodesOf, edgesOf, panelGeom, viewSize, type Sel } from './model.ts'
 import { EditorToolbar } from './EditorToolbar.tsx'
@@ -8,10 +8,30 @@ import { Inspector } from './Inspector.tsx'
 import { RuleHeader } from './RuleHeader.tsx'
 import { NodeHighlightContext } from './nodeHighlight.ts'
 
-const INSPECTOR_WIDTH_KEY = 'gg.inspectorWidth'
+// The inspector floats over the canvas. Drag its top bar to move it and its
+// corner to resize it; both stick across sessions. Until it is moved it docks
+// opposite the panel being edited; double-click the bar to go back to that
+// (and to fitting its content).
+const INSPECTOR_POS_KEY = 'gg.inspectorPos'
+const INSPECTOR_SIZE_KEY = 'gg.inspectorSize'
 const INSPECTOR_MIN_WIDTH = 240
-const clampInspectorWidth = (w: number) =>
-  Math.round(Math.max(INSPECTOR_MIN_WIDTH, Math.min(window.innerWidth * 0.9, w)))
+const INSPECTOR_MIN_HEIGHT = 120
+
+type Box = { x: number; y: number }
+type Size = { w: number; h: number | null }
+
+function loadJson<T>(key: string, ok: (v: any) => boolean): T | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return v && ok(v) ? (v as T) : null
+  } catch {
+    return null
+  }
+}
+function saveJson(key: string, v: unknown) {
+  if (v === null) localStorage.removeItem(key)
+  else localStorage.setItem(key, JSON.stringify(v))
+}
 
 /**
  * The rule authoring view. Composes a toolbar, the dual-panel SVG canvas, and a
@@ -37,16 +57,23 @@ export function RuleEditor() {
   const [, commitTick] = useReducer((x: number) => x + 1, 0)
   // the node an inspector control points at (hover / focus), highlighted on the canvas
   const [highlightId, setHighlightId] = useState<string | null>(null)
-  // inspector width: null = fit the content (the default); a number = the width
-  // dragged from its inner edge, kept across sessions. Double-click the edge to go back to fit.
-  const [inspectorWidth, setInspectorWidth] = useState<number | null>(() => {
-    const saved = Number(localStorage.getItem(INSPECTOR_WIDTH_KEY))
-    return saved > 0 ? clampInspectorWidth(saved) : null
+  // inspector position (null = auto-dock) and size (null = fit the content)
+  const [inspectorPos, setInspectorPos] = useState<Box | null>(() =>
+    loadJson<Box>(INSPECTOR_POS_KEY, (v) => Number.isFinite(v.x) && Number.isFinite(v.y)),
+  )
+  const [inspectorSize, setInspectorSize] = useState<Size | null>(() => {
+    const saved = loadJson<Size>(INSPECTOR_SIZE_KEY, (v) => v.w > 0)
+    if (saved) return saved
+    // carry over a width saved by the old edge-drag resize
+    const oldWidth = Number(localStorage.getItem('gg.inspectorWidth'))
+    return oldWidth > 0 ? { w: oldWidth, h: null } : null
   })
+  useEffect(() => saveJson(INSPECTOR_POS_KEY, inspectorPos), [inspectorPos])
   useEffect(() => {
-    if (inspectorWidth === null) localStorage.removeItem(INSPECTOR_WIDTH_KEY)
-    else localStorage.setItem(INSPECTOR_WIDTH_KEY, String(inspectorWidth))
-  }, [inspectorWidth])
+    saveJson(INSPECTOR_SIZE_KEY, inspectorSize)
+    localStorage.removeItem('gg.inspectorWidth')
+  }, [inspectorSize])
+  const inspectorRef = useRef<HTMLDivElement>(null)
 
   if (!rule) {
     return (
@@ -97,22 +124,48 @@ export function RuleEditor() {
         : 'right'
       : 'left'
 
-  // Drag the inspector's inner edge (the one facing the canvas) to resize it.
-  const startInspectorResize = (e: React.PointerEvent) => {
+  /** Follow the pointer until it is released, calling `move` with how far it went. */
+  const trackDrag = (e: React.PointerEvent, move: (dx: number, dy: number) => void) => {
     e.preventDefault()
-    const startX = e.clientX
-    // when fitting the content, start the drag from the width it has on screen now
-    const panel = (e.currentTarget as HTMLElement).parentElement
-    const startWidth = inspectorWidth ?? panel?.getBoundingClientRect().width ?? 290
-    const direction = dockSide === 'left' ? 1 : -1
-    const move = (ev: PointerEvent) =>
-      setInspectorWidth(clampInspectorWidth(startWidth + direction * (ev.clientX - startX)))
+    const sx = e.clientX
+    const sy = e.clientY
+    const onMove = (ev: PointerEvent) => move(ev.clientX - sx, ev.clientY - sy)
     const up = () => {
-      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', up)
     }
-    window.addEventListener('pointermove', move)
+    window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', up)
+  }
+
+  // Drag the top bar to move the inspector, kept inside the editor area.
+  const startInspectorMove = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return
+    const el = inspectorRef.current
+    const body = el?.parentElement
+    if (!el || !body) return
+    const start = { x: el.offsetLeft, y: el.offsetTop }
+    trackDrag(e, (dx, dy) => {
+      const maxX = Math.max(0, body.clientWidth - 60)
+      const maxY = Math.max(0, body.clientHeight - 30)
+      setInspectorPos({
+        x: Math.round(Math.max(0, Math.min(maxX, start.x + dx))),
+        y: Math.round(Math.max(0, Math.min(maxY, start.y + dy))),
+      })
+    })
+  }
+
+  // Drag the bottom-right corner to resize it.
+  const startInspectorResize = (e: React.PointerEvent) => {
+    const el = inspectorRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    trackDrag(e, (dx, dy) =>
+      setInspectorSize({
+        w: Math.round(Math.max(INSPECTOR_MIN_WIDTH, r.width + dx)),
+        h: Math.round(Math.max(INSPECTOR_MIN_HEIGHT, r.height + dy)),
+      }),
+    )
   }
 
   return (
@@ -152,37 +205,55 @@ export function RuleEditor() {
             // Dock the inspector on the OPPOSITE side of the element being edited so
             // it doesn't cover (and block clicks on) the panel you're working in.
             <div
-              className={'editor-inspector ' + dockSide}
-              style={{ width: inspectorWidth ?? 'max-content', minWidth: INSPECTOR_MIN_WIDTH }}
+              ref={inspectorRef}
+              className={'editor-inspector ' + (inspectorPos ? 'placed' : dockSide)}
+              style={{
+                ...(inspectorPos ? { left: inspectorPos.x, top: inspectorPos.y } : {}),
+                width: inspectorSize?.w ?? 'max-content',
+                height: inspectorSize?.h ?? undefined,
+                minWidth: INSPECTOR_MIN_WIDTH,
+              }}
             >
               <div
-                className="ei-resize"
-                title="Drag to resize. Double-click to fit the content."
-                onPointerDown={startInspectorResize}
-                onDoubleClick={() => setInspectorWidth(null)}
-              />
-              <button
-                className="ei-close icon-btn"
-                title="Close (deselect)"
-                onClick={() => {
-                  setSel(null)
-                  setRuleInspector(false)
+                className="ei-head"
+                title="Drag to move. Double-click to dock it again and fit the content."
+                onPointerDown={startInspectorMove}
+                onDoubleClick={() => {
+                  setInspectorPos(null)
+                  setInspectorSize(null)
                 }}
               >
-                <X size={15} />
-              </button>
-              <Inspector
-                key={
-                  !sel
-                    ? 'rule'
-                    : sel.kind === 'map'
-                      ? 'map-' + sel.rhsNodeId
-                      : sel.kind + '-' + sel.panel + '-' + sel.id
-                }
-                rule={rule}
-                sel={sel}
-                commit={commit}
-                onDelete={deleteSelection}
+                <GripHorizontal size={14} className="ei-grip" />
+                <button
+                  className="icon-btn"
+                  title="Close (deselect)"
+                  onClick={() => {
+                    setSel(null)
+                    setRuleInspector(false)
+                  }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="ei-body">
+                <Inspector
+                  key={
+                    !sel
+                      ? 'rule'
+                      : sel.kind === 'map'
+                        ? 'map-' + sel.rhsNodeId
+                        : sel.kind + '-' + sel.panel + '-' + sel.id
+                  }
+                  rule={rule}
+                  sel={sel}
+                  commit={commit}
+                  onDelete={deleteSelection}
+                />
+              </div>
+              <div
+                className="ei-resize"
+                title="Drag to resize. Double-click the top bar to fit the content again."
+                onPointerDown={startInspectorResize}
               />
             </div>
           )}
