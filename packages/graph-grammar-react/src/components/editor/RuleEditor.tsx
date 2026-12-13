@@ -8,11 +8,10 @@ import { Inspector } from './Inspector.tsx'
 import { RuleHeader } from './RuleHeader.tsx'
 import { NodeHighlightContext } from './nodeHighlight.ts'
 
-// The inspector floats over the canvas. Drag its top bar to move it and its
-// corner to resize it; both stick across sessions. Until it is moved it docks
-// opposite the panel being edited; double-click the bar to go back to that
-// (and to fitting its content).
-const INSPECTOR_POS_KEY = 'gg.inspectorPos'
+// The inspector floats over the canvas and docks opposite the panel being
+// edited. Drag its top bar to move it out of the way for now: the next
+// selection docks it again. Drag its corner to resize it; the size sticks
+// across sessions. Double-click the bar to re-dock and fit the content.
 const INSPECTOR_SIZE_KEY = 'gg.inspectorSize'
 const INSPECTOR_MIN_WIDTH = 240
 const INSPECTOR_MIN_HEIGHT = 120
@@ -57,10 +56,12 @@ export function RuleEditor() {
   const [, commitTick] = useReducer((x: number) => x + 1, 0)
   // the node an inspector control points at (hover / focus), highlighted on the canvas
   const [highlightId, setHighlightId] = useState<string | null>(null)
-  // inspector position (null = auto-dock) and size (null = fit the content)
-  const [inspectorPos, setInspectorPos] = useState<Box | null>(() =>
-    loadJson<Box>(INSPECTOR_POS_KEY, (v) => Number.isFinite(v.x) && Number.isFinite(v.y)),
-  )
+  // inspector position (null = auto-dock) and size (null = fit the content).
+  // A dragged position only lasts until the next selection.
+  const [inspectorPos, setInspectorPos] = useState<Box | null>(null)
+  useEffect(() => {
+    setInspectorPos(null)
+  }, [sel, ruleInspector])
   const [inspectorSize, setInspectorSize] = useState<Size | null>(() => {
     const saved = loadJson<Size>(INSPECTOR_SIZE_KEY, (v) => v.w > 0)
     if (saved) return saved
@@ -68,7 +69,8 @@ export function RuleEditor() {
     const oldWidth = Number(localStorage.getItem('gg.inspectorWidth'))
     return oldWidth > 0 ? { w: oldWidth, h: null } : null
   })
-  useEffect(() => saveJson(INSPECTOR_POS_KEY, inspectorPos), [inspectorPos])
+  // drop a position saved by the earlier version, which remembered it
+  useEffect(() => localStorage.removeItem('gg.inspectorPos'), [])
   useEffect(() => {
     saveJson(INSPECTOR_SIZE_KEY, inspectorSize)
     localStorage.removeItem('gg.inspectorWidth')
