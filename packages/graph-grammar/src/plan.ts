@@ -3,6 +3,8 @@ import { GraphIndex, cloneGraph } from './graph.ts'
 import { findMatches, hasMatch } from './match.ts'
 import { applyRule, type RewriteContext } from './rewrite.ts'
 import { RNG } from './util.ts'
+import { initGlobals, cloneGlobals, type GlobalState } from './globals.ts'
+import type { Props } from './types.ts'
 
 // ============================================================================
 // Backtracking planner.
@@ -52,13 +54,13 @@ export interface PlanOptions {
  *  cyclic rules can't loop forever). Includes node props, because in fact-based
  *  domains the state lives in the props (counts/money), not the labels , so a
  *  rewrite that only changes a number must read as a *different* state. */
-function stateKey(g: Graph): string {
+function stateKey(g: Graph, globals: Props): string {
   const labelOf = new Map(g.nodes.map((n) => [n.id, n.label] as const))
   const propsOf = (p: Record<string, unknown>) =>
     Object.keys(p).length === 0 ? '' : JSON.stringify(Object.entries(p).sort(([a], [b]) => (a < b ? -1 : 1)))
   const nodes = g.nodes.map((n) => n.label + propsOf(n.props)).sort()
   const edges = g.edges.map((e) => `${labelOf.get(e.source)}-${e.label}>${labelOf.get(e.target)}`).sort()
-  return `${g.nodes.length};${nodes.join(',')}|${edges.join(',')}`
+  return `${g.nodes.length};${nodes.join(',')}|${edges.join(',')}|${propsOf(globals)}`
 }
 
 /**
@@ -72,7 +74,8 @@ export function plan(grammar: Grammar, goalReached: (g: Graph) => boolean, opts:
   const maxStates = opts.maxStates ?? 20000
   // Higher priority first → the first branch explored matches greedy `priority`.
   const rules = grammar.rules.filter((r) => r.enabled && r.lhs.nodes.length > 0).sort((a, b) => b.priority - a.priority)
-  const ctx: RewriteContext = { rng: new RNG(grammar.config.seed), counter: { value: 0 } }
+  const rng = new RNG(grammar.config.seed)
+  const counter = { value: 0 }
   let statesExplored = 0
 
   // Iterative deepening: depth-limited DFS at limits 0,1,2,… returns the first ,
@@ -84,29 +87,33 @@ export function plan(grammar: Grammar, goalReached: (g: Graph) => boolean, opts:
     const pathGraphs: Graph[] = [] // winning-path graphs, parallel to `path`
 
     const startGraph = cloneGraph(grammar.start)
-    const dfs = (graph: Graph, depth: number): Graph | null => {
+    // A search state is the graph plus the global values: two states that differ
+    // only in a global are different states (for the cycle check, and for matching).
+    const dfs = (graph: Graph, globals: GlobalState, depth: number): Graph | null => {
       if (goalReached(graph)) return graph
       if (depth >= limit || statesExplored >= maxStates) return null
-      const key = stateKey(graph)
+      const key = stateKey(graph, globals.values)
       if (onPath.has(key)) return null // cycle on this branch
       onPath.add(key)
 
       const index = new GraphIndex(graph)
       for (const rule of rules) {
         // Respect negative application conditions, exactly like the Engine.
-        if (rule.nac && rule.nac.some((n) => n.nodes.length > 0 && hasMatch(n, index))) continue
-        for (const match of findMatches(rule.id, rule.lhs, index)) {
+        if (rule.nac && rule.nac.some((n) => n.nodes.length > 0 && hasMatch(n, index, globals.values))) continue
+        for (const match of findMatches(rule.id, rule.lhs, index, { globals: globals.values })) {
           if (statesExplored >= maxStates) break
           statesExplored++
           // Apply to a *clone* so siblings are unaffected. cloneGraph preserves
           // ids, so the match (found on `graph`) is valid on the clone.
           const clone = cloneGraph(graph)
           const cloneIndex = new GraphIndex(clone)
+          const nextGlobals = cloneGlobals(globals)
+          const ctx: RewriteContext = { rng, counter, globals: nextGlobals }
           applyRule(cloneIndex, rule, match, ctx)
           const next = cloneIndex.toGraph()
           path.push({ ruleId: rule.id, ruleName: rule.name })
           pathGraphs.push(next)
-          const goal = dfs(next, depth + 1)
+          const goal = dfs(next, nextGlobals, depth + 1)
           if (goal) return goal
           path.pop() // backtrack
           pathGraphs.pop()
@@ -117,7 +124,7 @@ export function plan(grammar: Grammar, goalReached: (g: Graph) => boolean, opts:
       return null
     }
 
-    const goal = dfs(startGraph, 0)
+    const goal = dfs(startGraph, initGlobals(grammar.globals), 0)
     if (goal) {
       return { found: true, steps: [...path], graph: goal, frames: [startGraph, ...pathGraphs], statesExplored }
     }

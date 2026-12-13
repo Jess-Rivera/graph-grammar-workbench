@@ -14,14 +14,15 @@ import type {
   EmbeddingRule,
   EmbeddingStrategy,
 } from 'graph-grammar'
+import { isGlobalRef } from 'graph-grammar'
 
 /** Anything carrying a `setProps` map , an RHS node or an RHS edge. The
  *  property editor below works against this shape, so it serves both. */
 type PropTarget = { setProps?: Record<string, PropExpr> }
-import { coerce } from '../../util.ts'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
 import { NodePicker } from './NodePicker.tsx'
+import { ValueOrGlobalInput } from './ValueOrGlobalInput.tsx'
 import { defaultExpr, hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
 
 interface Props {
@@ -33,15 +34,85 @@ interface Props {
 
 const OPS: PredicateOp[] = ['exists', 'absent', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'regex', 'in']
 const RELATION_OPS: RelationOp[] = ['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte']
+// `global` is not listed: a `literal` row's value box also takes a global (and
+// then the expression becomes kind `global`), so both show as `literal`.
 const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
 
 export function Inspector({ rule, sel, commit, onDelete }: Props) {
-  if (!sel) return <div className="insp-empty">Select a node, edge, or mapping line to edit its details.</div>
+  if (!sel)
+    return (
+      <div className="insp">
+        <div className="insp-empty">Select a node, edge, or mapping line to edit its details.</div>
+        <h5>Set globals (on apply)</h5>
+        <SetGlobalsEditor rule={rule} commit={commit} />
+      </div>
+    )
   if (sel.kind === 'node')
     return <NodeInspector key={sel.id} rule={rule} panel={sel.panel} id={sel.id} commit={commit} onDelete={onDelete} />
   if (sel.kind === 'edge')
     return <EdgeInspector key={sel.id} rule={rule} panel={sel.panel} id={sel.id} commit={commit} onDelete={onDelete} />
   return <MapInspector key={sel.rhsNodeId} rule={rule} rhsNodeId={sel.rhsNodeId} onDelete={onDelete} />
+}
+
+/**
+ * The rule's writes to grammar globals. Each write is an expression (the same
+ * kinds as Set properties); all of them read the values from before the rule
+ * fired. Only writable globals are offered.
+ */
+function SetGlobalsEditor({ rule, commit }: { rule: Rule; commit: () => void }) {
+  const app = useApp()
+  const writable = app.globals.filter((g) => g.writable).map((g) => g.name)
+  const unused = writable.filter((n) => !(n in (rule.setGlobals ?? {})))
+  const holder: PropTarget = {
+    get setProps() {
+      return rule.setGlobals
+    },
+    set setProps(v) {
+      rule.setGlobals = v && Object.keys(v).length ? v : undefined
+    },
+  }
+  return (
+    <div className="pred-list">
+      {Object.entries(rule.setGlobals ?? {}).map(([name, expr]) => (
+        <ExprRow
+          key={name}
+          rule={rule}
+          target={holder}
+          propKey={name}
+          expr={expr}
+          commit={() => {
+            if (rule.setGlobals && Object.keys(rule.setGlobals).length === 0) rule.setGlobals = undefined
+            commit()
+          }}
+        />
+      ))}
+      {writable.length === 0 ? (
+        <div className="insp-note">No writable globals. Tick “writable” on a global in the Globals panel first.</div>
+      ) : (
+        unused.length > 0 && (
+          <div className="pred-row">
+            <select
+              className="pred-val"
+              value=""
+              onChange={(e) => {
+                const name = e.target.value
+                if (!name) return
+                rule.setGlobals = { ...(rule.setGlobals ?? {}), [name]: { kind: 'global', name } }
+                commit()
+              }}
+            >
+              <option value="">+ set a global…</option>
+              {unused.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </div>
+        )
+      )}
+    </div>
+  )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -351,13 +422,11 @@ function PredicateEditor({ pn, commit }: { pn: Pick<PatternNode, 'predicates'>; 
               </option>
             ))}
           </select>
-          <input
-            className="pred-val"
-            value={pred.value == null ? '' : String(pred.value)}
-            placeholder="value"
+          <ValueOrGlobalInput
+            value={pred.value}
             disabled={pred.op === 'exists' || pred.op === 'absent'}
-            onChange={(e) => {
-              pred.value = coerce(e.target.value)
+            onChange={(v) => {
+              pred.value = v
               commit()
             }}
           />
@@ -447,7 +516,7 @@ function ExprRow({
     <div className="pred-row">
       <span className="prop-key">{propKey}</span>
       <select
-        value={expr.kind}
+        value={expr.kind === 'global' ? 'literal' : expr.kind}
         onChange={(e) => {
           target.setProps![propKey] = defaultExpr(e.target.value as PropExpr['kind'])
           commit()
@@ -459,12 +528,13 @@ function ExprRow({
           </option>
         ))}
       </select>
-      {expr.kind === 'literal' && (
-        <input
-          className="pred-val"
-          value={String(a.value ?? '')}
-          onChange={(e) => {
-            a.value = coerce(e.target.value)
+      {(expr.kind === 'literal' || expr.kind === 'global') && (
+        <ValueOrGlobalInput
+          value={expr.kind === 'global' ? { global: expr.name, add: expr.add } : expr.value}
+          onChange={(v) => {
+            target.setProps![propKey] = isGlobalRef(v)
+              ? { kind: 'global', name: v.global, add: v.add }
+              : { kind: 'literal', value: v }
             commit()
           }}
         />
@@ -540,8 +610,9 @@ function ExprRow({
 }
 
 /**
- * One randInt / randFloat bound: a fixed number, or a prop of a matched LHS
- * node plus a constant (for example "mainPos of the Tip, + -1").
+ * One randInt / randFloat bound: a fixed number, a prop of a matched LHS node
+ * plus a constant (for example "mainPos of the Tip, + -1"), or a grammar global
+ * plus a constant.
  */
 function BoundInput({
   title,
@@ -554,17 +625,20 @@ function BoundInput({
   value: PropBound
   onChange: (v: PropBound) => void
 }) {
-  const isRef = typeof value !== 'number'
+  const mode = typeof value === 'number' || isGlobalRef(value) ? 'num' : 'prop'
   return (
     <span className="bound-input" title={title}>
       <select
-        value={isRef ? 'prop' : 'num'}
-        onChange={(e) => onChange(e.target.value === 'prop' ? { from: lhsNodes[0]?.id ?? '', key: '', add: 0 } : 0)}
+        value={mode}
+        onChange={(e) => {
+          const next = e.target.value
+          onChange(next === 'prop' ? { from: lhsNodes[0]?.id ?? '', key: '', add: 0 } : 0)
+        }}
       >
         <option value="num">{title} #</option>
         <option value="prop">{title} prop</option>
       </select>
-      {isRef ? (
+      {typeof value !== 'number' && !isGlobalRef(value) ? (
         <>
           <NodePicker
             className="pred-val"
@@ -589,7 +663,12 @@ function BoundInput({
           />
         </>
       ) : (
-        <input className="pred-val" type="number" value={value} onChange={(e) => onChange(Number(e.target.value))} />
+        <ValueOrGlobalInput
+          numeric
+          value={value}
+          placeholder={title}
+          onChange={(v) => onChange(isGlobalRef(v) ? v : Number(v) || 0)}
+        />
       )}
     </span>
   )

@@ -1,9 +1,10 @@
-import type { Grammar, Graph, Rule } from 'graph-grammar'
+import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
 import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
 import { buildExample } from 'graph-grammar/examples'
 import type { NodeStyleResolver } from './nodeStyle.ts'
 import { mergeGrammars, type GrammarModule } from './mergeGrammars.ts'
+import { renameGlobalInRule } from './globalRefs.ts'
 import { defaultSettings, clampSettings, parseSettings, serializeSettings, type WorkbenchSettings } from './settings.ts'
 
 /** localStorage key the view/layout settings persist under. */
@@ -62,6 +63,8 @@ export interface LoadedModule {
 interface BatchRun {
   seed: number
   graph: Graph
+  /** The run's global values when it finished. */
+  globals: Props
   /** Rewrite steps applied before the run reached a fixpoint / its cap. */
   steps: number
 }
@@ -562,7 +565,7 @@ export class AppState {
       this.grammar.config.seed = seed
       this.engine.reset()
       const steps = this.engine.run()
-      runs.push({ seed, graph: cloneGraph(this.engine.graph), steps })
+      runs.push({ seed, graph: cloneGraph(this.engine.graph), globals: { ...this.engine.globals }, steps })
     }
     this.batch = { runs, index: 0 }
     this.applyBatchRun(0)
@@ -601,7 +604,7 @@ export class AppState {
     // Sync config.seed so a follow-up Step/Reset reproduces this run, and load
     // the captured final graph as the live host graph.
     this.grammar.config.seed = run.seed
-    this.engine.reset(run.graph)
+    this.engine.reset(run.graph, run.globals)
     this.running = false
     this.lastHighlight = null
     this.emit('graph', 'recenter', 'config', 'running')
@@ -717,6 +720,75 @@ export class AppState {
     this.grammar.rules = want.flatMap((k) => buckets.get(k)!)
     this.emit('rules')
     this.commit('Reorder rule groups')
+  }
+
+  // ---- grammar globals ----
+  //
+  // The grammar's declared globals (name, start value, writable). Edits apply to
+  // the current run at once (a new start value is also the run's value now), so
+  // stepping after an edit uses what the panel shows; Reset restarts from the
+  // start values as usual.
+
+  get globals(): GlobalVar[] {
+    return this.grammar.globals ?? []
+  }
+
+  /** Add a protected global with a free name. Returns the name it got. */
+  addGlobal(): string {
+    const taken = new Set(this.globals.map((g) => g.name))
+    let n = 1
+    while (taken.has(`global${n}`)) n++
+    const name = `global${n}`
+    this.grammar.globals = [...this.globals, { name, value: 0, writable: false }]
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Add global')
+    return name
+  }
+
+  /**
+   * Rename a global and every rule reference to it. Returns false (and changes
+   * nothing) when the new name is empty or already used.
+   */
+  renameGlobal(from: string, to: string): boolean {
+    const target = this.globals.find((g) => g.name === from)
+    if (!target || !to || this.globals.some((g) => g.name === to)) return false
+    target.name = to
+    for (const rule of this.grammar.rules) renameGlobalInRule(rule, from, to)
+    const runValue = this.engine.globals[from]
+    this.engine.syncGlobalDeclarations()
+    if (runValue !== undefined) this.engine.globals[to] = runValue
+    this.afterGlobalsEdit('Rename global')
+    return true
+  }
+
+  /** Set a global's start value; the current run takes the value too. */
+  setGlobalValue(name: string, value: PropValue) {
+    const target = this.globals.find((g) => g.name === name)
+    if (!target) return
+    target.value = value
+    this.engine.globals[name] = value
+    this.afterGlobalsEdit('Edit global')
+  }
+
+  setGlobalWritable(name: string, writable: boolean) {
+    const target = this.globals.find((g) => g.name === name)
+    if (!target) return
+    target.writable = writable
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Edit global')
+  }
+
+  /** Delete a global. Rules that use it keep the reference and get flagged. */
+  removeGlobal(name: string) {
+    const rest = this.globals.filter((g) => g.name !== name)
+    this.grammar.globals = rest.length ? rest : undefined
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Delete global')
+  }
+
+  private afterGlobalsEdit(label: string) {
+    this.emit('config', 'rules', 'graph')
+    this.commit(label)
   }
 
   /** Called after editing a rule's internals so engine re-reads it. */

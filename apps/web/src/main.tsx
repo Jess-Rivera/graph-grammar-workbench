@@ -106,5 +106,30 @@ const nodeStyle: NodeStyleResolver = (node) => {
 const root = document.getElementById('app')
 if (root) {
   const app = new AppState()
+  if (import.meta.env.DEV) mirrorToWorkingFolder(app)
   createRoot(root).render(<Workbench app={app} nodeStyle={nodeStyle} examples />)
+}
+
+/** Dev server only: send the grammar and the host graph to the live-mirror
+ *  plugin (apps/web/vite.config.ts) shortly after each change. */
+function mirrorToWorkingFolder(app: AppState) {
+  const MIRROR_DELAY_MS = 400
+  const debouncedPost = (path: string, read: () => unknown) => {
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const send = () => {
+      fetch(path, { method: 'POST', body: JSON.stringify(read(), null, 2) }).catch(() => {
+        /* dev server gone: the mirror is best effort */
+      })
+    }
+    return () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(send, MIRROR_DELAY_MS)
+    }
+  }
+  const mirrorGrammar = debouncedPost('/__mirror/grammar', () => app.grammar)
+  const mirrorGraph = debouncedPost('/__mirror/graph', () => ({ ...app.engine.graph, globals: app.engine.globals }))
+  for (const event of ['grammar', 'rules', 'config', 'modules'] as const) app.on(event, mirrorGrammar)
+  app.on('graph', mirrorGraph)
+  mirrorGrammar()
+  mirrorGraph()
 }

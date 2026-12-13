@@ -54,10 +54,20 @@ export interface Graph {
 
 export type PredicateOp = 'exists' | 'absent' | 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'regex' | 'in'
 
+/**
+ * A reference to a grammar global (see GlobalVar), read at match or rewrite
+ * time: "the current value of global `global`, plus `add` when it is a number".
+ */
+export interface GlobalRef {
+  global: string
+  add?: number
+}
+
 export interface PropPredicate {
   key: string
   op: PredicateOp
-  value?: PropValue | PropValue[]
+  /** A fixed value, a list (for `in`), or a grammar global to compare against. */
+  value?: PropValue | PropValue[] | GlobalRef
 }
 
 /**
@@ -151,8 +161,9 @@ export interface PropRef {
   add?: number
 }
 
-/** A random-range bound: a fixed number, or a prop of a matched LHS node (+ a constant). */
-export type PropBound = number | PropRef
+/** A random-range bound: a fixed number, a prop of a matched LHS node, or a
+ *  grammar global (each + an optional constant). */
+export type PropBound = number | PropRef | GlobalRef
 
 export type PropExpr =
   | { kind: 'literal'; value: PropValue }
@@ -161,6 +172,7 @@ export type PropExpr =
   | { kind: 'randFloat'; min: PropBound; max: PropBound }
   | { kind: 'increment'; from: string; key: string; by: number }
   | { kind: 'counter' } // global monotonically increasing counter
+  | { kind: 'global'; name: string; add?: number } // a grammar global (+ add when numeric)
 
 // ---------------------------------------------------------------------------
 // Edge embedding / gluing instructions. When an LHS node is deleted but had
@@ -215,6 +227,13 @@ export interface Rule {
   embedding: EmbeddingRule[]
   /** Negative application conditions: extra subgraphs that must NOT exist. */
   nac?: PatternGraph[]
+  /**
+   * Writes to grammar globals when the rule fires, by global name. Every
+   * expression reads the values from before the rule fired; the writes land
+   * after the rewrite. A write to a global that is missing or not `writable`
+   * is skipped.
+   */
+  setGlobals?: Record<string, PropExpr>
   description?: string
   color?: string
   /** Optional display grouping for the rule list (e.g. a reaction phase).
@@ -247,6 +266,17 @@ export interface GrammarConfig {
   maxNodes: number
 }
 
+/**
+ * A grammar-wide named value that any rule can read without a node for it in
+ * its pattern. Each run starts from `value`. Only a `writable` global can be
+ * changed by a rule's `setGlobals`; the others are protected settings.
+ */
+export interface GlobalVar {
+  name: string
+  value: PropValue
+  writable: boolean
+}
+
 export interface Grammar {
   id: string
   name: string
@@ -254,6 +284,8 @@ export interface Grammar {
   config: GrammarConfig
   /** Starting graph (axiom). */
   start: Graph
+  /** Grammar globals (see GlobalVar). Absent in grammars that use none. */
+  globals?: GlobalVar[]
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
+import { isGlobalRef, readGlobal, type GlobalState } from './globals.ts'
 
 // ============================================================================
 // Rewriting (the "double pushout"-flavoured rewrite step, simplified).
@@ -21,11 +22,22 @@ export interface RewriteContext {
   rng: RNG
   /** global counter for the `counter` PropExpr. */
   counter: { value: number }
+  /** Grammar globals for this run. Absent: global reads give null, writes are skipped. */
+  globals?: GlobalState
 }
 
-/** A random-range bound as a number, or null when its prop is missing or not a number. */
-function resolveBound(bound: PropBound, host: GraphIndex, nodeMap: Record<string, string>): number | null {
+/** A random-range bound as a number, or null when its prop or global is missing or not a number. */
+function resolveBound(
+  bound: PropBound,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+): number | null {
   if (typeof bound === 'number') return bound
+  if (isGlobalRef(bound)) {
+    const v = readGlobal(bound, ctx.globals?.values)
+    return typeof v === 'number' ? v : null
+  }
   const hid = nodeMap[bound.from]
   const v = hid ? host.nodes.get(hid)?.props[bound.key] : undefined
   return typeof v === 'number' ? v + (bound.add ?? 0) : null
@@ -48,8 +60,8 @@ function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap
     }
     case 'randInt':
     case 'randFloat': {
-      const min = resolveBound(expr.min, host, nodeMap)
-      const max = resolveBound(expr.max, host, nodeMap)
+      const min = resolveBound(expr.min, ctx, host, nodeMap)
+      const max = resolveBound(expr.max, ctx, host, nodeMap)
       if (min === null || max === null) return null
       // A computed range can come out inverted; then the result is the min.
       const hi = Math.max(min, max)
@@ -57,6 +69,8 @@ function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap
     }
     case 'counter':
       return ++ctx.counter.value
+    case 'global':
+      return readGlobal({ global: expr.name, add: expr.add }, ctx.globals?.values) ?? null
     default:
       return null
   }
@@ -94,6 +108,9 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   const createdEdges: string[] = []
   const deletedNodes: string[] = []
   const deletedEdges: string[] = []
+  // Global writes read the host before any change, and land at the end, so
+  // every expression in this rule sees the globals as they were when it fired.
+  const globalWrites = computeGlobalWrites(rule, ctx, host, nodeMap)
 
   // 1. Which LHS nodes are preserved?
   const preservedLhs = new Set<string>()
@@ -289,5 +306,27 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
     createdEdges.push(ne.id)
   }
 
+  // 7. Commit the global writes computed before the rewrite.
+  if (ctx.globals) Object.assign(ctx.globals.values, globalWrites)
+
   return { createdNodes: created, createdEdges, deletedNodes, deletedEdges }
+}
+
+/**
+ * Evaluate a rule's `setGlobals` against the pre-rewrite host and globals.
+ * Writes to a global that is missing or not writable are dropped.
+ */
+function computeGlobalWrites(
+  rule: Rule,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+): Props {
+  const writes: Props = {}
+  if (!rule.setGlobals || !ctx.globals) return writes
+  for (const [name, expr] of Object.entries(rule.setGlobals)) {
+    if (!ctx.globals.writable.has(name)) continue
+    writes[name] = evalExpr(expr, ctx, host, nodeMap)
+  }
+  return writes
 }

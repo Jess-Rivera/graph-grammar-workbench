@@ -156,8 +156,11 @@ export function syncMorphism(rule: Rule) {
   rule.morphism = rule.rhs.nodes.filter((n) => n.mapFrom).map((n) => ({ lhsNodeId: n.mapFrom!, rhsNodeId: n.id }))
 }
 
-export function defaultExpr(kind: PropExpr['kind']): PropExpr {
+/** A fresh expression of `kind`. `firstGlobal` seeds the `global` kind's name. */
+export function defaultExpr(kind: PropExpr['kind'], firstGlobal = ''): PropExpr {
   switch (kind) {
+    case 'global':
+      return { kind: 'global', name: firstGlobal }
     case 'literal':
       return { kind: 'literal', value: '' }
     case 'copy':

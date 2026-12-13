@@ -1,5 +1,6 @@
 import type { Rule } from 'graph-grammar'
-import { GripVertical, Copy, X, Lock } from 'lucide-react'
+import { GripVertical, Copy, X, Lock, AlertTriangle } from 'lucide-react'
+import { globalProblems } from '../../globalRefs.ts'
 import { useApp } from '../../AppContext.tsx'
 import { labelColor } from '../../colors.ts'
 import { rule as makeRule } from 'graph-grammar'
@@ -36,6 +37,7 @@ export function RuleRow({
 }) {
   const app = useApp()
   const badge = count >= cap ? `${cap}+` : String(count)
+  const problems = globalProblems(rule, app.grammar.globals)
 
   const duplicate = () => {
     const copy = structuredClone(rule)
@@ -117,6 +119,11 @@ export function RuleRow({
             {rule.probability < 1 && <Chip>p={rule.probability}</Chip>}
             {rule.weight !== 1 && <Chip>w={rule.weight}</Chip>}
             {rule.priority !== 0 && <Chip>pri {rule.priority}</Chip>}
+            {problems.length > 0 && (
+              <span className="meta-chip warn" title={problems.join('\n')}>
+                <AlertTriangle size={10} /> global
+              </span>
+            )}
           </div>
         </div>
       </div>

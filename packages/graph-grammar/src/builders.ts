@@ -124,6 +124,7 @@ export interface RuleSpec {
   rhs: RhsGraph
   embedding?: EmbeddingRule[]
   nac?: PatternGraph[]
+  setGlobals?: Record<string, PropExpr>
   weight?: number
   probability?: number
   priority?: number
@@ -152,6 +153,7 @@ export function rule(spec: RuleSpec): Rule {
     morphism,
     embedding: spec.embedding ?? defaultEmbedding(spec.lhs, spec.rhs),
     nac: spec.nac,
+    setGlobals: spec.setGlobals,
     description: spec.description,
     color: spec.color,
     group: spec.group,
@@ -205,3 +207,5 @@ export const incProp = (from: string, key: string, by = 1): PropExpr => ({
   key,
   by,
 })
+/** The value of a grammar global (+ `add` when it is a number). */
+export const globalValue = (name: string, add?: number): PropExpr => ({ kind: 'global', name, add })

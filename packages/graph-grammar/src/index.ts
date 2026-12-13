@@ -22,6 +22,8 @@ export type {
   Graph,
   PredicateOp,
   PropPredicate,
+  GlobalRef,
+  GlobalVar,
   RelationOp,
   PatternRelation,
   PatternNode,
@@ -52,6 +54,8 @@ export { GraphIndex, makeNode, makeEdge, emptyGraph, cloneGraph, graphStats } fr
 export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches } from './match.ts'
 export { applyRule } from './rewrite.ts'
 export type { RewriteContext, ApplyResult } from './rewrite.ts'
+export { initGlobals, cloneGlobals, isGlobalRef, readGlobal } from './globals.ts'
+export type { GlobalState } from './globals.ts'
 
 // --- builders DSL -----------------------------------------------------------
 export {
@@ -68,6 +72,7 @@ export {
   counter,
   copyProp,
   incProp,
+  globalValue,
 } from './builders.ts'
 export type { RuleSpec } from './builders.ts'
 
@@ -91,6 +96,8 @@ export {
   GraphSchema,
   PredicateOpSchema,
   PropPredicateSchema,
+  GlobalRefSchema,
+  GlobalVarSchema,
   RelationOpSchema,
   PatternRelationSchema,
   PatternNodeSchema,

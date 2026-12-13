@@ -20,6 +20,8 @@ import type {
   Graph,
   PredicateOp,
   PropPredicate,
+  GlobalRef,
+  GlobalVar,
   PatternNode,
   PatternEdge,
   RelationOp,
@@ -91,10 +93,12 @@ export const PredicateOpSchema = z.enum([
   'in',
 ])
 
+export const GlobalRefSchema = z.object({ global: z.string(), add: z.number().optional() })
+
 export const PropPredicateSchema = z.object({
   key: z.string(),
   op: PredicateOpSchema,
-  value: z.union([PropValueSchema, z.array(PropValueSchema)]).optional(),
+  value: z.union([PropValueSchema, z.array(PropValueSchema), GlobalRefSchema]).optional(),
 })
 
 // --- LHS pattern ------------------------------------------------------------
@@ -134,7 +138,7 @@ export const PatternGraphSchema = z.object({
 // --- RHS replacement --------------------------------------------------------
 
 export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: z.number().optional() })
-export const PropBoundSchema = z.union([z.number(), PropRefSchema])
+export const PropBoundSchema = z.union([z.number(), PropRefSchema, GlobalRefSchema])
 
 export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('literal'), value: PropValueSchema }),
@@ -143,6 +147,7 @@ export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('randFloat'), min: PropBoundSchema, max: PropBoundSchema }),
   z.object({ kind: z.literal('increment'), from: z.string(), key: z.string(), by: z.number() }),
   z.object({ kind: z.literal('counter') }),
+  z.object({ kind: z.literal('global'), name: z.string(), add: z.number().optional() }),
 ])
 
 export const RhsNodeSchema = z
@@ -196,6 +201,7 @@ export const RuleSchema = z.object({
   morphism: z.array(MorphismSchema),
   embedding: z.array(EmbeddingRuleSchema),
   nac: z.array(PatternGraphSchema).optional(),
+  setGlobals: z.record(z.string(), PropExprSchema).optional(),
   description: z.string().optional(),
   color: z.string().optional(),
   group: z.string().optional(),
@@ -212,12 +218,15 @@ export const GrammarConfigSchema = z.object({
   maxNodes: z.number(),
 })
 
+export const GlobalVarSchema = z.object({ name: z.string(), value: PropValueSchema, writable: z.boolean() })
+
 export const GrammarSchema = z.object({
   id: z.string(),
   name: z.string(),
   rules: z.array(RuleSchema),
   config: GrammarConfigSchema,
   start: GraphSchema,
+  globals: z.array(GlobalVarSchema).optional(),
 })
 
 // ----------------------------------------------------------------------------
@@ -237,7 +246,9 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof GEdgeSchema>, GEdge>>,
   AssertSync<Exact<z.infer<typeof GraphSchema>, Graph>>,
   AssertSync<Exact<z.infer<typeof PredicateOpSchema>, PredicateOp>>,
+  AssertSync<Exact<z.infer<typeof GlobalRefSchema>, GlobalRef>>,
   AssertSync<Exact<z.infer<typeof PropPredicateSchema>, PropPredicate>>,
+  AssertSync<Exact<z.infer<typeof GlobalVarSchema>, GlobalVar>>,
   AssertSync<Exact<z.infer<typeof PatternNodeSchema>, PatternNode>>,
   AssertSync<Exact<z.infer<typeof PatternEdgeSchema>, PatternEdge>>,
   AssertSync<Exact<z.infer<typeof RelationOpSchema>, RelationOp>>,

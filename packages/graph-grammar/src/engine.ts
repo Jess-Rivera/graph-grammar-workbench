@@ -1,4 +1,5 @@
-import type { Grammar, Rule, Match, Graph, RewriteResult } from './types.ts'
+import type { Grammar, Rule, Match, Graph, Props, RewriteResult } from './types.ts'
+import { initGlobals } from './globals.ts'
 import { GraphIndex, cloneGraph } from './graph.ts'
 import { findMatches, findOneMatch, hasMatch, countMatches } from './match.ts'
 import { applyRule, type RewriteContext } from './rewrite.ts'
@@ -35,12 +36,35 @@ export class Engine {
     // Clone so the engine never mutates the grammar's start/axiom in place ,
     // rewrites relabel and delete nodes, and the start must survive a reset.
     this.index = new GraphIndex(cloneGraph(start ?? grammar.start))
-    this.ctx = { rng: new RNG(grammar.config.seed), counter: { value: 0 } }
+    this.ctx = { rng: new RNG(grammar.config.seed), counter: { value: 0 }, globals: initGlobals(grammar.globals) }
   }
 
-  reset(start?: Graph) {
+  /** The current run's global values (a run starts from the grammar's). */
+  get globals(): Props {
+    return this.ctx.globals!.values
+  }
+
+  /**
+   * Follow edits to the grammar's global list mid-run: new globals join with
+   * their start value, removed ones leave, the writable flags are re-read, and
+   * the others keep their current run value.
+   */
+  syncGlobalDeclarations() {
+    const fresh = initGlobals(this.grammar.globals)
+    const current = this.ctx.globals!.values
+    for (const name of Object.keys(fresh.values)) if (name in current) fresh.values[name] = current[name]
+    this.ctx.globals = fresh
+  }
+
+  /**
+   * Back to the start. `globalValues` restores a captured run's global values
+   * (e.g. a batch run loaded for viewing); otherwise they start from the grammar's.
+   */
+  reset(start?: Graph, globalValues?: Props) {
     this.index = new GraphIndex(cloneGraph(start ?? this.grammar.start))
-    this.ctx = { rng: new RNG(this.grammar.config.seed), counter: { value: 0 } }
+    const globals = initGlobals(this.grammar.globals)
+    if (globalValues) Object.assign(globals.values, globalValues)
+    this.ctx = { rng: new RNG(this.grammar.config.seed), counter: { value: 0 }, globals }
     this.steps = 0
     this.appCount.clear()
     this.seqPtr = 0
@@ -85,14 +109,14 @@ export class Engine {
   /** Global-form NAC: block the rule if any NAC pattern exists in the host. */
   private nacBlocked(rule: Rule): boolean {
     if (!rule.nac || rule.nac.length === 0) return false
-    for (const nac of rule.nac) if (nac.nodes.length && hasMatch(nac, this.index)) return true
+    for (const nac of rule.nac) if (nac.nodes.length && hasMatch(nac, this.index, this.globals)) return true
     return false
   }
 
   /** A single random match for a rule (NAC-aware), or null. */
   private oneMatch(rule: Rule): Match | null {
     if (this.nacBlocked(rule)) return null
-    return findOneMatch(rule.id, rule.lhs, this.index, this.ctx.rng)
+    return findOneMatch(rule.id, rule.lhs, this.index, this.ctx.rng, this.globals)
   }
 
   step(): RewriteResult {
@@ -196,8 +220,9 @@ export class Engine {
 
   /** For the maximal strategy: weighted pick among rules that currently match. */
   private pickMaximalRule(): Rule | null {
+    const matchOptions = { limit: 1, globals: this.globals }
     const rules = this.enabledRules().filter(
-      (r) => !this.nacBlocked(r) && findMatches(r.id, r.lhs, this.index, { limit: 1 }).length > 0,
+      (r) => !this.nacBlocked(r) && findMatches(r.id, r.lhs, this.index, matchOptions).length > 0,
     )
     if (!rules.length) return null
     const idx = this.ctx.rng.weightedIndex(rules.map((r) => r.weight))
@@ -206,7 +231,9 @@ export class Engine {
 
   /** Apply as many non-overlapping matches of one rule as possible this step. */
   private applyMaximal(rule: Rule): RewriteResult {
-    const matches = findMatches(rule.id, rule.lhs, this.index)
+    // Matches are found once per step, so in `maximal` mode a global written by
+    // one application does not re-filter the other matches of the same step.
+    const matches = findMatches(rule.id, rule.lhs, this.index, { globals: this.globals })
     if (!matches.length) return EMPTY_RESULT()
     this.ctx.rng.shuffle(matches)
     const used = new Set<string>()
@@ -282,7 +309,7 @@ export class Engine {
         out[r.id] = 0
         continue
       }
-      out[r.id] = countMatches(r.lhs, this.index, cap)
+      out[r.id] = countMatches(r.lhs, this.index, cap, this.globals)
     }
     return out
   }

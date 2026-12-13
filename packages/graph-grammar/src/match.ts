@@ -11,6 +11,7 @@ import type {
 } from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
+import { isGlobalRef, readGlobal } from './globals.ts'
 
 // ============================================================================
 // Subgraph matching.
@@ -34,7 +35,18 @@ import type { RNG } from './util.ts'
 // O(matches) per rewrite on parallel-growth grammars.
 // ============================================================================
 
-export function evalPredicate(props: Props, p: PropPredicate): boolean {
+/**
+ * Test one prop against a predicate. A predicate whose value is a global
+ * reference compares against that global in `globals`; a missing global fails
+ * every op that needs a value.
+ */
+export function evalPredicate(props: Props, predicate: PropPredicate, globals?: Props): boolean {
+  let p = predicate
+  if (isGlobalRef(predicate.value)) {
+    const resolved = readGlobal(predicate.value, globals)
+    if (resolved === undefined && predicate.op !== 'exists' && predicate.op !== 'absent') return false
+    p = { ...predicate, value: resolved }
+  }
   const v = props[p.key]
   switch (p.op) {
     case 'exists':
@@ -101,11 +113,11 @@ export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation): 
   }
 }
 
-function nodeMatches(pn: PatternNode, hn: GNode): boolean {
+function nodeMatches(pn: PatternNode, hn: GNode, globals: Props | undefined): boolean {
   if (!isWildLabel(pn) && pn.label !== hn.label) return false
   const preds = pn.predicates
   if (preds) {
-    for (let i = 0; i < preds.length; i++) if (!evalPredicate(hn.props, preds[i])) return false
+    for (let i = 0; i < preds.length; i++) if (!evalPredicate(hn.props, preds[i], globals)) return false
   }
   return true
 }
@@ -115,17 +127,23 @@ function edgeLabelMatches(pe: PatternEdge, he: GEdge): boolean {
   return pe.label === he.label
 }
 
-function edgePropsMatch(pe: PatternEdge, he: GEdge): boolean {
+function edgePropsMatch(pe: PatternEdge, he: GEdge, globals: Props | undefined): boolean {
   const preds = pe.predicates
   if (!preds) return true
-  for (let i = 0; i < preds.length; i++) if (!evalPredicate(he.props, preds[i])) return false
+  for (let i = 0; i < preds.length; i++) if (!evalPredicate(he.props, preds[i], globals)) return false
   return true
 }
 
 /** Does host edge `he` satisfy pattern edge `pe` given the bound orientation? */
-function edgeSatisfies(pe: PatternEdge, he: GEdge, hostSource: string, hostTarget: string): boolean {
+function edgeSatisfies(
+  pe: PatternEdge,
+  he: GEdge,
+  hostSource: string,
+  hostTarget: string,
+  globals: Props | undefined,
+): boolean {
   if (!edgeLabelMatches(pe, he)) return false
-  if (!edgePropsMatch(pe, he)) return false
+  if (!edgePropsMatch(pe, he, globals)) return false
   // A *directed* pattern edge is an orientation constraint: the host edge must
   // itself be directed AND run the same way (source→target). An *undirected* (or
   // `anyDirection`) pattern edge is "don't care about direction" , it matches a
@@ -234,6 +252,8 @@ export interface MatchOptions {
   /** When set, candidate order is randomised → a random first match without
    *  enumerating the whole match set. Use with limit:1 for stochastic rewriting. */
   rng?: RNG
+  /** Current grammar global values, for predicates that compare against a global. */
+  globals?: Props
 }
 
 /** Find matches of `pattern` in the indexed host graph. */
@@ -249,6 +269,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
   const cp = compilePattern(pattern, labelCount)
   const limit = opts.limit ?? 0
   const rng = opts.rng
+  const globals = opts.globals
 
   const boundHost: (string | null)[] = new Array(P).fill(null)
   const usedHost = new Set<string>()
@@ -319,7 +340,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
         for (const eid of set) {
           const he = host.edges.get(eid)
           if (!he) continue
-          if (edgeSatisfies(be.pe, he, hSource, hTarget)) {
+          if (edgeSatisfies(be.pe, he, hSource, hTarget, globals)) {
             // edge-injectivity within this node's back-edges
             let dup = false
             for (let s = 0; s < satScratch.length; s++) {
@@ -372,7 +393,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
     for (const hid of candidateStream(pi)) {
       if (usedHost.has(hid)) continue
       const hn = host.nodes.get(hid)
-      if (!hn || !nodeMatches(pn, hn)) continue
+      if (!hn || !nodeMatches(pn, hn, globals)) continue
       if (!degreeOk(pn, hid)) continue
       const sat = backEdgesOk(pi, hid)
       if (sat === null) continue
@@ -393,17 +414,23 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
 }
 
 /** True if the pattern has at least one match (cheap early-exit). */
-export function hasMatch(pattern: PatternGraph, host: GraphIndex): boolean {
-  return findMatches('_probe', pattern, host, { limit: 1 }).length > 0
+export function hasMatch(pattern: PatternGraph, host: GraphIndex, globals?: Props): boolean {
+  return findMatches('_probe', pattern, host, { limit: 1, globals }).length > 0
 }
 
 /** Find a single, randomly-chosen match (or null) without enumerating all. */
-export function findOneMatch(ruleId: string, pattern: PatternGraph, host: GraphIndex, rng: RNG): Match | null {
-  const m = findMatches(ruleId, pattern, host, { limit: 1, rng })
+export function findOneMatch(
+  ruleId: string,
+  pattern: PatternGraph,
+  host: GraphIndex,
+  rng: RNG,
+  globals?: Props,
+): Match | null {
+  const m = findMatches(ruleId, pattern, host, { limit: 1, rng, globals })
   return m.length ? m[0] : null
 }
 
 /** Count matches up to `cap`; returns the count (≤ cap). Used for UI badges. */
-export function countMatches(pattern: PatternGraph, host: GraphIndex, cap: number): number {
-  return findMatches('_count', pattern, host, { limit: cap }).length
+export function countMatches(pattern: PatternGraph, host: GraphIndex, cap: number, globals?: Props): number {
+  return findMatches('_count', pattern, host, { limit: cap, globals }).length
 }

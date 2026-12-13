@@ -2145,3 +2145,75 @@
 .gg-root .map-line.edge-map.bad {
   stroke: #fa5252;
 }
+
+/* Globals panel: name, start value, writable box, current run value, delete */
+.gg-root .globals-head,
+.gg-root .globals-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1.2fr) minmax(50px, 1fr) auto minmax(32px, auto) auto;
+  gap: 5px;
+  align-items: center;
+}
+.gg-root .globals-head {
+  font-size: 10px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.gg-root .globals-row .pred-key,
+.gg-root .globals-row .pred-val {
+  width: 100%;
+  min-width: 0;
+}
+.gg-root .globals-now {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+}
+.gg-root .globals-now.moved {
+  color: var(--accent);
+}
+
+/* a rule that reads or writes a missing or protected global */
+.gg-root .meta-chip.warn {
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+  background: color-mix(in oklch, var(--warn) 22%, var(--bg));
+}
+
+/* value box that takes a fixed value or a grammar global (shown as a tag) */
+.gg-root .value-combo {
+  display: inline-flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+.gg-root .value-combo .pred-val {
+  flex: 1;
+  min-width: 50px;
+}
+.gg-root .value-combo .bound-add {
+  width: 52px;
+}
+.gg-root .global-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 16%, var(--bg));
+  border: 1px solid color-mix(in oklch, var(--accent) 40%, var(--bg));
+}
+.gg-root .global-tag select {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 1px 2px;
+}
+.gg-root .global-tag.missing {
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+  background: color-mix(in oklch, var(--warn) 22%, var(--bg));
+  border-color: color-mix(in oklch, var(--warn) 45%, var(--bg));
+}

@@ -1,0 +1,45 @@
+import type { GlobalRef, GlobalVar, PropValue, Props } from './types.ts'
+
+// ============================================================================
+// Grammar globals at run time.
+//
+// A grammar declares its globals (name, start value, writable flag). Each run
+// copies the start values into a GlobalState, so a run never changes the saved
+// grammar and every reset or seed starts from the same values. Matching reads
+// `values`; only a rule's `setGlobals` writes, and only to names in `writable`.
+// ============================================================================
+
+export interface GlobalState {
+  values: Props
+  writable: ReadonlySet<string>
+}
+
+/** Fresh run state from the grammar's declared globals. */
+export function initGlobals(declared: GlobalVar[] | undefined): GlobalState {
+  const values: Props = {}
+  const writable = new Set<string>()
+  for (const g of declared ?? []) {
+    values[g.name] = g.value
+    if (g.writable) writable.add(g.name)
+  }
+  return { values, writable }
+}
+
+/** A copy whose values can change without touching `state` (planner branches). */
+export function cloneGlobals(state: GlobalState): GlobalState {
+  return { values: { ...state.values }, writable: state.writable }
+}
+
+export function isGlobalRef(x: unknown): x is GlobalRef {
+  return typeof x === 'object' && x !== null && !Array.isArray(x) && typeof (x as GlobalRef).global === 'string'
+}
+
+/**
+ * The value a global reference stands for: the global's value, plus `add` when
+ * both are numbers. Undefined when the global does not exist.
+ */
+export function readGlobal(ref: GlobalRef, values: Props | undefined): PropValue | undefined {
+  if (!values || !(ref.global in values)) return undefined
+  const v = values[ref.global]
+  return typeof v === 'number' && ref.add ? v + ref.add : v
+}

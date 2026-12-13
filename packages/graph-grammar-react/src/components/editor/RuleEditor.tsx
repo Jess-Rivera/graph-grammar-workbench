@@ -25,7 +25,8 @@ export function RuleEditor() {
   const rule = app.activeRule
   // Default the new-node brush to a real label from the example graph.
   const [brush, setBrush] = useState(() => hostLabels(app)[0] ?? 'A')
-  const [newEdgeDirected, setNewEdgeDirected] = useState(true)
+  // Map rules use undirected links, so new edges start undirected.
+  const [newEdgeDirected, setNewEdgeDirected] = useState(false)
   const [sel, setSel] = useState<Sel>(null)
   // bump to re-render after a structural edit (positions, labels, topology)
   const [, commitTick] = useReducer((x: number) => x + 1, 0)

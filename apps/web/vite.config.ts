@@ -1,6 +1,42 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+import { mkdirSync, writeFileSync } from 'node:fs'
+
+// Dev-only mirror: the workbench POSTs its grammar and host graph here on each
+// change, and this writes them to working/live.*.json so tools outside the
+// browser (an AI assistant, a diff) can read the live workspace. `apply: 'serve'`
+// keeps it out of production builds.
+function liveMirror(): Plugin {
+  const workingDir = fileURLToPath(new URL('../../working/', import.meta.url))
+  const targets: Record<string, string> = {
+    '/__mirror/grammar': 'live.grammar.json',
+    '/__mirror/graph': 'live.graph.json',
+  }
+  return {
+    name: 'live-mirror',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const fileName = req.method === 'POST' && req.url ? targets[req.url] : undefined
+        if (!fileName) return next()
+        let body = ''
+        req.setEncoding('utf8')
+        req.on('data', (chunk: string) => (body += chunk))
+        req.on('end', () => {
+          try {
+            mkdirSync(workingDir, { recursive: true })
+            writeFileSync(workingDir + fileName, body)
+            res.statusCode = 204
+          } catch {
+            res.statusCode = 500
+          }
+          res.end()
+        })
+      })
+    },
+  }
+}
 
 // The demo app consumes the workspace packages directly from source during
 // dev/build via these aliases , no pre-build of the library or editor is
@@ -13,7 +49,7 @@ export default defineConfig({
   base: './',
   // Share the same public analytics variables as the Astro documentation app.
   envPrefix: ['VITE_', 'PUBLIC_'],
-  plugins: [react()],
+  plugins: [react(), liveMirror()],
   resolve: {
     alias: [
       { find: 'graph-grammar-react/styles.css', replacement: pkg('graph-grammar-react/styles.css') },

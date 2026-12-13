@@ -1,5 +1,6 @@
 import { RunControls } from './RunControls.tsx'
 import { StrategyConfig } from './StrategyConfig.tsx'
+import { GlobalsPanel } from './GlobalsPanel.tsx'
 import { LayoutSettings } from './LayoutSettings.tsx'
 import { BatchRun } from './BatchRun.tsx'
 import { Stats } from './Stats.tsx'
@@ -14,6 +15,7 @@ export function ControlPanel() {
     <div className="control-panel">
       <RunControls />
       <StrategyConfig />
+      <GlobalsPanel />
       <LayoutSettings />
       <BatchRun />
       <Stats />
