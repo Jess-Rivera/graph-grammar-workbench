@@ -16,7 +16,6 @@ import {
   panelGeom,
   panelIds,
   panelLabel,
-  viewSize,
   R,
   snapToGrid,
   panelAt,
@@ -29,7 +28,6 @@ import {
   nacIndex,
   type PanelId,
   type Sel,
-  setPanelPos,
   setTextSize,
   textBoxGeom,
   textHeight,
@@ -234,38 +232,6 @@ export function EditorCanvas({
     }
     setSel(null)
     setMulti(null)
-    commit()
-  }
-
-  // Drag a panel's title row to move the panel and its text box together.
-  // Double-click the row to put the panel back in its default spot.
-  const startPanelMove = (e: React.PointerEvent, panel: PanelId) => {
-    e.stopPropagation()
-    e.preventDefault()
-    const g = panelGeom(rule, panel)
-    const start = toLocal(e.clientX, e.clientY)
-    const origin = { x: g.ox, y: g.y0 }
-    let moved = false
-    const onMove = (ev: PointerEvent) => {
-      const at = toLocal(ev.clientX, ev.clientY)
-      setPanelPos(rule, panel, origin.x + at.x - start.x, origin.y + at.y - start.y)
-      moved = true
-      redraw((x) => x + 1)
-    }
-    const up = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', up)
-      if (moved) commit()
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', up)
-  }
-
-  const resetPanelPos = (e: React.MouseEvent, panel: PanelId) => {
-    e.stopPropagation()
-    if (!rule.panelPos?.[panel]) return
-    delete rule.panelPos[panel]
-    if (!Object.keys(rule.panelPos).length) delete rule.panelPos
     commit()
   }
 
@@ -718,17 +684,15 @@ export function EditorCanvas({
   // ---- render ----
   const d = drag.current
   const ids = panelIds(rule)
-  const sheetW = viewSize(rule).w
+  // the bar and the params box are as wide as the LHS and RHS panels together
+  const lhsG = panelGeom(rule, 'lhs')
+  const rhsG = panelGeom(rule, 'rhs')
+  const headX = lhsG.x0
+  const headW = rhsG.x0 + rhsG.w - lhsG.x0
   return (
     <g className={'rule-sheet' + (active ? ' active' : '')}>
       {/* the bar and the title / toolbar sit above the panels, as part of the rule */}
-      <foreignObject
-        x={12}
-        y={-HEADER_H - BAR_H - 2}
-        width={sheetW - 24}
-        height={BAR_H}
-        style={{ overflow: 'visible' }}
-      >
+      <foreignObject x={headX} y={-HEADER_H - BAR_H - 2} width={headW} height={BAR_H} style={{ overflow: 'visible' }}>
         <div className="sheet-bar" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <span
             className="card-grip"
@@ -758,7 +722,7 @@ export function EditorCanvas({
           </span>
         </div>
       </foreignObject>
-      <foreignObject x={12} y={8 - HEADER_H} width={sheetW - 24} height={HEADER_H} style={{ overflow: 'visible' }}>
+      <foreignObject x={headX} y={8 - HEADER_H} width={headW} height={HEADER_H} style={{ overflow: 'visible' }}>
         <div
           className="sheet-header"
           onPointerDown={(ev) => ev.stopPropagation()}
@@ -792,23 +756,12 @@ export function EditorCanvas({
                 y={p.y0}
                 width={p.w}
                 height={p.h}
-                rx={12}
+                rx={headX}
                 className={nac ? 'panel-frame nac' : 'panel-frame'}
               />
-              <g
-                className="panel-handle"
-                onPointerDown={(ev) => startPanelMove(ev, panel)}
-                onDoubleClick={(ev) => resetPanelPos(ev, panel)}
-              >
-                <title>Drag to move this panel and its text box. Double-click to put it back.</title>
-                <rect x={p.x0} y={p.y0 - 34} width={Math.min(p.w - 40, 260)} height={30} className="panel-handle-hit" />
-                <text x={p.x0 + 10} y={p.y0 - 14} className="panel-grip">
-                  ⠿
-                </text>
-                <text x={p.x0 + 26} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
-                  {p.title}
-                </text>
-              </g>
+              <text x={p.x0 + 12} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
+                {p.title}
+              </text>
               {nac && (
                 <g
                   className="nac-del"

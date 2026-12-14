@@ -110,9 +110,9 @@ function extraWidth(rule: Rule, panel: PanelId, baseW: number, growsLeft: boolea
   return Math.ceil(extra)
 }
 
-/** A panel dragged by its handle keeps that spot (stored on the rule, base corner). */
-function savedPos(rule: Rule, panel: PanelId): { x: number; y: number } | undefined {
-  return rule.panelPos?.[panel]
+/** Panels no longer move: the rules sit on one canvas and the rule moves as a whole. Older saved spots are ignored. */
+function savedPos(_rule: Rule, _panel: PanelId): { x: number; y: number } | undefined {
+  return undefined
 }
 
 export function panelGeom(rule: Rule, panel: PanelId): PanelGeom {
