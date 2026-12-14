@@ -43,19 +43,19 @@ Open issues (told to Jess):
 - **HSV + hex picker** (`ColorPicker.tsx`): legend, both node inspectors, rule colour. Per label (`labelColors`).
 - **Rule folders**: `Grammar.folders` paths, `rule.group` = folder path, `folders.ts`; drag onto a folder; no folder reorder.
 - **Compact rule header** (CSS only). **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
-- **Linked rules**: `Rule.link` number, `links.ts`, roman numeral chip in `RuleRow`, `LinkMenu.tsx` on the title bar. The menu jumps between linked rules; it cannot open them together until the canvas exists.
+- **Linked rules**: `Rule.link` number, `links.ts`, roman numeral chip in `RuleRow`, `LinkMenu.tsx` on the title bar.
 
 ## Multi-rule canvas: built, not yet seen by Jess on screen
 
-- is now the board (pan by dragging empty space, wheel zooms, Fit button). Each open rule is a (the old single-rule editor, own selection and inspector), moved by its grip bar, resizable by its corner.
-- State: , (plain click, replaces), / (Ctrl+click toggles), , . Card positions live in memory only.
-- button opens the whole set; the list marks open rules.
-- Not done: collapsible rule list (it is resizable only), saving card layout, weighted RHS outcomes (wireframe frames 2, 3, only if links are not enough).
+- `RuleEditor.tsx` is now the board (drag empty space to pan, wheel zooms, Fit button). Each open rule is a `RuleCard.tsx` (the old single-rule editor, own selection and inspector), moved by its grip bar, resized by its corner.
+- State: `app.openRules`, `selectRule` (plain click, replaces), `openRule` / `closeRule` (Ctrl+click toggles), `focusRule`, `openLinked`. Card positions (`app.cardPos`) are in memory only.
+- The `Linked` button opens the whole set; the rule list marks open rules.
+- Not done: collapsible rule list (only resizable), saving card layout, weighted RHS outcomes (wireframe frames 2, 3; only if links are not enough).
 
 ## Next
 
-- Offered: , , , ; in (props/globals only).
-- Ask Jess: does testR Branch dies lack on purpose?
+- Offered: `chance(p)`, `a ? b : c`, `count("Label")`, `mod`; `if/else` in `on:` (props/globals only).
+- Ask Jess: does testR Branch dies lack `!branch1.hadChild` on purpose?
 
 ## Traps
 
