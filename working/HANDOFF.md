@@ -47,10 +47,10 @@ Open issues (told to Jess):
 
 ## Multi-rule canvas: built, not yet seen by Jess on screen
 
-- `RuleEditor.tsx` is now the board (drag empty space to pan, wheel zooms, Fit button). Each open rule is a `RuleCard.tsx` (the old single-rule editor, own selection and inspector), moved by its grip bar, resized by its corner.
+- `RuleEditor.tsx` is now the board (drag to pan, wheel zooms, Fit). Each open rule is a `RuleCard.tsx` (the old editor; own selection and inspector), moved by its grip bar.
 - State: `app.openRules`, `selectRule` (plain click, replaces), `openRule` / `closeRule` (Ctrl+click toggles), `focusRule`, `openLinked`. Card positions (`app.cardPos`) are in memory only.
 - The `Linked` button opens the whole set; the rule list marks open rules.
-- Not done: collapsible rule list (only resizable), saving card layout, weighted RHS outcomes (wireframe frames 2, 3; only if links are not enough).
+- Not done: collapsible list, saved card layout, weighted RHS outcomes (only if links fall short).
 
 ## Next
 
