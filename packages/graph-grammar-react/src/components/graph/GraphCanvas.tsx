@@ -30,13 +30,13 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
   const [selectedEdge, setSelectedEdge] = useState<GEdge | null>(null)
   const [mode, setMode] = useState<GraphMode>('select')
   const [brush, setBrush] = useState('A')
-  const [routes, setRoutes] = useState<GraphRoutes>({ measure: undefined, gym: undefined })
+  const [routes, setRoutes] = useState<GraphRoutes>({ measure: undefined, gym: undefined, planar: undefined })
   // Display toggles AND the label filter live in app.settings (persisted +
   // serialisable). The renderer self-applies them off the `settings` event, so
   // these are read-only mirrors for the toolbar / legend; flipping one routes
   // through app.setSettings(...). Keeping the hidden sets in settings is what lets
   // the legend chips (Stats) and the filter popover stay in sync.
-  const { showLabels, preview, reflow, respread, showRoute, evenSpacing } = app.settings
+  const { showLabels, preview, reflow, respread, showRoute, showPlanarity, evenSpacing } = app.settings
   const hiddenNodes = new Set(app.settings.hiddenNodes)
   const hiddenEdges = new Set(app.settings.hiddenEdges)
 
@@ -163,6 +163,7 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
   const setReflow = (v: boolean) => app.setSettings({ reflow: v })
   const setRespread = (v: boolean) => app.setSettings({ respread: v })
   const setShowRoute = (v: boolean) => app.setSettings({ showRoute: v })
+  const setShowPlanarity = (v: boolean) => app.setSettings({ showPlanarity: v })
   const setEvenSpacing = (v: boolean) => app.setSettings({ evenSpacing: v })
   const setHiddenEdgesBoth = (next: Set<string>) => app.setSettings({ hiddenEdges: [...next] })
   const setHiddenNodesBoth = (next: Set<string>) => app.setSettings({ hiddenNodes: [...next] })
@@ -206,6 +207,8 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
         respread={respread}
         setRespread={setRespread}
         showRoute={showRoute}
+        showPlanarity={showPlanarity}
+        setShowPlanarity={setShowPlanarity}
         setShowRoute={setShowRoute}
         evenSpacing={evenSpacing}
         setEvenSpacing={setEvenSpacing}

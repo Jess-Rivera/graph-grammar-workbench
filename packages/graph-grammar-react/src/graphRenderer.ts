@@ -19,6 +19,7 @@ import {
 } from './layout/index.ts'
 import { defaultSettings, type WorkbenchSettings } from './settings.ts'
 import { shortestRoute, nodesLabelled, type Route } from './routes.ts'
+import { isPlanar } from './planarity.ts'
 
 // ============================================================================
 // GraphRenderer — the imperative heart of the host-graph view. This is the one
@@ -91,13 +92,15 @@ export interface RendererHandlers {
   onRoutes?: (r: GraphRoutes) => void
 }
 
-/** The two routes the graph view can highlight. `measure` is the shortest route
- *  between exactly two selected nodes (undefined while the selection is not two
- *  nodes, null when they are not connected). `gym` is Start to Gym while the
- *  toggle is on (undefined when off, null when either end is missing or cut off). */
+/** What the bottom-left readout shows. `measure` is the shortest route between
+ *  exactly two selected nodes (undefined while the selection is not two nodes,
+ *  null when they are not connected). `gym` is Start to Gym while the toggle is
+ *  on (undefined when off, null when either end is missing or cut off). `planar`
+ *  is whether the map can be drawn without crossing links (undefined when off). */
 export interface GraphRoutes {
   measure: Route | null | undefined
   gym: Route | null | undefined
+  planar: boolean | undefined
 }
 
 const ROUTE_GYM = '#38bdf8'
@@ -159,7 +162,8 @@ export class GraphRenderer {
   private highlightTTL = 0
   private showRoute = false
   private evenSpacing = false
-  private routes: GraphRoutes = { measure: undefined, gym: undefined }
+  private showPlanarity = false
+  private routes: GraphRoutes = { measure: undefined, gym: undefined, planar: undefined }
   private routeEdges = new Map<string, string>()
   private routeNodes = new Map<string, string>()
   private matchedNodes = new Set<string>()
@@ -320,8 +324,9 @@ export class GraphRenderer {
       this.evenSpacing = s.evenSpacing
       this.layout.setEvenSpacing?.(s.evenSpacing)
     }
-    if (s.showRoute !== this.showRoute) {
+    if (s.showRoute !== this.showRoute || s.showPlanarity !== this.showPlanarity) {
       this.showRoute = s.showRoute
+      this.showPlanarity = s.showPlanarity
       this.updateRoutes()
       this.requestDraw()
     }
@@ -953,7 +958,9 @@ export class GraphRenderer {
       const gyms = nodesLabelled(g, 'Gym')
       gym = starts.length && gyms.length ? shortestRoute(g, starts, gyms) : null
     }
-    this.routes = { measure, gym }
+    // Linear time (LR planarity test); cheap enough to redo on every change.
+    const planar = this.showPlanarity ? isPlanar(g) : undefined
+    this.routes = { measure, gym, planar }
     // Measure drawn over Gym where they share a link or node.
     this.routeEdges = new Map()
     this.routeNodes = new Map()

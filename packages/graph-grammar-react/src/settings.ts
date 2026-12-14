@@ -28,6 +28,8 @@ export interface WorkbenchSettings {
   respread: boolean
   /** Highlight the shortest route from Start to Gym, with its step count. */
   showRoute: boolean
+  /** Show whether the map can be drawn with no crossing links. */
+  showPlanarity: boolean
   /** Force layout: hold every pair of nodes at (steps apart) x link distance. */
   evenSpacing: boolean
   /**
@@ -76,6 +78,7 @@ export function defaultSettings(): WorkbenchSettings {
     reflow: true,
     respread: false,
     showRoute: false,
+    showPlanarity: false,
     evenSpacing: false,
     hiddenNodes: [],
     hiddenEdges: [],
@@ -147,6 +150,7 @@ export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
     reflow: !!s.reflow,
     respread: !!s.respread,
     showRoute: !!s.showRoute,
+    showPlanarity: !!s.showPlanarity,
     evenSpacing: !!s.evenSpacing,
     hiddenNodes: sanitizeLabelList(s.hiddenNodes),
     hiddenEdges: sanitizeLabelList(s.hiddenEdges),

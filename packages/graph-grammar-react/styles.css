@@ -1427,6 +1427,12 @@
 .gg-root .gr-swatch.measure {
   background: #f472b6;
 }
+.gg-root .gr-swatch.planar {
+  background: #4ade80;
+}
+.gg-root .gr-swatch.nonplanar {
+  background: #f87171;
+}
 .gg-root .gr-name {
   color: var(--text-dim);
 }

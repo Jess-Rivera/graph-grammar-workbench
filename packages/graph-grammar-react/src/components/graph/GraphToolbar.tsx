@@ -27,6 +27,8 @@ interface Props {
   respread: boolean
   setRespread: (v: boolean) => void
   showRoute: boolean
+  showPlanarity: boolean
+  setShowPlanarity: (v: boolean) => void
   setShowRoute: (v: boolean) => void
   evenSpacing: boolean
   setEvenSpacing: (v: boolean) => void
@@ -81,6 +83,10 @@ export function GraphToolbar(p: Props) {
       <label className="tb-check" title="Highlight the shortest route from Start to Gym and show its step count">
         <input type="checkbox" checked={p.showRoute} onChange={(e) => p.setShowRoute(e.target.checked)} />
         Start to Gym
+      </label>
+      <label className="tb-check" title="Show whether the map can be drawn flat with no two links crossing">
+        <input type="checkbox" checked={p.showPlanarity} onChange={(e) => p.setShowPlanarity(e.target.checked)} />
+        planarity
       </label>
       <label
         className="tb-check"

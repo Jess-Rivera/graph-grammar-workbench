@@ -3,11 +3,11 @@ import type { Route } from '../../routes.ts'
 
 const steps = (r: Route) => `${r.steps} ${r.steps === 1 ? 'step' : 'steps'}`
 
-/** Bottom-left readout for the highlighted routes: the two selected nodes
- *  (click one, Ctrl+click another) and Start to Gym (toolbar toggle). */
+/** Bottom-left readout: Start to Gym and planarity (toolbar toggles) and the
+ *  route between two selected nodes (click one, Ctrl+click another). */
 export function GraphRouteReadout({ routes }: { routes: GraphRoutes }) {
-  const { measure, gym } = routes
-  if (measure === undefined && gym === undefined) return null
+  const { measure, gym, planar } = routes
+  if (measure === undefined && gym === undefined && planar === undefined) return null
   return (
     <div className="graph-routes">
       {gym !== undefined && (
@@ -15,6 +15,16 @@ export function GraphRouteReadout({ routes }: { routes: GraphRoutes }) {
           <span className="gr-swatch gym" />
           <span className="gr-name">Start to Gym</span>
           <span className="gr-val">{gym ? steps(gym) : 'no route'}</span>
+        </div>
+      )}
+      {planar !== undefined && (
+        <div
+          className="gr-row"
+          title="Can the map be drawn flat with no two links crossing? Link direction is ignored."
+        >
+          <span className={'gr-swatch ' + (planar ? 'planar' : 'nonplanar')} />
+          <span className="gr-name">Planarity</span>
+          <span className="gr-val">{planar ? 'true' : 'false'}</span>
         </div>
       )}
       {measure !== undefined && (
