@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link2, Unlink } from 'lucide-react'
 import type { Rule } from 'graph-grammar'
 import { useAppEvent } from '../../AppContext.tsx'
@@ -17,10 +18,18 @@ export function LinkMenu({ rule }: { rule: Rule }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  // The pop-up is drawn outside the canvas: a foreignObject only passes clicks
+  // to what is inside its own box, so a menu hanging below the bar could not be used.
+  const [at, setAt] = useState({ right: 0, top: 0 })
 
   useEffect(() => {
     if (!open) return
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (!box.current?.contains(t) && !pop.current?.contains(t)) setOpen(false)
+    }
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', away, true)
     document.addEventListener('keydown', esc)
@@ -39,6 +48,7 @@ export function LinkMenu({ rule }: { rule: Rule }) {
   return (
     <div className="link-menu" ref={box}>
       <button
+        ref={button}
         className={'small link-btn' + (rule.link !== undefined ? ' on' : '')}
         title={
           rule.link !== undefined
@@ -48,72 +58,78 @@ export function LinkMenu({ rule }: { rule: Rule }) {
         onClick={() => {
           // a linked rule puts its whole decision set on the canvas
           if (rule.link !== undefined) app.openLinked(rule.id)
+          if (!open && button.current) {
+            const r = button.current.getBoundingClientRect()
+            setAt({ right: Math.max(4, window.innerWidth - r.right), top: r.bottom + 4 })
+          }
           setOpen(!open)
         }}
       >
         <Link2 size={12} /> {rule.link !== undefined ? `Linked ${toRoman(rule.link)}` : 'Link…'}
       </button>
-      {open && (
-        <div className="link-pop">
-          {others.length > 0 && (
-            <>
-              <div className="link-head">Linked rules</div>
-              {others.map((r) => (
+      {open &&
+        createPortal(
+          <div ref={pop} className="link-pop" style={{ right: at.right, top: at.top }}>
+            {others.length > 0 && (
+              <>
+                <div className="link-head">Linked rules</div>
+                {others.map((r) => (
+                  <button
+                    key={r.id}
+                    className="link-item"
+                    onClick={() => {
+                      setOpen(false)
+                      app.openRule(r.id)
+                    }}
+                  >
+                    <span className="rule-swatch" style={{ background: r.color || '#7b5dcd' }} />
+                    {r.name}
+                  </button>
+                ))}
+              </>
+            )}
+            <div className="link-head">{rule.link !== undefined ? 'Add another rule' : 'Link to'}</div>
+            <input
+              className="link-filter"
+              placeholder="Find a rule…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="link-list">
+              {candidates.slice(0, SHOWN).map((r) => (
                 <button
                   key={r.id}
                   className="link-item"
+                  title={
+                    r.link !== undefined ? `Already linked ${toRoman(r.link)}: its whole set joins this one` : undefined
+                  }
                   onClick={() => {
-                    setOpen(false)
-                    app.openRule(r.id)
+                    app.linkRules(rule.id, r.id)
+                    setQuery('')
                   }}
                 >
                   <span className="rule-swatch" style={{ background: r.color || '#7b5dcd' }} />
                   {r.name}
+                  {r.link !== undefined && <span className="link-chip">{toRoman(r.link)}</span>}
                 </button>
               ))}
-            </>
-          )}
-          <div className="link-head">{rule.link !== undefined ? 'Add another rule' : 'Link to'}</div>
-          <input
-            className="link-filter"
-            placeholder="Find a rule…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <div className="link-list">
-            {candidates.slice(0, SHOWN).map((r) => (
+              {candidates.length === 0 && <div className="empty-hint">No other rules</div>}
+              {candidates.length > SHOWN && <div className="empty-hint">Type to narrow the list</div>}
+            </div>
+            {rule.link !== undefined && (
               <button
-                key={r.id}
-                className="link-item"
-                title={
-                  r.link !== undefined ? `Already linked ${toRoman(r.link)}: its whole set joins this one` : undefined
-                }
+                className="link-item link-leave"
                 onClick={() => {
-                  app.linkRules(rule.id, r.id)
-                  setQuery('')
+                  app.unlinkRule(rule.id)
+                  setOpen(false)
                 }}
               >
-                <span className="rule-swatch" style={{ background: r.color || '#7b5dcd' }} />
-                {r.name}
-                {r.link !== undefined && <span className="link-chip">{toRoman(r.link)}</span>}
+                <Unlink size={12} /> Unlink this rule
               </button>
-            ))}
-            {candidates.length === 0 && <div className="empty-hint">No other rules</div>}
-            {candidates.length > SHOWN && <div className="empty-hint">Type to narrow the list</div>}
-          </div>
-          {rule.link !== undefined && (
-            <button
-              className="link-item link-leave"
-              onClick={() => {
-                app.unlinkRule(rule.id)
-                setOpen(false)
-              }}
-            >
-              <Unlink size={12} /> Unlink this rule
-            </button>
-          )}
-        </div>
-      )}
+            )}
+          </div>,
+          button.current?.closest('.gg-root') ?? document.body,
+        )}
     </div>
   )
 }

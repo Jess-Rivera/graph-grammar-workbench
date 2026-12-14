@@ -2854,10 +2854,8 @@
   border-color: var(--accent);
 }
 .gg-root .link-pop {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 50;
+  position: fixed;
+  z-index: 100;
   width: 240px;
   padding: 6px;
   display: flex;
