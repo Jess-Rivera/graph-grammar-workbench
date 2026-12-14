@@ -1,5 +1,5 @@
 import { addFolder, deleteFolder, moveFolder, moveRuleTo, renameFolder } from './folders.ts'
-import { linkRules, unlinkRule, linkedWith } from './links.ts'
+import { linkRules, unlinkRule, linkedWith, tidyLinks } from './links.ts'
 import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
 import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
@@ -709,6 +709,7 @@ export class AppState {
     const i = this.grammar.rules.findIndex((r) => r.id === id)
     if (i < 0) return
     this.grammar.rules.splice(i, 1)
+    tidyLinks(this.grammar)
     if (this.activeRuleId === id) this.activeRuleId = this.grammar.rules[0]?.id ?? null
     this.emit('rules', 'selectRule', 'graph')
     this.commit('Delete rule')

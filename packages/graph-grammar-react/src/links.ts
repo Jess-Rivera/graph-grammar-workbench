@@ -53,11 +53,13 @@ export function linkRules(g: Grammar, aId: string, bId: string): boolean {
     // two sets meet: fold b's set into a's
     const from = b.link
     for (const r of g.rules) if (r.link === from) r.link = a.link
+    tidyLinks(g)
     return true
   }
   const n = a.link ?? b.link ?? Math.max(0, ...g.rules.map((r) => r.link ?? 0)) + 1
   a.link = n
   b.link = n
+  tidyLinks(g)
   return true
 }
 
@@ -69,5 +71,29 @@ export function unlinkRule(g: Grammar, ruleId: string): boolean {
   r.link = undefined
   const rest = g.rules.filter((x) => x.link === n)
   if (rest.length === 1) rest[0].link = undefined
+  tidyLinks(g)
   return true
+}
+
+/** Keep link numbers packed: a set with one rule is freed, and the sets that
+ *  remain are renumbered 1, 2, 3... in their old order. So if I and II exist and I
+ *  goes away, II becomes I and II is free again. Call after anything that can
+ *  remove a rule from a set. Returns true if any number changed. */
+export function tidyLinks(g: Grammar): boolean {
+  let changed = false
+  const count = new Map<number, number>()
+  for (const r of g.rules) if (r.link !== undefined) count.set(r.link, (count.get(r.link) ?? 0) + 1)
+  for (const r of g.rules)
+    if (r.link !== undefined && count.get(r.link)! < 2) {
+      r.link = undefined
+      changed = true
+    }
+  const used = [...new Set(g.rules.flatMap((r) => (r.link === undefined ? [] : [r.link])))].sort((x, y) => x - y)
+  const next = new Map(used.map((old, i) => [old, i + 1]))
+  for (const r of g.rules)
+    if (r.link !== undefined && next.get(r.link) !== r.link) {
+      r.link = next.get(r.link)
+      changed = true
+    }
+  return changed
 }
