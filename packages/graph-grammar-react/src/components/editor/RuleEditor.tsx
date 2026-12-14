@@ -161,16 +161,27 @@ export function RuleEditor() {
       tick()
       return
     }
-    let right = -GAP
-    for (const r of open) {
-      const p = app.cardPos[r.id]
-      if (p) right = Math.max(right, p.x + viewSize(r).w)
-    }
+    // Newly opened rules go beside the rule they were opened from, in the first
+    // free spot to its right, so a decision set fills the area around it.
+    const rects = () =>
+      open.filter((r) => app.cardPos[r.id]).map((r) => ({ ...app.cardPos[r.id], w: viewSize(r).w, h: sheetHeight(r) }))
+    const anchor = open.find((r) => r.id === app.placeNextTo && app.cardPos[r.id])
     let fresh = 0
     for (const r of open) {
       if (app.cardPos[r.id]) continue
-      app.cardPos[r.id] = { x: right + GAP, y: 0 }
-      right += GAP + viewSize(r).w
+      const w = viewSize(r).w
+      const h = sheetHeight(r)
+      const placed = rects()
+      let x = anchor
+        ? app.cardPos[anchor.id].x + viewSize(anchor).w + GAP
+        : Math.max(-GAP, ...placed.map((p) => p.x + p.w)) + GAP
+      const y = anchor ? app.cardPos[anchor.id].y : 0
+      for (let guard = 0; guard < 50; guard++) {
+        const hit = placed.find((p) => x < p.x + p.w + GAP && x + w + GAP > p.x && y < p.y + p.h && y + h > p.y)
+        if (!hit) break
+        x = hit.x + hit.w + GAP
+      }
+      app.cardPos[r.id] = { x, y }
       fresh++
     }
     if (fresh > 0) {

@@ -146,6 +146,8 @@ export class AppState {
   openRuleIds: string[] = []
   /** Where each open card sits on the canvas; in memory only. */
   cardPos: Record<string, { x: number; y: number }> = {}
+  /** The open rule a newly opened rule should be placed beside. */
+  placeNextTo: string | null = null
   running = false
   speed = 6 // steps per second when playing
   /** highlight info from the last applied rewrite, for the graph view. */
@@ -668,6 +670,7 @@ export class AppState {
   /** Add rules to the canvas, keeping what is already open. The first becomes active. */
   openRule(...ids: string[]) {
     const open = this.openRules.map((r) => r.id)
+    this.placeNextTo = this.activeRuleId
     for (const id of ids) if (!open.includes(id)) open.push(id)
     this.openRuleIds = open
     if (ids.length) this.activeRuleId = ids[0]
@@ -687,6 +690,7 @@ export class AppState {
     const rule = this.grammar.rules.find((r) => r.id === id)
     if (!rule) return
     this.openRule(id, ...linkedWith(this.grammar, rule).map((r) => r.id))
+    this.placeNextTo = id
   }
 
   addRule(r: Rule) {

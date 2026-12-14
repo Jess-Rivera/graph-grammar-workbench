@@ -2923,7 +2923,6 @@
 }
 .gg-root .sheet-bar .rule-name-input {
   flex: 1;
-  max-width: 320px;
   min-width: 0;
 }
 .gg-root .card-grip {
