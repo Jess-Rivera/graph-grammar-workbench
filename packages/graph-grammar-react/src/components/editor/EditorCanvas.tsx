@@ -351,18 +351,18 @@ export function EditorCanvas({
   }
 
   // ---- mutations ----
-  const createNode = (panel: PanelId, x: number, y: number): string => {
+  const createNode = (panel: PanelId, x: number, y: number, label: string = brush): string => {
     const id = uid(panel === 'rhs' ? 'r' : isNac(panel) ? 'x' : 'l')
     const g = panelGeom(rule, panel)
     const snap = app.settings.snapToGrid ? snapToGrid : (v: number) => v
     const cx = clamp(snap(x), g.x0 - g.ox + R, g.x0 - g.ox + g.w - R)
     const cy = clamp(snap(y), R, g.h - R)
-    if (panel === 'rhs') rule.rhs.nodes.push({ id, label: brush, props: {}, x: cx, y: cy, mapFrom: null })
-    else (nodesOf(rule, panel) as PatternNode[]).push({ id, label: brush, props: {}, x: cx, y: cy })
+    if (panel === 'rhs') rule.rhs.nodes.push({ id, label, props: {}, x: cx, y: cy, mapFrom: null })
+    else (nodesOf(rule, panel) as PatternNode[]).push({ id, label, props: {}, x: cx, y: cy })
     return id
   }
-  const addNode = (panel: PanelId, x: number, y: number) => {
-    const id = createNode(panel, x, y)
+  const addNode = (panel: PanelId, x: number, y: number, label?: string) => {
+    const id = createNode(panel, x, y, label)
     setSel({ kind: 'node', panel, id })
     commit()
   }
@@ -527,7 +527,9 @@ export function EditorCanvas({
         const panel = panelAt(rule, local.x, local.y)
         if (panel) {
           const g = panelGeom(rule, panel)
-          const newId = createNode(panel, local.x - g.ox, local.y - g.y0)
+          // LHS -> RHS drop: the new node is a copy (same label) of the node you dragged from
+          const src = d.panel === 'lhs' && panel === 'rhs' ? nodeById('lhs', d.from) : null
+          const newId = createNode(panel, local.x - g.ox, local.y - g.y0, src?.label || brush)
           completeConnect(d.panel, d.from, panel, newId)
         }
       }
@@ -612,6 +614,13 @@ export function EditorCanvas({
           action: () => {
             const g = panelGeom(rule, panel)
             addNode(panel, local.x - g.ox, local.y - g.y0)
+          },
+        },
+        {
+          label: 'Add * node here',
+          action: () => {
+            const g = panelGeom(rule, panel)
+            addNode(panel, local.x - g.ox, local.y - g.y0, '*')
           },
         },
         ...(hasClip() ? [{ label: 'Paste here', hint: 'Ctrl+V', action: paste }] : []),
