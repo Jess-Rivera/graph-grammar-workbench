@@ -420,19 +420,17 @@ export function RuleEditor() {
                 </marker>
               </defs>
               <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-                {/* a dashed frame around each decision set that has two or more rules open */}
-                {[...new Set(open.map((r) => r.link).filter((l): l is number => l !== undefined))].map((link) => {
-                  const set = open.filter((r) => r.link === link && app.cardPos[r.id])
-                  if (set.length < 2) return null
-                  const x0 = Math.min(...set.map((r) => app.cardPos[r.id].x)) - 10
-                  const y0 = Math.min(...set.map((r) => app.cardPos[r.id].y)) + 8 - 12
-                  const x1 = Math.max(...set.map((r) => app.cardPos[r.id].x + viewSize(r).w)) + 10
-                  const y1 = Math.max(...set.map((r) => app.cardPos[r.id].y + sheetHeight(r))) + 8
+                {/* a dashed frame around each linked rule, the same for every rule in a set */}
+                {open.map((r) => {
+                  const at = app.cardPos[r.id]
+                  if (r.link === undefined || !at) return null
+                  const x0 = at.x - 8
+                  const y0 = at.y
                   return (
-                    <g key={'link-' + link} className="link-frame" pointerEvents="none">
-                      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} rx={16} />
-                      <text x={x0 + 14} y={y0 - 6}>
-                        Linked {toRoman(link)}: {set.map((r) => r.name).join(' / ')}
+                    <g key={'link-' + r.id} className="link-frame" pointerEvents="none">
+                      <rect x={x0} y={y0} width={viewSize(r).w + 16} height={sheetHeight(r) + 8} rx={14} />
+                      <text x={x0 + 12} y={y0 - 5}>
+                        Linked {toRoman(r.link)}
                       </text>
                     </g>
                   )
