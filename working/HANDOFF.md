@@ -1,6 +1,6 @@
 # Handoff: graph-grammar-workbench fork
 
-Updated 2026-12-14, session 7. Rewrite each session; under 5 KB.
+Updated 2026-12-14, session 7 (end). Rewrite each session; under 5 KB.
 
 ## Working with Jess
 
@@ -21,7 +21,7 @@ Live mirror `working/live.*.json` (written by the dev server, one way); saved co
 - 1000 R0.0 rolls `pathLen`/`npathLen`; 999 R1.1/R1.2 grow Path/nPath; 998 R1.3 Gym.
 - 900 R2.1a/b branches (`rootPos`, `pathORnpath`, `corridorAttempt`).
 - 899 R2.2a/b corridor start (`corridorLen`, `entryPos`, `exitPos`); 898 R2.3 growth; 897 R2.4.2a cleanup.
-- 896 R2.5 Branch Path Jump on; 895 R2.6/6b/6c jumps off. Shortcut guards: Start and Pre-Gym in the LHS, kept in the RHS, `dist(Start1, a) + 1 + dist(b, PreGym1) >= dist(Start1, PreGym1)`.
+- 896 R2.5 Branch Path Jump on; 895 R2.6/6b/6c jumps off. Shortcut guards use `dist(Start1, a) + 1 + dist(b, PreGym1) >= dist(Start1, PreGym1)`.
 
 Open issues (told to Jess):
 
@@ -33,13 +33,13 @@ Open issues (told to Jess):
 
 1. Route tags (`route: gauntlet` / `long`).
 2. One-way shortcut back from near the Gym.
-3. Vista link between routes, max 1 (Jess does not remember it; unconfirmed).
+3. Vista link between routes, max 1 (unconfirmed).
 4. Dead ends with purpose (reward/rest), deeper first.
 5. Room size / `maxDoors`.
 
 ## Session 7: built, none seen by Jess on screen yet
 
-- **Route first layout** (Engine dropdown): Path top, nPath bottom. Loops are nested U shapes; `crossings.ts` swaps (2.84 to 0.53 crossings per map).
+- **Route first layout** (Engine dropdown): Path top, nPath bottom. Loops are nested U shapes; `crossings.ts` swaps.
 - **HSV + hex picker** (`ColorPicker.tsx`): legend, both node inspectors, rule colour. Per label (`labelColors`).
 - **Rule folders**: `Grammar.folders` paths, `rule.group` = folder path, `folders.ts`; no folder reorder.
 - **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
@@ -48,13 +48,14 @@ Open issues (told to Jess):
 ## Multi-rule canvas: built, not yet seen by Jess on screen
 
 - One SVG canvas (`RuleEditor.tsx`: pan, wheel zoom, Fit), laid out like the wireframe: one toolbar strip on top, and each open rule is objects on the canvas (`EditorCanvas.tsx` draws one rule as a group): `:: name` bar, params box (`RuleTitle` / `RuleParams`), panels, text boxes. Panels no longer move; header spans LHS to RHS. One floating inspector. `HEADER_H` 112 is a guess. Node chips and inspector labels list every rule's labels.
-- State: `app.openRules`, `selectRule` (click, replaces), `openRule` / `closeRule` (Ctrl+click), `focusRule`, `openLinked`; card positions `app.cardPos` (memory only). New rules wrap 3 wide beside the rule they came from; `Open Links` grids the set and pushes others clear; each linked rule has its own dashed frame.
+- State: `app.openRules`, `selectRule` (click, replaces), `openRule` / `closeRule` (Ctrl+click), `focusRule`, `openLinked`; card positions `app.cardPos` (memory only). New rules wrap 3 wide beside the rule they came from; `Open Links` grids the set and pushes others clear; each linked rule has its own dashed frame, one colour per set, sized from `ruleExtent`.
 - Not done: collapsible list, saved card layout, weighted RHS outcomes (only if links fall short).
 
 ## Next
 
-- Offered: `chance(p)`, `a ? b : c`, `count("Label")`, `mod`; `if/else` in `on:` (props/globals only).
+- Offered: `chance(p)`, `a ? b : c`, `count("Label")`, `mod`, `if/else` in `on:`.
 - Ask Jess: does testR Branch dies lack `!branch1.hadChild` on purpose?
+- Jess has not yet used the canvas, link buttons, frames or grid; expect layout fixes (`HEADER_H`, `GAP`, `COLS`).
 
 ## Traps
 
@@ -67,12 +68,11 @@ Open issues (told to Jess):
 
 ## How to check things
 
-- Run the engine: scratch `.ts` importing `file:///C:/dev/graph-grammar-workbench/packages/graph-grammar/src/index.ts`, `node --experimental-transform-types --no-warnings` (layout files need transform). `new Engine({...G, config: {...G.config, seed}})`, `e.run(undefined, r => r.ruleId)`. Sweep seeds for firing counts, planarity, layouts.
+- Run the engine: scratch `.ts` importing `file:///C:/dev/graph-grammar-workbench/packages/graph-grammar/src/index.ts`, `node --experimental-transform-types --no-warnings` (layout files need transform). `new Engine({...G, config: {...G.config, seed}})`, `e.run(undefined, r => r.ruleId)`.
 - Never open the page in a fresh browser (blanks the mirror).
 - Before committing: `npx vitest run`, `npx tsc --noEmit -p .` and `npx eslint` in both packages; tsc in `apps/web`.
 - `graphRenderer.ts` has 2 raw NUL bytes: edit it byte-safely. Several .tsx files are CRLF. Prettier single files only.
 
 ## Open
 
-- No feedback yet on any session 7 UI.
 - Globals chip ignores text boxes (`textGlobals` ready). Phase 2 (danger, door sides, minimap) not started.
