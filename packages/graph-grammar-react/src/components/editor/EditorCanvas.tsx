@@ -47,6 +47,8 @@ interface Props {
   cornerExtra?: React.ReactNode
   /** The title bar and toolbar, drawn as an object above the panels. */
   header: React.ReactNode
+  /** The rule's name, colour and Linked button, on the bar. */
+  title: React.ReactNode
   /** Drag started on the grip: the parent moves the whole rule. */
   onGrip: (e: React.PointerEvent) => void
   /** Drag started on empty canvas: the parent pans. */
@@ -62,8 +64,8 @@ type Drag =
   | null
 
 /** Room above the panels for the title bar and toolbar, and the bar over them. */
-export const HEADER_H = 150
-export const BAR_H = 28
+export const HEADER_H = 112
+export const BAR_H = 34
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 /**
@@ -83,6 +85,7 @@ export function EditorCanvas({
   onDelete,
   cornerExtra,
   header,
+  title,
   onGrip,
   onPan,
   active,
@@ -726,16 +729,18 @@ export function EditorCanvas({
         height={BAR_H}
         style={{ overflow: 'visible' }}
       >
-        <div
-          className="sheet-bar"
-          onPointerDown={(e) => {
-            e.stopPropagation()
-            onGrip(e)
-          }}
-          title="Drag to move this rule"
-        >
-          <GripVertical size={14} className="card-grip" />
-          <span className="card-name">{rule.name || 'Untitled rule'}</span>
+        <div className="sheet-bar" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <span
+            className="card-grip"
+            title="Drag to move this rule"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              onGrip(e)
+            }}
+          >
+            <GripVertical size={16} />
+          </span>
+          <span className="card-name">{title}</span>
           <span className="sheet-bar-actions" onPointerDown={(ev) => ev.stopPropagation()}>
             <button
               className="ec-add-nac"

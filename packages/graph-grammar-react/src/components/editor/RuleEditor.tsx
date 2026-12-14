@@ -6,7 +6,7 @@ import { ensureLayout, hostLabels, syncMorphism, nodesOf, edgesOf, panelGeom, vi
 import { EditorToolbar } from './EditorToolbar.tsx'
 import { EditorCanvas, HEADER_H, BAR_H } from './EditorCanvas.tsx'
 import { Inspector } from './Inspector.tsx'
-import { RuleHeader } from './RuleHeader.tsx'
+import { RuleTitle, RuleParams } from './RuleHeader.tsx'
 import { NodeHighlightContext } from './nodeHighlight.ts'
 import { convertRuleToText, ensureNames } from '../../ruleText.ts'
 import { findLeftovers } from '../../leftovers.ts'
@@ -322,6 +322,13 @@ export function RuleEditor() {
   return (
     <NodeHighlightContext.Provider value={{ id: highlightId, set: setHighlightId }}>
       <div className="rule-editor">
+        <EditorToolbar
+          rule={active}
+          brush={brush}
+          setBrush={setBrush}
+          newEdgeDirected={newEdgeDirected}
+          setNewEdgeDirected={setNewEdgeDirected}
+        />
         <div className="editor-body">
           <div className="ec-host" ref={hostRef}>
             <svg ref={svgRef} className="rule-svg" onPointerDown={startPan}>
@@ -371,18 +378,8 @@ export function RuleEditor() {
                         onGrip={(e) => startRuleMove(e, rule.id)}
                         onPan={startPan}
                         onClose={open.length > 1 ? () => app.closeRule(rule.id) : undefined}
-                        header={
-                          <>
-                            <RuleHeader key={rule.id} rule={rule} />
-                            <EditorToolbar
-                              rule={rule}
-                              brush={brush}
-                              setBrush={setBrush}
-                              newEdgeDirected={newEdgeDirected}
-                              setNewEdgeDirected={setNewEdgeDirected}
-                            />
-                          </>
-                        }
+                        title={<RuleTitle key={rule.id} rule={rule} />}
+                        header={<RuleParams key={rule.id} rule={rule} />}
                         cornerExtra={
                           !(sels[rule.id] ?? null) &&
                           !(isActive && ruleInspector) &&

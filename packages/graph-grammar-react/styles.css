@@ -2915,16 +2915,26 @@
   padding: 0 6px;
   background: var(--bg-1);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: none;
+}
+.gg-root .sheet-bar .rh-top {
+  flex: 1;
+}
+.gg-root .sheet-bar .rule-name-input {
+  flex: 1;
+  min-width: 0;
+}
+.gg-root .card-grip {
+  display: flex;
   cursor: grab;
-  user-select: none;
   touch-action: none;
+}
+.gg-root .card-grip:active {
+  cursor: grabbing;
 }
 .gg-root .rule-sheet.active .sheet-bar {
   border-color: var(--accent);
-}
-.gg-root .sheet-bar:active {
-  cursor: grabbing;
 }
 .gg-root .sheet-bar-actions {
   display: flex;
@@ -2942,6 +2952,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+}
+.gg-root .sheet-header .rule-header {
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 .gg-root .sheet-header {
   height: 100%;
