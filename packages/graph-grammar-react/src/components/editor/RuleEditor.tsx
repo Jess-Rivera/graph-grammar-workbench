@@ -20,7 +20,7 @@ const INSPECTOR_MIN_WIDTH = 240
 const INSPECTOR_MIN_HEIGHT = 120
 
 /** Gap between rules laid side by side, and the room a rule's bar and header take above its panels. */
-const GAP = 60
+const GAP = 24
 /** How many rules wide a decision set is laid out. */
 const COLS = 3
 const TOP = HEADER_H + BAR_H + 10
