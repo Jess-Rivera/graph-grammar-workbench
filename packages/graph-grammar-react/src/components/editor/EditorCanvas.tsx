@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { GripVertical, X } from 'lucide-react'
 import type { Rule, PatternNode, PatternEdge, RhsNode, RhsEdge, Offset } from 'graph-grammar'
 import { uid } from 'graph-grammar'
 import { labelColor, darken, textOn } from '../../colors.ts'
@@ -43,22 +43,27 @@ interface Props {
   newEdgeDirected: boolean
   commit: () => void
   onDelete: () => void
-  /** Extra buttons shown beside "+ NAC" in the top-left corner. */
+  /** Extra buttons shown beside "+ NAC" above the panels. */
   cornerExtra?: React.ReactNode
+  /** The title bar and toolbar, drawn as an object above the panels. */
+  header: React.ReactNode
+  /** Drag started on the grip: the parent moves the whole rule. */
+  onGrip: (e: React.PointerEvent) => void
+  /** Drag started on empty canvas: the parent pans. */
+  onPan: (e: React.PointerEvent) => void
+  active: boolean
+  onClose?: () => void
 }
 
 type Drag =
   | { mode: 'move'; panel: PanelId; id: string; ox: number; oy: number }
   | { mode: 'connect'; panel: PanelId; from: string; x: number; y: number }
   | { mode: 'edgeMap'; panel: PanelId; edgeId: string; x: number; y: number }
-  | { mode: 'pan'; startVBx: number; startVBy: number; vx: number; vy: number }
   | null
 
-interface View {
-  k: number
-  x: number
-  y: number
-}
+/** Room above the panels for the title bar and toolbar, and the bar over them. */
+export const HEADER_H = 150
+export const BAR_H = 28
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 /**
@@ -68,21 +73,27 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * LHS/RHS gutter is the morphism. NAC panels are pattern panels like the LHS but
  * never map , the engine matches each independently and blocks the rule if found.
  */
-export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit, onDelete, cornerExtra }: Props) {
+export function EditorCanvas({
+  rule,
+  sel,
+  setSel,
+  brush,
+  newEdgeDirected,
+  commit,
+  onDelete,
+  cornerExtra,
+  header,
+  onGrip,
+  onPan,
+  active,
+  onClose,
+}: Props) {
   const app = useApp()
-  const svgRef = useRef<SVGSVGElement>(null)
+  const gRef = useRef<SVGGElement>(null)
   const drag = useRef<Drag>(null)
   const [, redraw] = useState(0)
   const menu = useContextMenu()
   const highlight = useNodeHighlight()
-
-  const vs = viewSize(rule)
-
-  // pan/zoom: `view` translates+scales the content group; viewRef gives pointer
-  // handlers a stale-free read of the current transform.
-  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 })
-  const viewRef = useRef(view)
-  viewRef.current = view
 
   // multi-selection of nodes within one panel (copy / paste / bulk delete)
   const [multi, setMulti] = useState<{ panel: PanelId; ids: Set<string> } | null>(null)
@@ -255,44 +266,6 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     commit()
   }
 
-  // client px → viewBox coords (outer SVG only, before the content transform)
-  const clientToViewBox = (clientX: number, clientY: number) => {
-    const ctm = svgRef.current?.getScreenCTM()
-    if (!ctm) return { x: 0, y: 0 }
-    const pt = svgRef.current!.createSVGPoint()
-    pt.x = clientX
-    pt.y = clientY
-    const p = pt.matrixTransform(ctm.inverse())
-    return { x: p.x, y: p.y }
-  }
-
-  const zoomBy = (factor: number) => {
-    const v = viewRef.current
-    const cx = vs.w / 2
-    const cy = vs.h / 2
-    const innerX = (cx - v.x) / v.k
-    const innerY = (cy - v.y) / v.k
-    const k = clamp(v.k * factor, 0.25, 4)
-    setView({ k, x: cx - innerX * k, y: cy - innerY * k })
-  }
-
-  // wheel zoom (native listener so we can preventDefault page scroll)
-  useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) return
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      const vb = clientToViewBox(e.clientX, e.clientY)
-      const v = viewRef.current
-      const innerX = (vb.x - v.x) / v.k
-      const innerY = (vb.y - v.y) / v.k
-      const k = clamp(v.k * Math.pow(1.0015, -e.deltaY), 0.25, 4)
-      setView({ k, x: vb.x - innerX * k, y: vb.y - innerY * k })
-    }
-    svg.addEventListener('wheel', onWheel, { passive: false })
-    return () => svg.removeEventListener('wheel', onWheel)
-  }, [])
-
   const nodeById = (p: PanelId, id: string) => nodesOf(rule, p).find((n) => n.id === id)
   const nodeCenter = (p: PanelId, id: string) => {
     const n = nodeById(p, id)
@@ -366,11 +339,12 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     return n ? bodyOf(p, n).halfWidth : R
   }
 
-  // client px → content coords (panel-local space, accounting for pan/zoom)
+  // client px → this rule's own coordinates (the canvas pan, zoom and where the rule sits are all undone)
   const toLocal = (clientX: number, clientY: number) => {
-    const vb = clientToViewBox(clientX, clientY)
-    const v = viewRef.current
-    return { x: (vb.x - v.x) / v.k, y: (vb.y - v.y) / v.k }
+    const ctm = gRef.current?.getScreenCTM()
+    if (!ctm) return { x: 0, y: 0 }
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+    return { x: p.x, y: p.y }
   }
 
   const nodeAtLocal = (lx: number, ly: number): { panel: PanelId; id: string } | null => {
@@ -450,7 +424,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     const portEl = target.closest('[data-port]') as SVGElement | null
     const local = toLocal(e.clientX, e.clientY)
     try {
-      svgRef.current!.setPointerCapture(e.pointerId)
+      e.currentTarget.setPointerCapture(e.pointerId)
     } catch {}
     const edgePortEl = target.closest('[data-edge-port]') as SVGElement | null
     if (edgePortEl) {
@@ -508,8 +482,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     }
     setSel(null)
     setMulti(null)
-    const vb = clientToViewBox(e.clientX, e.clientY)
-    drag.current = { mode: 'pan', startVBx: vb.x, startVBy: vb.y, vx: viewRef.current.x, vy: viewRef.current.y }
+    onPan(e)
   }
 
   const onMove = (e: React.PointerEvent) => {
@@ -522,11 +495,6 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
     }
     const d = drag.current
     if (!d) return
-    if (d.mode === 'pan') {
-      const vb = clientToViewBox(e.clientX, e.clientY)
-      setView((v) => ({ ...v, x: d.vx + (vb.x - d.startVBx), y: d.vy + (vb.y - d.startVBy) }))
-      return
-    }
     const local = toLocal(e.clientX, e.clientY)
     if (d.mode === 'move') {
       const node = nodeById(d.panel, d.id)
@@ -547,7 +515,7 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   const onUp = (e: React.PointerEvent) => {
     const local = toLocal(e.clientX, e.clientY)
     try {
-      svgRef.current!.releasePointerCapture(e.pointerId)
+      e.currentTarget.releasePointerCapture(e.pointerId)
     } catch {}
     if (marquee.current) {
       const m = marquee.current
@@ -747,357 +715,344 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   // ---- render ----
   const d = drag.current
   const ids = panelIds(rule)
+  const sheetW = viewSize(rule).w
   return (
-    <div className="ec-host">
-      <svg
-        ref={svgRef}
-        className="rule-svg"
-        viewBox={`0 0 ${vs.w} ${vs.h}`}
-        preserveAspectRatio="xMidYMid meet"
+    <g className={'rule-sheet' + (active ? ' active' : '')}>
+      {/* the bar and the title / toolbar sit above the panels, as part of the rule */}
+      <foreignObject
+        x={12}
+        y={-HEADER_H - BAR_H - 2}
+        width={sheetW - 24}
+        height={BAR_H}
+        style={{ overflow: 'visible' }}
+      >
+        <div
+          className="sheet-bar"
+          onPointerDown={(e) => {
+            e.stopPropagation()
+            onGrip(e)
+          }}
+          title="Drag to move this rule"
+        >
+          <GripVertical size={14} className="card-grip" />
+          <span className="card-name">{rule.name || 'Untitled rule'}</span>
+          <span className="sheet-bar-actions" onPointerDown={(ev) => ev.stopPropagation()}>
+            <button
+              className="ec-add-nac"
+              title="Add a NAC , a forbidden pattern that blocks the rule when present"
+              onClick={addNac}
+            >
+              + NAC
+            </button>
+            {cornerExtra}
+            {onClose && (
+              <button className="icon-btn" title="Take this rule off the canvas" onClick={onClose}>
+                <X size={14} />
+              </button>
+            )}
+          </span>
+        </div>
+      </foreignObject>
+      <foreignObject x={12} y={8 - HEADER_H} width={sheetW - 24} height={HEADER_H} style={{ overflow: 'visible' }}>
+        <div
+          className="sheet-header"
+          onPointerDown={(ev) => ev.stopPropagation()}
+          onKeyDown={(ev) => ev.stopPropagation()}
+        >
+          {header}
+        </div>
+      </foreignObject>
+      <g
+        ref={gRef}
         tabIndex={0}
-        onPointerDown={onDown}
+        className="sheet-body"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          e.currentTarget.focus({ preventScroll: true })
+          onDown(e)
+        }}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onDoubleClick={onDoubleClick}
         onContextMenu={onContextMenu}
         onKeyDown={onKeyDown}
       >
-        <defs>
-          <marker
-            id="arrow"
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerWidth="8.5"
-            markerHeight="8.5"
-            orient="auto-start-reverse"
-          >
-            <path d="M0,0 L10,5 L0,10 z" fill="#a8a8a8" />
-          </marker>
-          <marker
-            id="arrow-sel"
-            viewBox="0 0 10 10"
-            refX="9"
-            refY="5"
-            markerWidth="9"
-            markerHeight="9"
-            orient="auto-start-reverse"
-          >
-            <path d="M0,0 L10,5 L0,10 z" fill="#7b5dcd" />
-          </marker>
-        </defs>
-        <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
-          {ids.map((panel) => {
-            const p = panelGeom(rule, panel)
-            const nac = isNac(panel)
-            return (
-              <g key={'frame-' + panel}>
-                <rect
-                  x={p.x0}
-                  y={p.y0}
-                  width={p.w}
-                  height={p.h}
-                  rx={12}
-                  className={nac ? 'panel-frame nac' : 'panel-frame'}
-                />
+        {ids.map((panel) => {
+          const p = panelGeom(rule, panel)
+          const nac = isNac(panel)
+          return (
+            <g key={'frame-' + panel}>
+              <rect
+                x={p.x0}
+                y={p.y0}
+                width={p.w}
+                height={p.h}
+                rx={12}
+                className={nac ? 'panel-frame nac' : 'panel-frame'}
+              />
+              <g
+                className="panel-handle"
+                onPointerDown={(ev) => startPanelMove(ev, panel)}
+                onDoubleClick={(ev) => resetPanelPos(ev, panel)}
+              >
+                <title>Drag to move this panel and its text box. Double-click to put it back.</title>
+                <rect x={p.x0} y={p.y0 - 34} width={Math.min(p.w - 40, 260)} height={30} className="panel-handle-hit" />
+                <text x={p.x0 + 10} y={p.y0 - 14} className="panel-grip">
+                  ⠿
+                </text>
+                <text x={p.x0 + 26} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
+                  {p.title}
+                </text>
+              </g>
+              {nac && (
                 <g
-                  className="panel-handle"
-                  onPointerDown={(ev) => startPanelMove(ev, panel)}
-                  onDoubleClick={(ev) => resetPanelPos(ev, panel)}
+                  className="nac-del"
+                  onPointerDown={(ev) => ev.stopPropagation()}
+                  onClick={(ev) => {
+                    ev.stopPropagation()
+                    deleteNac(panel)
+                  }}
                 >
-                  <title>Drag to move this panel and its text box. Double-click to put it back.</title>
-                  <rect
-                    x={p.x0}
-                    y={p.y0 - 34}
-                    width={Math.min(p.w - 40, 260)}
-                    height={30}
-                    className="panel-handle-hit"
-                  />
-                  <text x={p.x0 + 10} y={p.y0 - 14} className="panel-grip">
-                    ⠿
-                  </text>
-                  <text x={p.x0 + 26} y={p.y0 - 14} className={nac ? 'panel-title nac' : 'panel-title'}>
-                    {p.title}
+                  <title>Delete this NAC</title>
+                  <circle cx={p.x0 + p.w - 16} cy={p.y0 - 18} r={10} className="nac-del-bg" />
+                  <text x={p.x0 + p.w - 16} y={p.y0 - 14} textAnchor="middle" className="nac-del-x">
+                    ✕
                   </text>
                 </g>
-                {nac && (
-                  <g
-                    className="nac-del"
-                    onPointerDown={(ev) => ev.stopPropagation()}
-                    onClick={(ev) => {
-                      ev.stopPropagation()
-                      deleteNac(panel)
-                    }}
-                  >
-                    <title>Delete this NAC</title>
-                    <circle cx={p.x0 + p.w - 16} cy={p.y0 - 18} r={10} className="nac-del-bg" />
-                    <text x={p.x0 + p.w - 16} y={p.y0 - 14} textAnchor="middle" className="nac-del-x">
-                      ✕
-                    </text>
-                  </g>
+              )}
+            </g>
+          )
+        })}
+        {ids.map((panel) =>
+          edgesOf(rule, panel).map((e) => {
+            const a = nodeCenter(panel, e.source)
+            const b = nodeCenter(panel, e.target)
+            if (!a || !b) return null
+            const selected = sel?.kind === 'edge' && sel.panel === panel && sel.id === e.id
+            const pathText = pathLinkText(rule, panel, e)
+            // trim the visible line to the node boundaries so a directed edge's
+            // arrowhead sits *outside* the target node and is actually visible.
+            const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+            const ux = (b.x - a.x) / len
+            const uy = (b.y - a.y) / len
+            const startTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.source)), len / 2 - 1)
+            const endTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.target)) + 4, len / 2 - 1)
+            const ax = a.x + ux * startTrim
+            const ay = a.y + uy * startTrim
+            const bx = b.x - ux * endTrim
+            const by = b.y - uy * endTrim
+            return (
+              <g key={'e-' + e.id} className="edge-g">
+                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-hit" />
+                <line
+                  x1={ax}
+                  y1={ay}
+                  x2={bx}
+                  y2={by}
+                  className={'edge-line' + (selected ? ' sel' : '') + (pathText !== null ? ' path-link' : '')}
+                  markerEnd={e.directed ? (selected ? 'url(#arrow-sel)' : 'url(#arrow)') : undefined}
+                />
+                {(e.label || pathText !== null) && (
+                  <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} className="edge-label">
+                    {[e.label, pathText].filter(Boolean).join(' ')}
+                  </text>
+                )}
+                {(panel === 'lhs' || panel === 'rhs') && (
+                  <>
+                    <circle
+                      cx={(a.x + b.x) / 2}
+                      cy={(a.y + b.y) / 2}
+                      r={8}
+                      className="node-port-hit"
+                      data-edge-port={e.id}
+                      data-panel={panel}
+                    />
+                    <circle
+                      cx={(a.x + b.x) / 2}
+                      cy={(a.y + b.y) / 2}
+                      r={3.5}
+                      className="node-port edge-port"
+                      data-edge-port={e.id}
+                      data-panel={panel}
+                    >
+                      <title>Drag to a link on the other side to keep it (link mapping)</title>
+                    </circle>
+                  </>
                 )}
               </g>
             )
-          })}
-          {ids.map((panel) =>
-            edgesOf(rule, panel).map((e) => {
-              const a = nodeCenter(panel, e.source)
-              const b = nodeCenter(panel, e.target)
-              if (!a || !b) return null
-              const selected = sel?.kind === 'edge' && sel.panel === panel && sel.id === e.id
-              const pathText = pathLinkText(rule, panel, e)
-              // trim the visible line to the node boundaries so a directed edge's
-              // arrowhead sits *outside* the target node and is actually visible.
-              const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
-              const ux = (b.x - a.x) / len
-              const uy = (b.y - a.y) / len
-              const startTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.source)), len / 2 - 1)
-              const endTrim = Math.min(pillReach(ux, uy, halfWidthOf(panel, e.target)) + 4, len / 2 - 1)
-              const ax = a.x + ux * startTrim
-              const ay = a.y + uy * startTrim
-              const bx = b.x - ux * endTrim
-              const by = b.y - uy * endTrim
-              return (
-                <g key={'e-' + e.id} className="edge-g">
-                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="edge-hit" />
-                  <line
-                    x1={ax}
-                    y1={ay}
-                    x2={bx}
-                    y2={by}
-                    className={'edge-line' + (selected ? ' sel' : '') + (pathText !== null ? ' path-link' : '')}
-                    markerEnd={e.directed ? (selected ? 'url(#arrow-sel)' : 'url(#arrow)') : undefined}
-                  />
-                  {(e.label || pathText !== null) && (
-                    <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2 - 6} className="edge-label">
-                      {[e.label, pathText].filter(Boolean).join(' ')}
-                    </text>
-                  )}
-                  {(panel === 'lhs' || panel === 'rhs') && (
-                    <>
-                      <circle
-                        cx={(a.x + b.x) / 2}
-                        cy={(a.y + b.y) / 2}
-                        r={8}
-                        className="node-port-hit"
-                        data-edge-port={e.id}
-                        data-panel={panel}
-                      />
-                      <circle
-                        cx={(a.x + b.x) / 2}
-                        cy={(a.y + b.y) / 2}
-                        r={3.5}
-                        className="node-port edge-port"
-                        data-edge-port={e.id}
-                        data-panel={panel}
-                      >
-                        <title>Drag to a link on the other side to keep it (link mapping)</title>
-                      </circle>
-                    </>
-                  )}
-                </g>
-              )
-            }),
-          )}
-          {rule.rhs.nodes.map((n) => {
-            if (!n.mapFrom) return null
-            const a = nodeCenter('lhs', n.mapFrom)
-            const b = nodeCenter('rhs', n.id)
-            if (!a || !b) return null
-            const selected = sel?.kind === 'map' && sel.rhsNodeId === n.id
+          }),
+        )}
+        {rule.rhs.nodes.map((n) => {
+          if (!n.mapFrom) return null
+          const a = nodeCenter('lhs', n.mapFrom)
+          const b = nodeCenter('rhs', n.id)
+          if (!a || !b) return null
+          const selected = sel?.kind === 'map' && sel.rhsNodeId === n.id
+          return (
+            <g key={'m-' + n.id} className="map-g">
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="map-hit" />
+              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={selected ? 'map-line sel' : 'map-line'} />
+            </g>
+          )
+        })}
+        {rule.rhs.edges.map((re) => {
+          if (!re.mapFrom) return null
+          const le = rule.lhs.edges.find((x) => x.id === re.mapFrom)
+          const a = le && edgeMid('lhs', le)
+          const b = edgeMid('rhs', re)
+          if (!a || !b) return null
+          const ok = edgeMapValid(re, re.mapFrom)
+          return (
+            <line
+              key={'em-' + re.id}
+              x1={a.x}
+              y1={a.y}
+              x2={b.x}
+              y2={b.y}
+              className={'map-line edge-map' + (ok ? '' : ' bad')}
+            />
+          )
+        })}
+        {d?.mode === 'edgeMap' &&
+          (() => {
+            const e = edgesOf(rule, d.panel).find((x) => x.id === d.edgeId)
+            const m = e && edgeMid(d.panel, e)
+            return m ? <line x1={m.x} y1={m.y} x2={d.x} y2={d.y} className="live-link" /> : null
+          })()}
+        {d?.mode === 'connect' &&
+          (() => {
+            const from = nodeById(d.panel, d.from)
+            if (!from) return null
+            const g = panelGeom(rule, d.panel)
+            const fx = g.ox + (from.x ?? 0)
+            const fy = g.y0 + (from.y ?? 0)
+            return <line x1={fx} y1={fy} x2={d.x} y2={d.y} className="live-link" />
+          })()}
+        {ids.map((panel) =>
+          nodesOf(rule, panel).map((n) => {
+            const g = panelGeom(rule, panel)
+            const cx = g.ox + (n.x ?? 0)
+            const cy = g.y0 + (n.y ?? 0)
+            const pattern = isPattern(panel)
+            const { st, text: bodyText, halfWidth } = bodyOf(panel, n)
+            const color = st ? st.fill : labelColor('*')
+            const selected = sel?.kind === 'node' && sel.panel === panel && sel.id === n.id
+            const bodyStroke = selected ? '#fff' : st ? st.stroke : darken(color)
+            const points = st ? shapePolygonPoints(st.shape, cx, cy, R) : null
+            const ringPoints = st?.ring ? shapePolygonPoints(st.shape, cx, cy, R + 3.5) : null
+            const highlighted = highlight.id === n.id
+            /** A pill (or circle, when halfWidth is R) around the centre, grown by `grow`. */
+            const pill = (grow: number) => ({
+              x: cx - halfWidth - grow,
+              y: cy - R - grow,
+              width: 2 * (halfWidth + grow),
+              height: 2 * (R + grow),
+              rx: R + grow,
+            })
+            const textFill = st ? st.textColor : textOn(color)
+            const inMulti = multi?.panel === panel && multi.ids.has(n.id)
+            const badges: string[] = []
+            if (pattern) {
+              const pn = n as PatternNode
+              if (pn.predicates?.length) badges.push(`⚙${pn.predicates.length}`)
+              if (pn.exactDegree != null) badges.push(`°${pn.exactDegree}`)
+              // redirect-embedding indicator on a deleted (unmapped) LHS node
+              if (panel === 'lhs') {
+                const deleted = !rule.rhs.nodes.some((rn) => rn.mapFrom === n.id)
+                if (deleted && rule.embedding.some((e) => e.lhsNodeId === n.id && e.strategy !== 'remove'))
+                  badges.push('⤳')
+              }
+            } else {
+              const rn = n as RhsNode
+              badges.push(rn.mapFrom ? '↦' : '＋')
+              if (rn.setProps && Object.keys(rn.setProps).length) badges.push(`⚙${Object.keys(rn.setProps).length}`)
+            }
             return (
-              <g key={'m-' + n.id} className="map-g">
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="map-hit" />
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={selected ? 'map-line sel' : 'map-line'} />
+              <g key={'n-' + n.id} className="node-g">
+                {highlighted && <rect {...pill(6)} className="node-highlight" />}
+                {inMulti && <rect {...pill(3.5)} fill="none" stroke="#7b5dcd" strokeWidth={2} />}
+                {st?.ring &&
+                  (ringPoints ? (
+                    <polygon points={ringPoints} fill="none" stroke={st.ring} strokeWidth={2.5} />
+                  ) : (
+                    <rect {...pill(3.5)} fill="none" stroke={st.ring} strokeWidth={2.5} />
+                  ))}
+                {points ? (
+                  <polygon
+                    points={points}
+                    fill={color}
+                    stroke={bodyStroke}
+                    strokeWidth={selected ? 3 : 2}
+                    className="node-circle"
+                  />
+                ) : (
+                  <rect
+                    {...pill(0)}
+                    fill={color}
+                    stroke={bodyStroke}
+                    strokeWidth={selected ? 3 : 2}
+                    className="node-circle"
+                  />
+                )}
+                <text x={cx} y={cy + 5} className="node-text" fill={textFill} textAnchor="middle">
+                  {bodyText}
+                </text>
+                {badges.length > 0 && (
+                  <text x={cx + halfWidth - 2} y={cy - R + 4} className="node-badge">
+                    {badges.join(' ')}
+                  </text>
+                )}
+                <text x={cx} y={cy + R + 13} className={highlighted ? 'node-id hl' : 'node-id'} textAnchor="middle">
+                  {displayName(rule, n) ?? n.id.slice(-4)}
+                </text>
+                <circle
+                  cx={cx + halfWidth}
+                  cy={cy}
+                  r={9}
+                  className="node-port-hit"
+                  data-port={n.id}
+                  data-panel={panel}
+                />
+                <circle cx={cx + halfWidth} cy={cy} r={4.5} className="node-port" data-port={n.id} data-panel={panel} />
               </g>
             )
-          })}
-          {rule.rhs.edges.map((re) => {
-            if (!re.mapFrom) return null
-            const le = rule.lhs.edges.find((x) => x.id === re.mapFrom)
-            const a = le && edgeMid('lhs', le)
-            const b = edgeMid('rhs', re)
-            if (!a || !b) return null
-            const ok = edgeMapValid(re, re.mapFrom)
-            return (
-              <line
-                key={'em-' + re.id}
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                className={'map-line edge-map' + (ok ? '' : ' bad')}
+          }),
+        )}
+        {marquee.current && (
+          <rect
+            x={Math.min(marquee.current.x0, marquee.current.x1)}
+            y={Math.min(marquee.current.y0, marquee.current.y1)}
+            width={Math.abs(marquee.current.x1 - marquee.current.x0)}
+            height={Math.abs(marquee.current.y1 - marquee.current.y0)}
+            className="marquee-rect"
+          />
+        )}
+        {/* each panel's text box, drawn last so its suggestion list sits on top */}
+        {ids.map((panel) => {
+          const b = textBoxGeom(rule, panel)
+          return (
+            <foreignObject
+              key={'text-' + panel}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={textHeight(rule, panel)}
+              style={{ overflow: 'visible' }}
+            >
+              <RuleTextBox
+                rule={rule}
+                panel={panel}
+                commit={commit}
+                onSize={(size) => {
+                  if (setTextSize(rule, panel, size)) redraw((x) => x + 1)
+                }}
               />
-            )
-          })}
-          {d?.mode === 'edgeMap' &&
-            (() => {
-              const e = edgesOf(rule, d.panel).find((x) => x.id === d.edgeId)
-              const m = e && edgeMid(d.panel, e)
-              return m ? <line x1={m.x} y1={m.y} x2={d.x} y2={d.y} className="live-link" /> : null
-            })()}
-          {d?.mode === 'connect' &&
-            (() => {
-              const from = nodeById(d.panel, d.from)
-              if (!from) return null
-              const g = panelGeom(rule, d.panel)
-              const fx = g.ox + (from.x ?? 0)
-              const fy = g.y0 + (from.y ?? 0)
-              return <line x1={fx} y1={fy} x2={d.x} y2={d.y} className="live-link" />
-            })()}
-          {ids.map((panel) =>
-            nodesOf(rule, panel).map((n) => {
-              const g = panelGeom(rule, panel)
-              const cx = g.ox + (n.x ?? 0)
-              const cy = g.y0 + (n.y ?? 0)
-              const pattern = isPattern(panel)
-              const { st, text: bodyText, halfWidth } = bodyOf(panel, n)
-              const color = st ? st.fill : labelColor('*')
-              const selected = sel?.kind === 'node' && sel.panel === panel && sel.id === n.id
-              const bodyStroke = selected ? '#fff' : st ? st.stroke : darken(color)
-              const points = st ? shapePolygonPoints(st.shape, cx, cy, R) : null
-              const ringPoints = st?.ring ? shapePolygonPoints(st.shape, cx, cy, R + 3.5) : null
-              const highlighted = highlight.id === n.id
-              /** A pill (or circle, when halfWidth is R) around the centre, grown by `grow`. */
-              const pill = (grow: number) => ({
-                x: cx - halfWidth - grow,
-                y: cy - R - grow,
-                width: 2 * (halfWidth + grow),
-                height: 2 * (R + grow),
-                rx: R + grow,
-              })
-              const textFill = st ? st.textColor : textOn(color)
-              const inMulti = multi?.panel === panel && multi.ids.has(n.id)
-              const badges: string[] = []
-              if (pattern) {
-                const pn = n as PatternNode
-                if (pn.predicates?.length) badges.push(`⚙${pn.predicates.length}`)
-                if (pn.exactDegree != null) badges.push(`°${pn.exactDegree}`)
-                // redirect-embedding indicator on a deleted (unmapped) LHS node
-                if (panel === 'lhs') {
-                  const deleted = !rule.rhs.nodes.some((rn) => rn.mapFrom === n.id)
-                  if (deleted && rule.embedding.some((e) => e.lhsNodeId === n.id && e.strategy !== 'remove'))
-                    badges.push('⤳')
-                }
-              } else {
-                const rn = n as RhsNode
-                badges.push(rn.mapFrom ? '↦' : '＋')
-                if (rn.setProps && Object.keys(rn.setProps).length) badges.push(`⚙${Object.keys(rn.setProps).length}`)
-              }
-              return (
-                <g key={'n-' + n.id} className="node-g">
-                  {highlighted && <rect {...pill(6)} className="node-highlight" />}
-                  {inMulti && <rect {...pill(3.5)} fill="none" stroke="#7b5dcd" strokeWidth={2} />}
-                  {st?.ring &&
-                    (ringPoints ? (
-                      <polygon points={ringPoints} fill="none" stroke={st.ring} strokeWidth={2.5} />
-                    ) : (
-                      <rect {...pill(3.5)} fill="none" stroke={st.ring} strokeWidth={2.5} />
-                    ))}
-                  {points ? (
-                    <polygon
-                      points={points}
-                      fill={color}
-                      stroke={bodyStroke}
-                      strokeWidth={selected ? 3 : 2}
-                      className="node-circle"
-                    />
-                  ) : (
-                    <rect
-                      {...pill(0)}
-                      fill={color}
-                      stroke={bodyStroke}
-                      strokeWidth={selected ? 3 : 2}
-                      className="node-circle"
-                    />
-                  )}
-                  <text x={cx} y={cy + 5} className="node-text" fill={textFill} textAnchor="middle">
-                    {bodyText}
-                  </text>
-                  {badges.length > 0 && (
-                    <text x={cx + halfWidth - 2} y={cy - R + 4} className="node-badge">
-                      {badges.join(' ')}
-                    </text>
-                  )}
-                  <text x={cx} y={cy + R + 13} className={highlighted ? 'node-id hl' : 'node-id'} textAnchor="middle">
-                    {displayName(rule, n) ?? n.id.slice(-4)}
-                  </text>
-                  <circle
-                    cx={cx + halfWidth}
-                    cy={cy}
-                    r={9}
-                    className="node-port-hit"
-                    data-port={n.id}
-                    data-panel={panel}
-                  />
-                  <circle
-                    cx={cx + halfWidth}
-                    cy={cy}
-                    r={4.5}
-                    className="node-port"
-                    data-port={n.id}
-                    data-panel={panel}
-                  />
-                </g>
-              )
-            }),
-          )}
-          {marquee.current && (
-            <rect
-              x={Math.min(marquee.current.x0, marquee.current.x1)}
-              y={Math.min(marquee.current.y0, marquee.current.y1)}
-              width={Math.abs(marquee.current.x1 - marquee.current.x0)}
-              height={Math.abs(marquee.current.y1 - marquee.current.y0)}
-              className="marquee-rect"
-            />
-          )}
-          {/* each panel's text box, drawn last so its suggestion list sits on top */}
-          {ids.map((panel) => {
-            const b = textBoxGeom(rule, panel)
-            return (
-              <foreignObject
-                key={'text-' + panel}
-                x={b.x}
-                y={b.y}
-                width={b.w}
-                height={textHeight(rule, panel)}
-                style={{ overflow: 'visible' }}
-              >
-                <RuleTextBox
-                  rule={rule}
-                  panel={panel}
-                  commit={commit}
-                  onSize={(size) => {
-                    if (setTextSize(rule, panel, size)) redraw((x) => x + 1)
-                  }}
-                />
-              </foreignObject>
-            )
-          })}
-        </g>
-      </svg>
-      <div className="ec-corner">
-        <button
-          className="ec-add-nac"
-          title="Add a NAC , a forbidden pattern that blocks the rule when present"
-          onClick={addNac}
-        >
-          + NAC
-        </button>
-        {cornerExtra}
-      </div>
-      <div className="ec-zoom">
-        <button title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
-          <Minus size={14} />
-        </button>
-        <button title="Reset view" onClick={() => setView({ k: 1, x: 0, y: 0 })}>
-          {Math.round(view.k * 100)}%
-        </button>
-        <button title="Zoom in" onClick={() => zoomBy(1.25)}>
-          <Plus size={14} />
-        </button>
-      </div>
-    </div>
+            </foreignObject>
+          )
+        })}
+      </g>
+    </g>
   )
 }
 

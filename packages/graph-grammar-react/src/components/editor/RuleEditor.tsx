@@ -1,143 +1,219 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { GripVertical, Maximize2, Minus, Plus, X } from 'lucide-react'
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { GripHorizontal, Maximize2, Minus, Plus, X } from 'lucide-react'
+import type { Rule } from 'graph-grammar'
 import { useAppEvent } from '../../AppContext.tsx'
-import { RuleCard } from './RuleCard.tsx'
+import { ensureLayout, hostLabels, syncMorphism, nodesOf, edgesOf, panelGeom, viewSize, type Sel } from './model.ts'
+import { EditorToolbar } from './EditorToolbar.tsx'
+import { EditorCanvas, HEADER_H, BAR_H } from './EditorCanvas.tsx'
+import { Inspector } from './Inspector.tsx'
+import { RuleHeader } from './RuleHeader.tsx'
+import { NodeHighlightContext } from './nodeHighlight.ts'
+import { convertRuleToText, ensureNames } from '../../ruleText.ts'
+import { findLeftovers } from '../../leftovers.ts'
 
-const GAP = 48
+// The inspector floats over the canvas and docks opposite the panel being
+// edited. Drag its top bar to move it out of the way for now: the next
+// selection docks it again. Drag its corner to resize it; the size sticks
+// across sessions. Double-click the bar to re-dock and fit the content.
+const INSPECTOR_SIZE_KEY = 'gg.inspectorSize'
+const INSPECTOR_MIN_WIDTH = 240
+const INSPECTOR_MIN_HEIGHT = 120
+
+/** Gap between rules laid side by side, and the room a rule's bar and header take above its panels. */
+const GAP = 60
+const TOP = HEADER_H + BAR_H + 10
 const MIN_K = 0.1
 const MAX_K = 2
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
+type Box = { x: number; y: number }
+type Size = { w: number; h: number | null }
 interface View {
   k: number
   x: number
   y: number
 }
 
+function loadJson<T>(key: string, ok: (v: any) => boolean): T | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return v && ok(v) ? (v as T) : null
+  } catch {
+    return null
+  }
+}
+function saveJson(key: string, v: unknown) {
+  if (v === null) localStorage.removeItem(key)
+  else localStorage.setItem(key, JSON.stringify(v))
+}
+
+/** Total height of a rule on the canvas, bar and header included. */
+const sheetHeight = (rule: Rule) => TOP + viewSize(rule).h
+
 /**
- * The rule authoring view: an infinite canvas of rule cards. Each card is a
- * whole rule editor (title bar, toolbar, LHS / RHS panels and their text boxes).
- * Drag empty space to pan, wheel over empty space to zoom, drag a card by its
- * grip to move it. A plain click in the rule list shows just that rule; Ctrl+click
- * adds it beside the others; "Linked" opens a whole decision set at once.
+ * The rule authoring view: one infinite canvas holding every open rule. A rule is
+ * a set of objects on that canvas: a bar and title / toolbar above, the LHS and
+ * RHS panels (plus NACs) in the middle, and their text boxes below. Drag empty
+ * space to pan, wheel to zoom, drag a rule's bar to move it. A plain click in the
+ * rule list shows just that rule; Ctrl+click adds it beside the others; the
+ * "Linked" button opens a whole decision set at once.
  */
 export function RuleEditor() {
   // re-render when the open set or the active rule changes
   const app = useAppEvent('selectRule')
   const open = app.openRules
-  const boardRef = useRef<HTMLDivElement>(null)
+  const active = app.activeRule
+  const hostRef = useRef<HTMLDivElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   const [view, setView] = useState<View>({ k: 1, x: 24, y: 24 })
   const viewRef = useRef(view)
   viewRef.current = view
+  // bump to re-render after a structural edit (positions, labels, topology)
   const [, tick] = useReducer((x: number) => x + 1, 0)
-  // a new card is as big as the board was when it opened
-  const cardSize = useRef({ w: 900, h: 600 })
 
-  const measure = () => {
-    const b = boardRef.current
-    if (b && b.clientWidth > 0) {
-      cardSize.current = {
-        w: Math.max(640, Math.round(b.clientWidth - 48)),
-        h: Math.max(440, Math.round(b.clientHeight - 48)),
-      }
+  // Default the new-node brush to a real label from the example graph.
+  const [brush, setBrush] = useState(() => hostLabels(app)[0] ?? 'A')
+  // Map rules use undirected links, so new edges start undirected.
+  const [newEdgeDirected, setNewEdgeDirected] = useState(false)
+  // what is selected in each open rule
+  const [sels, setSels] = useState<Record<string, Sel>>({})
+  const sel: Sel = (active && sels[active.id]) || null
+  const setSelFor = (id: string, s: Sel) => {
+    setSels((all) => ({ ...all, [id]: s }))
+    app.focusRule(id)
+  }
+  // the rule-level inspector (Set globals), shown while nothing is selected
+  const [ruleInspector, setRuleInspector] = useState(false)
+  useEffect(() => {
+    if (sel) setRuleInspector(false)
+  }, [sel])
+  // the node an inspector control points at (hover / focus), highlighted on the canvas
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  // inspector position (null = auto-dock) and size (null = fit the content).
+  // A dragged position only lasts until the next selection.
+  const [inspectorPos, setInspectorPos] = useState<Box | null>(null)
+  useEffect(() => {
+    setInspectorPos(null)
+  }, [sel, ruleInspector, active?.id])
+  const [inspectorSize, setInspectorSize] = useState<Size | null>(() => {
+    const saved = loadJson<Size>(INSPECTOR_SIZE_KEY, (v) => v.w > 0)
+    if (saved) return saved
+    // carry over a width saved by the old edge-drag resize
+    const oldWidth = Number(localStorage.getItem('gg.inspectorWidth'))
+    return oldWidth > 0 ? { w: oldWidth, h: null } : null
+  })
+  // drop a position saved by the earlier version, which remembered it
+  useEffect(() => localStorage.removeItem('gg.inspectorPos'), [])
+  useEffect(() => {
+    saveJson(INSPECTOR_SIZE_KEY, inspectorSize)
+    localStorage.removeItem('gg.inspectorWidth')
+  }, [inspectorSize])
+  const inspectorRef = useRef<HTMLDivElement>(null)
+
+  // Opening a rule names its nodes and moves its older panels (predicates,
+  // relations, Set properties, Set globals) into the two text boxes, once.
+  const key = open.map((r) => r.id).join(',')
+  useEffect(() => {
+    for (const rule of open) {
+      const named = ensureNames(rule)
+      const moved = convertRuleToText(rule)
+      if (named || moved) app.touchRules(moved ? 'Move rule logic into the text boxes' : 'Name nodes')
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  /** Zoom and pan so every open rule is in view. */
+  const fit = () => {
+    const host = hostRef.current
+    if (!host) return
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const r of app.openRules) {
+      const p = app.cardPos[r.id]
+      if (!p) continue
+      x0 = Math.min(x0, p.x)
+      y0 = Math.min(y0, p.y)
+      x1 = Math.max(x1, p.x + viewSize(r).w)
+      y1 = Math.max(y1, p.y + sheetHeight(r))
+    }
+    if (x0 === Infinity) return
+    const pad = 24
+    const k = clamp(
+      Math.min((host.clientWidth - pad * 2) / (x1 - x0), (host.clientHeight - pad * 2) / (y1 - y0)),
+      MIN_K,
+      1,
+    )
+    setView({
+      k,
+      x: (host.clientWidth - (x1 - x0) * k) / 2 - x0 * k,
+      y: (host.clientHeight - (y1 - y0) * k) / 2 - y0 * k,
+    })
   }
 
-  // Give each newly opened card a spot to the right of the others.
-  const key = open.map((r) => r.id).join(',')
-  const measured = useRef(false)
-  useLayoutEffect(() => {
-    if (!measured.current) measure()
-    measured.current = true
-    // one rule on its own always opens at the origin, in view
+  // Give each newly opened rule a spot to the right of the others.
+  useEffect(() => {
     if (open.length === 1) {
+      // a rule on its own always opens at the origin, in view
       app.cardPos[open[0].id] = { x: 0, y: 0 }
       setView({ k: 1, x: 24, y: 24 })
       tick()
+      return
     }
     let right = -GAP
     for (const r of open) {
       const p = app.cardPos[r.id]
-      const el = boardRef.current?.querySelector<HTMLElement>(`[data-card="${r.id}"]`)
-      if (p) right = Math.max(right, p.x + (el?.offsetWidth ?? cardSize.current.w))
+      if (p) right = Math.max(right, p.x + viewSize(r).w)
     }
     let fresh = 0
     for (const r of open) {
       if (app.cardPos[r.id]) continue
       app.cardPos[r.id] = { x: right + GAP, y: 0 }
-      right += GAP + cardSize.current.w
+      right += GAP + viewSize(r).w
       fresh++
     }
     if (fresh > 0) {
       tick()
-      // bring a newly opened group into view
-      if (open.length > 1) requestAnimationFrame(() => fit())
+      requestAnimationFrame(fit)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  // Wheel over empty canvas zooms around the pointer. Over a card the card's own
-  // editor handles the wheel.
+  // wheel zooms around the pointer (native listener so the page does not scroll)
+  const hasRules = open.length > 0
   useEffect(() => {
-    const b = boardRef.current
-    if (!b) return
+    const svg = svgRef.current
+    if (!svg) return
     const onWheel = (e: WheelEvent) => {
-      if ((e.target as Element).closest('.rule-card')) return
       e.preventDefault()
-      const r = b.getBoundingClientRect()
+      const r = svg.getBoundingClientRect()
       const px = e.clientX - r.left
       const py = e.clientY - r.top
       const v = viewRef.current
       const k = clamp(v.k * Math.pow(1.0015, -e.deltaY), MIN_K, MAX_K)
       setView({ k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k })
     }
-    b.addEventListener('wheel', onWheel, { passive: false })
-    return () => b.removeEventListener('wheel', onWheel)
-  }, [])
-
-  /** Zoom and pan so every open card is in view. */
-  const fit = () => {
-    const b = boardRef.current
-    if (!b) return
-    let x0 = Infinity
-    let y0 = Infinity
-    let x1 = -Infinity
-    let y1 = -Infinity
-    for (const el of b.querySelectorAll<HTMLElement>('[data-card]')) {
-      const p = app.cardPos[el.dataset.card!]
-      if (!p) continue
-      x0 = Math.min(x0, p.x)
-      y0 = Math.min(y0, p.y)
-      x1 = Math.max(x1, p.x + el.offsetWidth)
-      y1 = Math.max(y1, p.y + el.offsetHeight)
-    }
-    if (x0 === Infinity) return
-    const pad = 24
-    const k = clamp(Math.min((b.clientWidth - pad * 2) / (x1 - x0), (b.clientHeight - pad * 2) / (y1 - y0)), MIN_K, 1)
-    setView({
-      k,
-      x: (b.clientWidth - (x1 - x0) * k) / 2 - x0 * k,
-      y: (b.clientHeight - (y1 - y0) * k) / 2 - y0 * k,
-    })
-  }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [hasRules])
 
   const zoomBy = (factor: number) => {
-    const b = boardRef.current
-    if (!b) return
+    const host = hostRef.current
+    if (!host) return
     const v = viewRef.current
-    const px = b.clientWidth / 2
-    const py = b.clientHeight / 2
+    const px = host.clientWidth / 2
+    const py = host.clientHeight / 2
     const k = clamp(v.k * factor, MIN_K, MAX_K)
     setView({ k, x: px - ((px - v.x) / v.k) * k, y: py - ((py - v.y) / v.k) * k })
   }
 
-  /** Follow the pointer until it is released; `move` gets the distance in canvas units. */
-  const track = (e: React.PointerEvent, move: (dx: number, dy: number) => void) => {
+  /** Follow the pointer until it is released, calling `move` with how far it went in screen pixels. */
+  const trackDrag = (e: React.PointerEvent, move: (dx: number, dy: number) => void) => {
     e.preventDefault()
     const sx = e.clientX
     const sy = e.clientY
-    const k = viewRef.current.k
-    const onMove = (ev: PointerEvent) => move((ev.clientX - sx) / k, (ev.clientY - sy) / k)
+    const onMove = (ev: PointerEvent) => move(ev.clientX - sx, ev.clientY - sy)
     const up = () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', up)
@@ -147,24 +223,84 @@ export function RuleEditor() {
   }
 
   const startPan = (e: React.PointerEvent) => {
-    if (e.button !== 0 || (e.target as Element).closest('.rule-card, .board-zoom')) return
+    if (e.button !== 0) return
     const v0 = viewRef.current
-    const k = v0.k
-    track(e, (dx, dy) => setView({ k, x: v0.x + dx * k, y: v0.y + dy * k }))
+    trackDrag(e, (dx, dy) => setView({ k: v0.k, x: v0.x + dx, y: v0.y + dy }))
   }
 
-  const startCardMove = (e: React.PointerEvent, id: string) => {
-    if (e.button !== 0) return
-    e.stopPropagation()
+  const startRuleMove = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0 || (e.target as Element).closest('button')) return
     app.focusRule(id)
     const p0 = app.cardPos[id] ?? { x: 0, y: 0 }
-    track(e, (dx, dy) => {
-      app.cardPos[id] = { x: Math.round(p0.x + dx), y: Math.round(p0.y + dy) }
+    const k = viewRef.current.k
+    trackDrag(e, (dx, dy) => {
+      app.cardPos[id] = { x: Math.round(p0.x + dx / k), y: Math.round(p0.y + dy / k) }
       tick()
     })
   }
 
-  if (open.length === 0) {
+  const commit = () => {
+    app.touchRules()
+    tick()
+  }
+
+  const deleteSelection = (rule: Rule) => {
+    const s = sels[rule.id]
+    if (!s) return
+    if (s.kind === 'node') {
+      const arr = nodesOf(rule, s.panel)
+      const i = arr.findIndex((n) => n.id === s.id)
+      if (i >= 0) arr.splice(i, 1)
+      const edges = edgesOf(rule, s.panel)
+      for (let k = edges.length - 1; k >= 0; k--) {
+        if (edges[k].source === s.id || edges[k].target === s.id) edges.splice(k, 1)
+      }
+      if (s.panel === 'lhs') for (const n of rule.rhs.nodes) if (n.mapFrom === s.id) n.mapFrom = null
+      syncMorphism(rule)
+    } else if (s.kind === 'edge') {
+      const edges = edgesOf(rule, s.panel)
+      const i = edges.findIndex((e) => e.id === s.id)
+      if (i >= 0) edges.splice(i, 1)
+    } else if (s.kind === 'map') {
+      const n = rule.rhs.nodes.find((x) => x.id === s.rhsNodeId)
+      if (n) n.mapFrom = null
+      syncMorphism(rule)
+    }
+    setSelFor(rule.id, null)
+    commit()
+  }
+
+  // Drag the top bar to move the inspector, kept inside the editor area.
+  const startInspectorMove = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return
+    const el = inspectorRef.current
+    const body = el?.parentElement
+    if (!el || !body) return
+    const start = { x: el.offsetLeft, y: el.offsetTop }
+    trackDrag(e, (dx, dy) => {
+      const maxX = Math.max(0, body.clientWidth - 60)
+      const maxY = Math.max(0, body.clientHeight - 30)
+      setInspectorPos({
+        x: Math.round(Math.max(0, Math.min(maxX, start.x + dx))),
+        y: Math.round(Math.max(0, Math.min(maxY, start.y + dy))),
+      })
+    })
+  }
+
+  // Drag the bottom-right corner to resize it.
+  const startInspectorResize = (e: React.PointerEvent) => {
+    const el = inspectorRef.current
+    if (!el) return
+    const r = { width: el.offsetWidth, height: el.offsetHeight }
+    trackDrag(e, (dx, dy) =>
+      setInspectorSize({
+        w: Math.round(Math.max(INSPECTOR_MIN_WIDTH, r.width + dx)),
+        h: Math.round(Math.max(INSPECTOR_MIN_HEIGHT, r.height + dy)),
+      }),
+    )
+  }
+
+  if (open.length === 0 || !active) {
     return (
       <div className="rule-editor">
         <div className="empty-hint">No rule selected. Create one with “+ New rule”.</div>
@@ -172,57 +308,174 @@ export function RuleEditor() {
     )
   }
 
+  // Dock the inspector opposite the panel being edited, judged by where that
+  // panel is on screen: a panel on the left half gets a right-docked inspector.
+  let dockSide: 'left' | 'right' = 'left'
+  if (sel && sel.kind !== 'map') {
+    const g = panelGeom(active, sel.panel)
+    const at = app.cardPos[active.id] ?? { x: 0, y: 0 }
+    const screenX = view.x + (at.x + g.x0 + g.w / 2) * view.k
+    const width = hostRef.current?.clientWidth ?? 0
+    dockSide = screenX >= width / 2 ? 'left' : 'right'
+  }
+
   return (
-    <div className="rule-board" ref={boardRef} onPointerDown={startPan}>
-      <div className="rule-board-surface" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }}>
-        {open.map((rule) => {
-          const pos = app.cardPos[rule.id] ?? { x: 0, y: 0 }
-          const active = rule.id === app.activeRuleId
-          return (
-            <div
-              key={rule.id}
-              data-card={rule.id}
-              className={'rule-card' + (active ? ' active' : '')}
-              style={{
-                left: pos.x,
-                top: pos.y,
-                width: cardSize.current.w,
-                height: cardSize.current.h,
-                zIndex: active ? 2 : 1,
-                borderTopColor: rule.color || undefined,
-              }}
-              onPointerDownCapture={() => app.focusRule(rule.id)}
-            >
-              <div className="card-bar" title="Drag to move this rule" onPointerDown={(e) => startCardMove(e, rule.id)}>
-                <GripVertical size={14} className="card-grip" />
-                <span className="card-name">{rule.name || 'Untitled rule'}</span>
-                {open.length > 1 && (
-                  <button
-                    className="icon-btn"
-                    title="Take this rule off the canvas"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => app.closeRule(rule.id)}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-              <RuleCard rule={rule} />
+    <NodeHighlightContext.Provider value={{ id: highlightId, set: setHighlightId }}>
+      <div className="rule-editor">
+        <div className="editor-body">
+          <div className="ec-host" ref={hostRef}>
+            <svg ref={svgRef} className="rule-svg" onPointerDown={startPan}>
+              <defs>
+                <marker
+                  id="arrow"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="8.5"
+                  markerHeight="8.5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#a8a8a8" />
+                </marker>
+                <marker
+                  id="arrow-sel"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="9"
+                  markerHeight="9"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#7b5dcd" />
+                </marker>
+              </defs>
+              <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+                {open.map((rule) => {
+                  ensureLayout(rule)
+                  // New nodes and relabels get their names as you draw.
+                  ensureNames(rule)
+                  const at = app.cardPos[rule.id] ?? { x: 0, y: 0 }
+                  const isActive = rule.id === active.id
+                  const leftovers = findLeftovers(rule)
+                  return (
+                    <g key={rule.id} transform={`translate(${at.x} ${at.y + TOP})`}>
+                      <EditorCanvas
+                        rule={rule}
+                        sel={sels[rule.id] ?? null}
+                        setSel={(s) => setSelFor(rule.id, s)}
+                        brush={brush}
+                        newEdgeDirected={newEdgeDirected}
+                        commit={commit}
+                        onDelete={() => deleteSelection(rule)}
+                        active={isActive}
+                        onGrip={(e) => startRuleMove(e, rule.id)}
+                        onPan={startPan}
+                        onClose={open.length > 1 ? () => app.closeRule(rule.id) : undefined}
+                        header={
+                          <>
+                            <RuleHeader key={rule.id} rule={rule} />
+                            <EditorToolbar
+                              rule={rule}
+                              brush={brush}
+                              setBrush={setBrush}
+                              newEdgeDirected={newEdgeDirected}
+                              setNewEdgeDirected={setNewEdgeDirected}
+                            />
+                          </>
+                        }
+                        cornerExtra={
+                          !(sels[rule.id] ?? null) &&
+                          !(isActive && ruleInspector) &&
+                          leftovers.length > 0 && (
+                            <button
+                              className="ec-add-nac"
+                              title="Parts of this rule the engine ignores"
+                              onClick={() => {
+                                app.focusRule(rule.id)
+                                setRuleInspector(true)
+                              }}
+                            >
+                              Leftovers ({leftovers.length})
+                            </button>
+                          )
+                        }
+                      />
+                    </g>
+                  )
+                })}
+              </g>
+            </svg>
+            <div className="ec-zoom">
+              <button title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
+                <Minus size={14} />
+              </button>
+              <button title="Fit every open rule in view" onClick={fit}>
+                <Maximize2 size={13} /> {Math.round(view.k * 100)}%
+              </button>
+              <button title="Zoom in" onClick={() => zoomBy(1.25)}>
+                <Plus size={14} />
+              </button>
             </div>
-          )
-        })}
+          </div>
+          {(sel || ruleInspector) && (
+            // Dock the inspector on the OPPOSITE side of the element being edited so
+            // it doesn't cover (and block clicks on) the panel you're working in.
+            <div
+              ref={inspectorRef}
+              className={'editor-inspector ' + (inspectorPos ? 'placed' : dockSide)}
+              style={{
+                ...(inspectorPos ? { left: inspectorPos.x, top: inspectorPos.y } : {}),
+                width: inspectorSize?.w ?? 'max-content',
+                height: inspectorSize?.h ?? undefined,
+                minWidth: INSPECTOR_MIN_WIDTH,
+              }}
+            >
+              <div
+                className="ei-head"
+                title="Drag to move. Double-click to dock it again and fit the content."
+                onPointerDown={startInspectorMove}
+                onDoubleClick={() => {
+                  setInspectorPos(null)
+                  setInspectorSize(null)
+                }}
+              >
+                <GripHorizontal size={14} className="ei-grip" />
+                <button
+                  className="icon-btn"
+                  title="Close (deselect)"
+                  onClick={() => {
+                    setSelFor(active.id, null)
+                    setRuleInspector(false)
+                  }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="ei-body">
+                <Inspector
+                  key={
+                    active.id +
+                    (!sel
+                      ? 'rule'
+                      : sel.kind === 'map'
+                        ? 'map-' + sel.rhsNodeId
+                        : sel.kind + '-' + sel.panel + '-' + sel.id)
+                  }
+                  rule={active}
+                  sel={sel}
+                  commit={commit}
+                  onDelete={() => deleteSelection(active)}
+                />
+              </div>
+              <div
+                className="ei-resize"
+                title="Drag to resize. Double-click the top bar to fit the content again."
+                onPointerDown={startInspectorResize}
+              />
+            </div>
+          )}
+        </div>
       </div>
-      <div className="board-zoom">
-        <button title="Zoom out" onClick={() => zoomBy(1 / 1.25)}>
-          <Minus size={14} />
-        </button>
-        <button title="Fit every open rule in view" onClick={fit}>
-          <Maximize2 size={13} /> {Math.round(view.k * 100)}%
-        </button>
-        <button title="Zoom in" onClick={() => zoomBy(1.25)}>
-          <Plus size={14} />
-        </button>
-      </div>
-    </div>
+    </NodeHighlightContext.Provider>
   )
 }
