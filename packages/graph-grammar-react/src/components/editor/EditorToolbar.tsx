@@ -17,16 +17,7 @@ export function EditorToolbar({ rule, brush, setBrush, newEdgeDirected, setNewEd
   const app = useAppEvent('settings')
   // Quick-pick chips: labels from the example graph + this rule, so new nodes
   // are stamped with real labels rather than typed by hand.
-  // every label used by any rule, not just this one (the toolbar is shared by all open rules)
-  const set = new Set(hostLabels(app))
-  for (const r of app.grammar.rules) {
-    for (const n of r.lhs.nodes) set.add(n.label)
-    for (const n of r.rhs.nodes) set.add(n.label)
-    for (const nac of r.nac ?? []) for (const n of nac.nodes) set.add(n.label)
-  }
-  set.delete('')
-  set.delete('*')
-  const fromGraph = [...set].sort((a, b) => a.localeCompare(b))
+  const fromGraph = hostLabels(app, rule)
   const labels = new Set<string>(fromGraph)
   labels.add(brush)
 

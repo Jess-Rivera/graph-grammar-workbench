@@ -14,11 +14,15 @@ export function hostLabels(app: AppState, rule?: Rule): string[] {
   const set = new Set<string>()
   for (const n of app.grammar.start.nodes) set.add(n.label)
   for (const [label, bucket] of app.engine.index.byLabel) if (bucket.size) set.add(label)
-  if (rule) {
-    for (const n of rule.lhs.nodes) set.add(n.label)
-    for (const n of rule.rhs.nodes) set.add(n.label)
+  // every rule's labels, not just the open one (the given rule is kept for older callers)
+  const rules = rule && !app.grammar.rules.includes(rule) ? [...app.grammar.rules, rule] : app.grammar.rules
+  for (const r of rules) {
+    for (const n of r.lhs.nodes) set.add(n.label)
+    for (const n of r.rhs.nodes) set.add(n.label)
+    for (const nac of r.nac ?? []) for (const n of nac.nodes) set.add(n.label)
   }
   set.delete('')
+  set.delete('*')
   return [...set].sort((a, b) => a.localeCompare(b))
 }
 

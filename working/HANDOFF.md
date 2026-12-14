@@ -37,19 +37,18 @@ Open issues (told to Jess):
 4. Dead ends with purpose (reward/rest), deeper first.
 5. Room size / `maxDoors`.
 
-## Session 7: built, not yet seen by Jess on screen
+## Session 7: built, none seen by Jess on screen yet
 
-- **Route first layout** (Engine dropdown): Path top, nPath bottom. Loops are nested U shapes, interleaved ones split in/out; dead ends 4+ nodes outside (`LONG_MIN`). `crossings.ts` swaps: 2.84 to 0.53 crossings per map (300 seeds).
+- **Route first layout** (Engine dropdown): Path top, nPath bottom. Loops are nested U shapes; `crossings.ts` swaps (2.84 to 0.53 crossings per map).
 - **HSV + hex picker** (`ColorPicker.tsx`): legend, both node inspectors, rule colour. Per label (`labelColors`).
-- **Rule folders**: `Grammar.folders` paths, `rule.group` = folder path, `folders.ts`; drag onto a folder; no folder reorder.
-- **Compact rule header** (CSS only). **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
+- **Rule folders**: `Grammar.folders` paths, `rule.group` = folder path, `folders.ts`; no folder reorder.
+- **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
 - **Linked rules**: `Rule.link` number, `links.ts`, roman numeral chip in `RuleRow`, `LinkMenu.tsx` on the title bar.
 
 ## Multi-rule canvas: built, not yet seen by Jess on screen
 
-- One SVG canvas (`RuleEditor.tsx`: pan, wheel zoom, Fit), laid out like the wireframe: one toolbar strip on top, and each open rule is objects on the canvas (`EditorCanvas.tsx` draws one rule as a group): `:: name` bar, params box (`RuleTitle` / `RuleParams`), panels, text boxes. Selection per rule; one floating inspector. `HEADER_H` 112 is a guess.
-- State: `app.openRules`, `selectRule` (plain click, replaces), `openRule` / `closeRule` (Ctrl+click toggles), `focusRule`, `openLinked`. Card positions (`app.cardPos`) are in memory only.
-- The `Linked` button opens the whole set; the rule list marks open rules.
+- One SVG canvas (`RuleEditor.tsx`: pan, wheel zoom, Fit), laid out like the wireframe: one toolbar strip on top, and each open rule is objects on the canvas (`EditorCanvas.tsx` draws one rule as a group): `:: name` bar, params box (`RuleTitle` / `RuleParams`), panels, text boxes. Panels no longer move; header spans LHS to RHS. One floating inspector. `HEADER_H` 112 is a guess. Node chips and inspector labels list every rule's labels.
+- State: `app.openRules`, `selectRule` (plain click, replaces), `openRule` / `closeRule` (Ctrl+click toggles), `focusRule`, `openLinked`. Card positions (`app.cardPos`) are in memory only. `Linked` opens the whole set.
 - Not done: collapsible list, saved card layout, weighted RHS outcomes (only if links fall short).
 
 ## Next
@@ -75,5 +74,5 @@ Open issues (told to Jess):
 
 ## Open
 
-- No feedback yet on even spacing, route colours, the readout, or any session 7 UI.
+- No feedback yet on any session 7 UI.
 - Globals chip ignores text boxes (`textGlobals` ready). Phase 2 (danger, door sides, minimap) not started.

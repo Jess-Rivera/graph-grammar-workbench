@@ -692,36 +692,6 @@ export function EditorCanvas({
   return (
     <g className={'rule-sheet' + (active ? ' active' : '')}>
       {/* the bar and the title / toolbar sit above the panels, as part of the rule */}
-      <foreignObject x={headX} y={-HEADER_H - BAR_H - 2} width={headW} height={BAR_H} style={{ overflow: 'visible' }}>
-        <div className="sheet-bar" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <span
-            className="card-grip"
-            title="Drag to move this rule"
-            onPointerDown={(e) => {
-              e.stopPropagation()
-              onGrip(e)
-            }}
-          >
-            <GripVertical size={16} />
-          </span>
-          <span className="card-name">{title}</span>
-          <span className="sheet-bar-actions" onPointerDown={(ev) => ev.stopPropagation()}>
-            <button
-              className="ec-add-nac"
-              title="Add a NAC , a forbidden pattern that blocks the rule when present"
-              onClick={addNac}
-            >
-              + NAC
-            </button>
-            {cornerExtra}
-            {onClose && (
-              <button className="icon-btn" title="Take this rule off the canvas" onClick={onClose}>
-                <X size={14} />
-              </button>
-            )}
-          </span>
-        </div>
-      </foreignObject>
       <foreignObject x={headX} y={8 - HEADER_H} width={headW} height={HEADER_H} style={{ overflow: 'visible' }}>
         <div
           className="sheet-header"
@@ -1010,6 +980,37 @@ export function EditorCanvas({
           )
         })}
       </g>
+      {/* drawn last so its pop-ups (Linked, colour) sit above the panels */}
+      <foreignObject x={headX} y={-HEADER_H - BAR_H - 2} width={headW} height={BAR_H} style={{ overflow: 'visible' }}>
+        <div className="sheet-bar" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <span
+            className="card-grip"
+            title="Drag to move this rule"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              onGrip(e)
+            }}
+          >
+            <GripVertical size={16} />
+          </span>
+          <span className="card-name">{title}</span>
+          <span className="sheet-bar-actions" onPointerDown={(ev) => ev.stopPropagation()}>
+            <button
+              className="ec-add-nac"
+              title="Add a NAC , a forbidden pattern that blocks the rule when present"
+              onClick={addNac}
+            >
+              + NAC
+            </button>
+            {cornerExtra}
+            {onClose && (
+              <button className="icon-btn" title="Take this rule off the canvas" onClick={onClose}>
+                <X size={14} />
+              </button>
+            )}
+          </span>
+        </div>
+      </foreignObject>
     </g>
   )
 }
