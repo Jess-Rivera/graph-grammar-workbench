@@ -45,13 +45,17 @@ Open issues (told to Jess):
 - **Compact rule header** (CSS only). **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
 - **Linked rules**: `Rule.link` number, `links.ts`, roman numeral chip in `RuleRow`, `LinkMenu.tsx` on the title bar. The menu jumps between linked rules; it cannot open them together until the canvas exists.
 
-## Next: multi-rule canvas (Jess's plan)
+## Multi-rule canvas: built, not yet seen by Jess on screen
 
-- Wireframe `Downloads/graph-grammar-workbench-idea.excalidraw`: infinite canvas, several rule cards at once (header, LHS, RHS+, code blocks), collapsible rule list. Today `selectRule(id)` shows one rule (`RuleEditor.tsx`, `EditorCanvas.tsx` 1,122 lines, `panelPos` per rule).
-- Then make `Linked` open the whole set; Ctrl+click in the list adds a rule to the canvas, plain click replaces.
-- Later, only if links are not enough: weighted RHS outcomes (wireframe frames 2, 3).
-- Offered: `chance(p)`, `a ? b : c`, `count("Label")`, `mod`; `if/else` in `on:` (props/globals only).
-- Ask Jess: does testR Branch dies lack `!branch1.hadChild` on purpose?
+- is now the board (pan by dragging empty space, wheel zooms, Fit button). Each open rule is a (the old single-rule editor, own selection and inspector), moved by its grip bar, resizable by its corner.
+- State: , (plain click, replaces), / (Ctrl+click toggles), , . Card positions live in memory only.
+- button opens the whole set; the list marks open rules.
+- Not done: collapsible rule list (it is resizable only), saving card layout, weighted RHS outcomes (wireframe frames 2, 3, only if links are not enough).
+
+## Next
+
+- Offered: , , , ; in (props/globals only).
+- Ask Jess: does testR Branch dies lack on purpose?
 
 ## Traps
 

@@ -29,6 +29,7 @@ export function RuleRow({
   count,
   cap,
   active,
+  open,
   blocked,
   dnd,
 }: {
@@ -36,6 +37,8 @@ export function RuleRow({
   count: number
   cap: number
   active: boolean
+  /** On the canvas, though not the active card. */
+  open?: boolean
   blocked?: boolean
   dnd?: RuleDnd
 }) {
@@ -55,9 +58,19 @@ export function RuleRow({
   return (
     <div
       className={
-        'rule-row' + (active ? ' active' : '') + (dnd?.dragging ? ' dragging' : '') + (dnd?.over ? ' drag-over' : '')
+        'rule-row' +
+        (active ? ' active' : '') +
+        (open && !active ? ' open' : '') +
+        (dnd?.dragging ? ' dragging' : '') +
+        (dnd?.over ? ' drag-over' : '')
       }
-      onClick={() => app.selectRule(rule.id)}
+      onClick={(e) => {
+        // Ctrl+click adds the rule to the canvas (or takes it off again)
+        if (!(e.ctrlKey || e.metaKey)) return app.selectRule(rule.id)
+        if (app.openRules.some((r) => r.id === rule.id)) {
+          if (app.openRules.length > 1) app.closeRule(rule.id)
+        } else app.openRule(rule.id)
+      }}
       draggable={!!dnd}
       onDragStart={
         dnd

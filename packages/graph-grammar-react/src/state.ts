@@ -1,5 +1,5 @@
 import { addFolder, deleteFolder, moveFolder, moveRuleTo, renameFolder } from './folders.ts'
-import { linkRules, unlinkRule } from './links.ts'
+import { linkRules, unlinkRule, linkedWith } from './links.ts'
 import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
 import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
@@ -142,6 +142,10 @@ export class AppState {
   grammar: Grammar
   engine: Engine
   activeRuleId: string | null = null
+  /** Rules shown as cards on the editor canvas (the active one is always among them). */
+  openRuleIds: string[] = []
+  /** Where each open card sits on the canvas; in memory only. */
+  cardPos: Record<string, { x: number; y: number }> = {}
   running = false
   speed = 6 // steps per second when playing
   /** highlight info from the last applied rewrite, for the graph view. */
@@ -640,9 +644,49 @@ export class AppState {
     return this.grammar.rules.find((r) => r.id === this.activeRuleId) ?? null
   }
 
+  /** The rules on the canvas, in the order they were opened. */
+  get openRules(): Rule[] {
+    const ids = this.openRuleIds.filter((id) => this.grammar.rules.some((r) => r.id === id))
+    if (this.activeRuleId && !ids.includes(this.activeRuleId)) ids.push(this.activeRuleId)
+    return ids.map((id) => this.grammar.rules.find((r) => r.id === id)!)
+  }
+
+  /** Show just this rule on the canvas. */
   selectRule(id: string | null) {
     this.activeRuleId = id
+    this.openRuleIds = id ? [id] : []
     this.emit('selectRule')
+  }
+
+  /** Make an open card the active one without changing what is open. */
+  focusRule(id: string) {
+    if (this.activeRuleId === id) return
+    this.activeRuleId = id
+    this.emit('selectRule')
+  }
+
+  /** Add rules to the canvas, keeping what is already open. The first becomes active. */
+  openRule(...ids: string[]) {
+    const open = this.openRules.map((r) => r.id)
+    for (const id of ids) if (!open.includes(id)) open.push(id)
+    this.openRuleIds = open
+    if (ids.length) this.activeRuleId = ids[0]
+    this.emit('selectRule')
+  }
+
+  /** Take a rule off the canvas. */
+  closeRule(id: string) {
+    const open = this.openRules.map((r) => r.id).filter((x) => x !== id)
+    this.openRuleIds = open
+    if (this.activeRuleId === id) this.activeRuleId = open[open.length - 1] ?? null
+    this.emit('selectRule')
+  }
+
+  /** Put a rule and everything linked with it on the canvas. */
+  openLinked(id: string) {
+    const rule = this.grammar.rules.find((r) => r.id === id)
+    if (!rule) return
+    this.openRule(id, ...linkedWith(this.grammar, rule).map((r) => r.id))
   }
 
   addRule(r: Rule) {

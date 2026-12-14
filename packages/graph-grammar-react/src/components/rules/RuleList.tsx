@@ -75,6 +75,7 @@ export function RuleList() {
         cap={CAP}
         blocked={count > 0 && app.engine.isBlockedByNodeCap(r)}
         active={r.id === app.activeRuleId}
+        open={app.openRuleIds.includes(r.id)}
         dnd={{
           dragging: dragRule === r.id,
           over: overRule === r.id,

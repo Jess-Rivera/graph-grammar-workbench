@@ -45,7 +45,11 @@ export function LinkMenu({ rule }: { rule: Rule }) {
             ? `Linked with ${others.map((r) => r.name).join(', ')}`
             : 'Link this rule to the other options of its decision'
         }
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // a linked rule puts its whole decision set on the canvas
+          if (rule.link !== undefined) app.openLinked(rule.id)
+          setOpen(!open)
+        }}
       >
         <Link2 size={12} /> {rule.link !== undefined ? `Linked ${toRoman(rule.link)}` : 'Link…'}
       </button>
@@ -60,7 +64,7 @@ export function LinkMenu({ rule }: { rule: Rule }) {
                   className="link-item"
                   onClick={() => {
                     setOpen(false)
-                    app.selectRule(r.id)
+                    app.openRule(r.id)
                   }}
                 >
                   <span className="rule-swatch" style={{ background: r.color || '#7b5dcd' }} />

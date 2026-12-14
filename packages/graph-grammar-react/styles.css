@@ -2805,7 +2805,7 @@
   border-radius: 6px;
 }
 .gg-root .loose-rules.drag-over {
-  outline: 1px dashed var(--accent, #7b5dcd);
+  outline: 1px dashed var(--accent);
 }
 .gg-root .loose-head {
   padding: 6px 8px 2px;
@@ -2851,7 +2851,7 @@
   white-space: nowrap;
 }
 .gg-root .link-btn.on {
-  border-color: var(--accent, #7b5dcd);
+  border-color: var(--accent);
 }
 .gg-root .link-pop {
   position: absolute;
@@ -2904,4 +2904,77 @@
 .gg-root .link-leave {
   margin-top: 2px;
   color: var(--text-dim);
+}
+
+/* ------------------------------------------------- multi-rule canvas (board) */
+.gg-root .rule-board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.05) 1px, transparent 0) 0 0 / 26px 26px,
+    var(--bg);
+}
+.gg-root .rule-board-surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.gg-root .rule-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  resize: both;
+  cursor: auto;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  border-top: 3px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.gg-root .rule-card.active {
+  border-color: var(--accent);
+}
+.gg-root .card-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gg-root .card-bar:active {
+  cursor: grabbing;
+}
+.gg-root .card-grip {
+  color: var(--text-faint);
+}
+.gg-root .card-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-dim, var(--text));
+}
+.gg-root .board-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+}
+.gg-root .rule-row.open {
+  box-shadow: inset 3px 0 0 var(--border-2);
 }
