@@ -1,3 +1,4 @@
+import { addFolder, deleteFolder, moveFolder, moveRuleTo, renameFolder } from './folders.ts'
 import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
 import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
@@ -720,6 +721,49 @@ export class AppState {
     this.grammar.rules = want.flatMap((k) => buckets.get(k)!)
     this.emit('rules')
     this.commit('Reorder rule groups')
+  }
+
+  // ---- rule-list folders (see folders.ts) ----
+
+  /** Make a folder inside `parent` ('' = top level); returns its path. */
+  addFolder(parent: string, name: string): string | null {
+    const path = addFolder(this.grammar, parent, name)
+    if (path) {
+      this.emit('rules')
+      this.commit('New folder')
+    }
+    return path
+  }
+
+  renameFolder(path: string, name: string): string | null {
+    const to = renameFolder(this.grammar, path, name)
+    if (to) {
+      this.emit('rules')
+      this.commit('Rename folder')
+    }
+    return to
+  }
+
+  /** Nest a folder (with everything in it) inside `parent` ('' = top level). */
+  moveFolder(path: string, parent: string): string | null {
+    const to = moveFolder(this.grammar, path, parent)
+    if (to) {
+      this.emit('rules')
+      this.commit('Move folder')
+    }
+    return to
+  }
+
+  deleteFolder(path: string) {
+    deleteFolder(this.grammar, path)
+    this.emit('rules')
+    this.commit('Delete folder')
+  }
+
+  moveRuleToFolder(ruleId: string, path: string) {
+    if (!moveRuleTo(this.grammar, ruleId, path)) return
+    this.emit('rules')
+    this.commit('Move rule to folder')
   }
 
   // ---- grammar globals ----

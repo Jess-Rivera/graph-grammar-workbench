@@ -367,6 +367,12 @@ export interface Grammar {
   start: Graph
   /** Grammar globals (see GlobalVar). Absent in grammars that use none. */
   globals?: GlobalVar[]
+  /**
+   * Rule-list folders, as paths (`Branches/Grow` is the folder Grow inside
+   * Branches), in the order the list shows them. Holds folders that have no rule
+   * yet; a rule's `group` is the path of the folder it sits in. Editor only.
+   */
+  folders?: string[]
 }
 
 // ---------------------------------------------------------------------------

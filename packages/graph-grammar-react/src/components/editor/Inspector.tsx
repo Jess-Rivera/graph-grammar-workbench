@@ -17,7 +17,9 @@ import type { PatternGraph } from 'graph-grammar'
 /** Anything carrying a `setProps` map , an RHS node or an RHS edge. The
  *  property editor below works against this shape, so it serves both. */
 type PropTarget = { setProps?: Record<string, PropExpr> }
-import { useApp } from '../../AppContext.tsx'
+import { useAppEvent } from '../../AppContext.tsx'
+import { ColorPicker } from '../ColorPicker.tsx'
+import { labelColor } from '../../colors.ts'
 import { ComboBox } from '../ComboBox.tsx'
 import { NodePicker } from './NodePicker.tsx'
 import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
@@ -156,7 +158,7 @@ function NodeInspector({
   commit: () => void
   onDelete: () => void
 }) {
-  const app = useApp()
+  const app = useAppEvent('settings')
   const node = nodesOf(rule, panel).find((n) => n.id === id)
   if (!node) return null
   // Offer labels drawn from the example graph (and "*" for a pattern wildcard) so
@@ -177,6 +179,21 @@ function NodeInspector({
           }}
         />
       </Field>
+      {node.label && node.label !== '*' && (
+        <div className="field inline ni-colour">
+          <span className="field-label">Colour</span>
+          <ColorPicker
+            className="ni-swatch"
+            value={labelColor(node.label, app.settings.labelColors)}
+            title={`Colour of every “${node.label}” node (HSV or hex)`}
+            onChange={(hex) => {
+              app.setSettings({ labelColors: { ...app.settings.labelColors, [node.label]: hex } })
+              commit() // redraw the rule canvas with the new colour
+            }}
+          />
+          <code className="ni-hex">{labelColor(node.label, app.settings.labelColors)}</code>
+        </div>
+      )}
       {isPattern(panel) ? (
         <>
           <NameField rule={rule} node={node as PatternNode} commit={commit} />

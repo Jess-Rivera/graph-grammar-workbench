@@ -4,6 +4,7 @@ import type { Rule } from 'graph-grammar'
 import { isExprRef, isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
+import { ColorPicker } from '../ColorPicker.tsx'
 import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
 import { ExprReachContext } from './exprCheck.ts'
 
@@ -35,6 +36,7 @@ export function RuleHeader({ rule }: { rule: Rule }) {
   // re-render this header). Keyed by rule id at the call site, so it resets
   // when a different rule is opened.
   const [group, setGroup] = useState(rule.group ?? '')
+  const [color, setColor] = useState(rule.color ?? '#7b5dcd')
   // Same for the cap: it can switch between a number box and a global tag.
   const [maxApps, setMaxApps] = useState(rule.maxApplications)
   // Folded down to the name row; the choice sticks across rules and sessions.
@@ -63,13 +65,13 @@ export function RuleHeader({ rule }: { rule: Rule }) {
             touch()
           }}
         />
-        <input
-          type="color"
+        <ColorPicker
           className="rh-color"
-          defaultValue={rule.color ?? '#7b5dcd'}
+          value={color}
           title="Rule colour"
-          onChange={(e) => {
-            rule.color = e.target.value
+          onChange={(hex) => {
+            rule.color = hex
+            setColor(hex)
             touch()
           }}
         />
@@ -78,7 +80,7 @@ export function RuleHeader({ rule }: { rule: Rule }) {
         <>
           <textarea
             className="rule-desc-input"
-            rows={2}
+            rows={1}
             defaultValue={rule.description ?? ''}
             placeholder="Description , what does this rule do?"
             onChange={(e) => {
@@ -94,7 +96,7 @@ export function RuleHeader({ rule }: { rule: Rule }) {
               allowEmpty
               emptyLabel="(no group)"
               createLabel="Create new group…"
-              placeholder="New group name…"
+              placeholder="New group (Branches/Grow for a sub-folder)…"
               onChange={(v) => {
                 setGroup(v)
                 rule.group = v || undefined

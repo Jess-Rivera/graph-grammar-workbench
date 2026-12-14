@@ -249,6 +249,7 @@ export const GrammarSchema = z.object({
   config: GrammarConfigSchema,
   start: GraphSchema,
   globals: z.array(GlobalVarSchema).optional(),
+  folders: z.array(z.string()).optional(),
 })
 
 // ----------------------------------------------------------------------------

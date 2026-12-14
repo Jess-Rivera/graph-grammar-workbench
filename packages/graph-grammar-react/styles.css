@@ -695,6 +695,8 @@
 /* an editable colour swatch: the dot hosts an invisible colour input on top, so
    clicking it opens the native picker for that label. */
 .gg-root .legend-swatch {
+  padding: 0;
+  border: 0;
   position: relative;
   width: 11px;
   height: 11px;
@@ -1562,8 +1564,8 @@
 .gg-root .rule-header {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-1);
 }
@@ -1573,14 +1575,17 @@
   align-items: center;
 }
 .gg-root .rule-name-input {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
+  padding: 3px 7px;
   background: var(--bg-2);
 }
 .gg-root .rh-color {
-  width: 34px;
-  min-width: 34px;
-  height: 30px;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  width: 28px;
+  min-width: 28px;
+  height: 24px;
   padding: 2px;
   background: var(--bg-2);
   cursor: pointer;
@@ -1588,18 +1593,20 @@
 }
 .gg-root .rule-desc-input {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
   resize: vertical;
-  min-height: 34px;
+  min-height: 24px;
+  padding: 3px 7px;
 }
 .gg-root .rule-group-input {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
   background: var(--bg-2);
 }
 .gg-root .rh-group {
-  gap: 8px;
+  gap: 6px;
+  margin: 0;
 }
 .gg-root .rh-group .field-label {
   flex: none;
@@ -1610,25 +1617,25 @@
 }
 .gg-root .rh-params {
   display: flex;
-  gap: 8px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .gg-root .rh-param {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   flex: 1;
-  min-width: 64px;
+  min-width: 52px;
 }
 .gg-root .rh-param > span {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .gg-root .rh-param input {
-  padding: 4px 6px;
-  font-size: 12px;
+  padding: 2px 5px;
+  font-size: 11px;
 }
 .gg-root .editor-toolbar {
   display: flex;
@@ -2676,4 +2683,134 @@
 }
 .gg-root .panel-handle:hover .panel-grip {
   opacity: 1;
+}
+
+/* HSV colour picker (ColorPicker.tsx): a popover with a saturation / brightness
+   square, a hue bar and a hex box. */
+.gg-root .color-pop {
+  position: fixed;
+  z-index: 1000;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.gg-root .cp-sv {
+  position: relative;
+  height: 120px;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.gg-root .cp-sv::before,
+.gg-root .cp-sv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.gg-root .cp-sv::before {
+  background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+}
+.gg-root .cp-sv::after {
+  background: linear-gradient(to top, #000, rgba(0, 0, 0, 0));
+}
+.gg-root .cp-hue {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.gg-root .cp-thumb {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.gg-root .cp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .cp-chip {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.gg-root .cp-hex {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  text-transform: lowercase;
+}
+
+/* colour row in the node inspector */
+.gg-root .ni-colour {
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .ni-swatch {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-2);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.gg-root .ni-hex {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* sub-folders in the rule list */
+.gg-root .folder-kids {
+  margin-left: 10px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+
+/* rule-list folders: inline rename, per-folder buttons, the "Ungrouped" drop area */
+.gg-root .folder-name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  font: inherit;
+}
+.gg-root .folder-act {
+  padding: 1px;
+  opacity: 0.45;
+}
+.gg-root .folder-act:hover {
+  opacity: 1;
+}
+.gg-root .folder-empty {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.gg-root .loose-rules {
+  min-height: 12px;
+  border-radius: 6px;
+}
+.gg-root .loose-rules.drag-over {
+  outline: 1px dashed var(--accent, #7b5dcd);
+}
+.gg-root .loose-head {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
 }
