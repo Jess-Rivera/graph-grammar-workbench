@@ -18,6 +18,7 @@ import {
   type LayoutNode,
 } from './layout/index.ts'
 import { defaultSettings, type WorkbenchSettings } from './settings.ts'
+import { shortestRoute, nodesLabelled, type Route } from './routes.ts'
 
 // ============================================================================
 // GraphRenderer — the imperative heart of the host-graph view. This is the one
@@ -86,7 +87,21 @@ export interface RendererHandlers {
   onSelectEdge: (edge: GEdge | null) => void
   onContextMenu: (p: ContextPayload) => void
   onModeChange: (mode: GraphMode) => void
+  /** Fires when either highlighted route changes (see GraphRoutes). */
+  onRoutes?: (r: GraphRoutes) => void
 }
+
+/** The two routes the graph view can highlight. `measure` is the shortest route
+ *  between exactly two selected nodes (undefined while the selection is not two
+ *  nodes, null when they are not connected). `gym` is Start to Gym while the
+ *  toggle is on (undefined when off, null when either end is missing or cut off). */
+export interface GraphRoutes {
+  measure: Route | null | undefined
+  gym: Route | null | undefined
+}
+
+const ROUTE_GYM = '#38bdf8'
+const ROUTE_MEASURE = '#f472b6'
 
 export class GraphRenderer {
   private ctx: CanvasRenderingContext2D
@@ -142,6 +157,11 @@ export class GraphRenderer {
    *  causes a substantial layout shift unless nodes are actually added/removed. */
   private reheatOnEdgeChange = true
   private highlightTTL = 0
+  private showRoute = false
+  private evenSpacing = false
+  private routes: GraphRoutes = { measure: undefined, gym: undefined }
+  private routeEdges = new Map<string, string>()
+  private routeNodes = new Map<string, string>()
   private matchedNodes = new Set<string>()
   private fitAfterSettle = false
   /** While true, re-fit on every layout tick (not just at the end) so the view
@@ -207,6 +227,7 @@ export class GraphRenderer {
     this.bindEvents()
 
     this.layout = createLayout(this.layoutKind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
+    this.layout.setEvenSpacing?.(this.evenSpacing)
 
     this.unsubs.push(this.app.on('graph', () => this.syncFromEngine(true)))
     this.unsubs.push(this.app.on('grammar', () => this.syncFromEngine(true)))
@@ -262,6 +283,7 @@ export class GraphRenderer {
     this.layout.destroy()
     this.layoutKind = kind
     this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
+    this.layout.setEvenSpacing?.(this.evenSpacing)
     this.layout.setGraph(this.nodes, this.links)
     this.fitAfterSettle = true // re-frame once the new layout settles
     this.layout.run(true)
@@ -294,6 +316,15 @@ export class GraphRenderer {
     if (!sameLabelList(prev.hiddenNodes, s.hiddenNodes)) this.setHiddenNodeLabels(s.hiddenNodes)
     if (!sameLabelList(prev.hiddenEdges, s.hiddenEdges)) this.setHiddenEdgeLabels(s.hiddenEdges)
     if (s.respread !== prev.respread) this.setRespread(s.respread)
+    if (s.evenSpacing !== this.evenSpacing) {
+      this.evenSpacing = s.evenSpacing
+      this.layout.setEvenSpacing?.(s.evenSpacing)
+    }
+    if (s.showRoute !== this.showRoute) {
+      this.showRoute = s.showRoute
+      this.updateRoutes()
+      this.requestDraw()
+    }
     const f = s.force
     const pf = prev.force
     if (
@@ -619,6 +650,7 @@ export class GraphRenderer {
     // (same nodes, same edges) still don't re-lay-out the whole graph.
     if (reheat && structural) this.layout.run(true)
     if (this.app.lastHighlight) this.highlightTTL = 60
+    this.updateRoutes()
     this.updateMatchPreview()
     this.requestDraw()
   }
@@ -904,7 +936,40 @@ export class GraphRenderer {
     this.selectedId = one
     this.handlers.onSelect(one ? (this.app.engine.index.nodes.get(one) ?? null) : null)
     this.handlers.onSelectEdge(null)
+    this.updateRoutes()
     this.requestDraw()
+  }
+
+  /** Recompute the measured route (exactly two nodes selected) and the Start to
+   *  Gym route (toggle on), then tell React. Cheap: one breadth-first search each. */
+  private updateRoutes() {
+    const g = this.app.engine.graph
+    const idx = this.app.engine.index
+    const sel = [...this.selectedIds].filter((id) => idx.nodes.has(id))
+    const measure = sel.length === 2 ? shortestRoute(g, [sel[0]], [sel[1]]) : undefined
+    let gym: Route | null | undefined
+    if (this.showRoute) {
+      const starts = nodesLabelled(g, 'Start')
+      const gyms = nodesLabelled(g, 'Gym')
+      gym = starts.length && gyms.length ? shortestRoute(g, starts, gyms) : null
+    }
+    this.routes = { measure, gym }
+    // Measure drawn over Gym where they share a link or node.
+    this.routeEdges = new Map()
+    this.routeNodes = new Map()
+    for (const [r, color] of [
+      [gym, ROUTE_GYM],
+      [measure, ROUTE_MEASURE],
+    ] as const) {
+      if (!r) continue
+      for (const id of r.edges) this.routeEdges.set(id, color)
+      for (const id of r.nodes) this.routeNodes.set(id, color)
+    }
+    this.handlers.onRoutes?.(this.routes)
+  }
+
+  getRoutes(): GraphRoutes {
+    return this.routes
   }
 
   /** Select a single node (or clear). */
@@ -1256,8 +1321,9 @@ export class GraphRenderer {
       ctx.globalAlpha = anyDimmed && (this.dimmedIds.has(l.source.id) || this.dimmedIds.has(l.target.id)) ? DIM_EDGE : 1
       const created = highlightOn && hl!.created.has(l.edge.id)
       const sel = l.edge.id === this.selectedEdgeId
-      ctx.strokeStyle = sel ? '#7b5dcd' : created ? '#4beb8f' : 'rgba(150,160,175,0.55)'
-      ctx.lineWidth = (sel ? 3 : created ? 2.4 : 1.2) / this.transform.k
+      const route = this.routeEdges.get(l.edge.id)
+      ctx.strokeStyle = sel ? '#7b5dcd' : (route ?? (created ? '#4beb8f' : 'rgba(150,160,175,0.55)'))
+      ctx.lineWidth = (sel ? 3 : route ? 4 : created ? 2.4 : 1.2) / this.transform.k
       const gm = this.edgeGeom(l)
       ctx.beginPath()
       ctx.moveTo(gm.ax, gm.ay)
@@ -1328,8 +1394,9 @@ export class GraphRenderer {
       this.traceBody(ctx, st, x, y, body, 0)
       ctx.fillStyle = st.fill
       ctx.fill()
-      ctx.lineWidth = (selected ? 3 : created ? 3 : (st.strokeWidth ?? 1.5)) / k
-      ctx.strokeStyle = selected ? '#ffffff' : created ? '#4beb8f' : st.stroke
+      const onRoute = this.routeNodes.get(n.id)
+      ctx.lineWidth = (selected || onRoute ? 3 : created ? 3 : (st.strokeWidth ?? 1.5)) / k
+      ctx.strokeStyle = selected ? '#ffffff' : (onRoute ?? (created ? '#4beb8f' : st.stroke))
       ctx.stroke()
 
       // glyph (takes precedence) or label text

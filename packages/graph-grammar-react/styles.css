@@ -1393,6 +1393,50 @@
   align-items: flex-end;
 }
 
+/* route readout, bottom-left: Start to Gym and the two selected nodes */
+.gg-root .graph-routes {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--bg-1) 86%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.gg-root .gr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .gr-swatch {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+.gg-root .gr-swatch.gym {
+  background: #38bdf8;
+}
+.gg-root .gr-swatch.measure {
+  background: #f472b6;
+}
+.gg-root .gr-name {
+  color: var(--text-dim);
+}
+.gg-root .gr-val {
+  margin-left: auto;
+  padding-left: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* shorthand cheat-sheet, bottom-right */
 .gg-root .graph-shortcuts {
   position: absolute;

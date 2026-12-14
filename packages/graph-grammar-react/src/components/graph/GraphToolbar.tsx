@@ -26,6 +26,11 @@ interface Props {
   setHiddenEdges: (next: Set<string>) => void
   respread: boolean
   setRespread: (v: boolean) => void
+  showRoute: boolean
+  setShowRoute: (v: boolean) => void
+  evenSpacing: boolean
+  setEvenSpacing: (v: boolean) => void
+  isForce: boolean
 }
 
 /** Floating toolbar over the host-graph canvas. Layout engine, Fit, and Re-run
@@ -72,6 +77,26 @@ export function GraphToolbar(p: Props) {
       >
         <input type="checkbox" checked={p.reflow} onChange={(e) => p.setReflow(e.target.checked)} />
         reflow
+      </label>
+      <label className="tb-check" title="Highlight the shortest route from Start to Gym and show its step count">
+        <input type="checkbox" checked={p.showRoute} onChange={(e) => p.setShowRoute(e.target.checked)} />
+        Start to Gym
+      </label>
+      <label
+        className="tb-check"
+        title={
+          p.isForce
+            ? 'Space nodes by how many steps apart they are, so long corridors stretch out evenly (Force layout)'
+            : 'Even spacing applies to the Force layout'
+        }
+      >
+        <input
+          type="checkbox"
+          checked={p.evenSpacing}
+          disabled={!p.isForce}
+          onChange={(e) => p.setEvenSpacing(e.target.checked)}
+        />
+        even spacing
       </label>
     </div>
   )

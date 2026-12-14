@@ -33,29 +33,31 @@ export function GraphNodeInspector({ node, renderer, onClose }: Props) {
         />
       </label>
       <div className="ni-props">
-        {Object.entries(node.props).map(([k, v]) => (
-          <div className="pred-row" key={k}>
-            <span className="prop-key">{k}</span>
-            <input
-              className="pred-val"
-              defaultValue={String(v ?? '')}
-              onChange={(e) => {
-                node.props[k] = coerce(e.target.value)
-                renderer.notifyPropsChanged()
-              }}
-            />
-            <button
-              className="icon-btn"
-              onClick={() => {
-                delete node.props[k]
-                renderer.notifyPropsChanged()
-                bump((x) => x + 1)
-              }}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ))}
+        {Object.entries(node.props)
+          .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+          .map(([k, v]) => (
+            <div className="pred-row" key={k}>
+              <span className="prop-key">{k}</span>
+              <input
+                className="pred-val"
+                defaultValue={String(v ?? '')}
+                onChange={(e) => {
+                  node.props[k] = coerce(e.target.value)
+                  renderer.notifyPropsChanged()
+                }}
+              />
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  delete node.props[k]
+                  renderer.notifyPropsChanged()
+                  bump((x) => x + 1)
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
         <div className="pred-row">
           <input className="pred-key" placeholder="key" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
           <input className="pred-val" placeholder="value" value={newVal} onChange={(e) => setNewVal(e.target.value)} />

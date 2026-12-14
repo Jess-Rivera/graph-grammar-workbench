@@ -104,6 +104,8 @@ export interface GraphLayout {
   getForceParams?(): ForceParams
   /** Set the per-label pulls. Only the force layout implements this. */
   setLabelPulls?(pulls: LabelPulls): void
+  /** Space nodes by how many steps apart they are. Only the force layout implements this. */
+  setEvenSpacing?(on: boolean): void
   // --- drag: force pins via fx/fy; static layouts just move the node ---
   dragStart(n: LayoutNode): void
   dragMove(n: LayoutNode, x: number, y: number): void

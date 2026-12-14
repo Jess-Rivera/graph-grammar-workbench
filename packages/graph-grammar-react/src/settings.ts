@@ -26,6 +26,10 @@ export interface WorkbenchSettings {
   reflow: boolean
   /** Drop hidden nodes/edges from the layout so the rest re-spreads. */
   respread: boolean
+  /** Highlight the shortest route from Start to Gym, with its step count. */
+  showRoute: boolean
+  /** Force layout: hold every pair of nodes at (steps apart) x link distance. */
+  evenSpacing: boolean
   /**
    * Node / edge labels switched off in the display filter — the same set the
    * filter popover and the legend chips toggle. Stored as label-name arrays so
@@ -71,6 +75,8 @@ export function defaultSettings(): WorkbenchSettings {
     preview: true,
     reflow: true,
     respread: false,
+    showRoute: false,
+    evenSpacing: false,
     hiddenNodes: [],
     hiddenEdges: [],
     labelColors: {},
@@ -140,6 +146,8 @@ export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
     preview: !!s.preview,
     reflow: !!s.reflow,
     respread: !!s.respread,
+    showRoute: !!s.showRoute,
+    evenSpacing: !!s.evenSpacing,
     hiddenNodes: sanitizeLabelList(s.hiddenNodes),
     hiddenEdges: sanitizeLabelList(s.hiddenEdges),
     labelColors: sanitizeLabelColors(s.labelColors),

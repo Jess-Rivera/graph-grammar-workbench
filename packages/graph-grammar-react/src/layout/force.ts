@@ -16,6 +16,11 @@ import {
 // dragging by pinning a node's fx/fy.
 // ============================================================================
 
+/** Even spacing is all-pairs, so it switches itself off past this size. */
+const EVEN_MAX_NODES = 700
+/** Overall pull of the even-spacing springs (the link force uses 0.5). */
+const EVEN_STRENGTH = 0.6
+
 export class ForceLayout implements GraphLayout {
   readonly kind = 'force' as const
   readonly interactive = true
@@ -57,10 +62,80 @@ export class ForceLayout implements GraphLayout {
         d3.forceY<LayoutNode>(0).strength((n) => (this.pullsY(n) ? 0 : 0.03)),
       )
       .force('pull', (alpha: number) => this.applyPull(alpha))
+      .force('even', (alpha: number) => this.applyEven(alpha))
       .alphaDecay(0.025)
       .on('tick', () => this.h.onTick())
       .on('end', () => this.h.onEnd())
     this.sim.stop()
+  }
+
+  /** Even spacing: when on, every pair of connected nodes is pulled toward a
+   *  screen distance of (steps between them) x linkDistance, so a long corridor
+   *  stretches out instead of bunching up. Pairs and their step counts are found
+   *  once per graph change (breadth-first from every node), not per tick. */
+  private even = false
+  private evenPairs: Array<{ a: LayoutNode; b: LayoutNode; d: number }> = []
+  private links: LayoutLink[] = []
+
+  setEvenSpacing(on: boolean) {
+    if (on === this.even) return
+    this.even = on
+    this.buildEvenPairs()
+    this.sim.alpha(Math.max(this.sim.alpha(), 0.5)).restart()
+  }
+
+  private buildEvenPairs() {
+    this.evenPairs = []
+    const n = this.nodes.length
+    if (!this.even || n > EVEN_MAX_NODES) return
+    const at = new Map(this.nodes.map((node, i) => [node.id, i]))
+    const adj: number[][] = this.nodes.map(() => [])
+    for (const l of this.links) {
+      const s = at.get(typeof l.source === 'object' ? l.source.id : String(l.source))
+      const t = at.get(typeof l.target === 'object' ? l.target.id : String(l.target))
+      if (s === undefined || t === undefined || s === t) continue
+      adj[s].push(t)
+      adj[t].push(s)
+    }
+    const dist = new Int32Array(n)
+    const queue = new Int32Array(n)
+    for (let i = 0; i < n; i++) {
+      dist.fill(-1)
+      dist[i] = 0
+      let head = 0
+      let tail = 0
+      queue[tail++] = i
+      while (head < tail) {
+        const c = queue[head++]
+        for (const nb of adj[c]) {
+          if (dist[nb] !== -1) continue
+          dist[nb] = dist[c] + 1
+          queue[tail++] = nb
+        }
+      }
+      // Linked pairs (d = 1) are already held by the link force.
+      for (let j = i + 1; j < n; j++)
+        if (dist[j] > 1) this.evenPairs.push({ a: this.nodes[i], b: this.nodes[j], d: dist[j] })
+    }
+  }
+
+  /** Stress-style spring per pair, weighted 1/d^2 so near neighbours matter most
+   *  and far pairs only shape the whole. */
+  private applyEven(alpha: number) {
+    if (!this.even || this.evenPairs.length === 0) return
+    const L = this.params.linkDistance
+    for (const { a, b, d } of this.evenPairs) {
+      const dx = (b.x ?? 0) + (b.vx ?? 0) - (a.x ?? 0) - (a.vx ?? 0)
+      const dy = (b.y ?? 0) + (b.vy ?? 0) - (a.y ?? 0) - (a.vy ?? 0)
+      const len = Math.hypot(dx, dy) || 1e-6
+      const k = (((len - d * L) / len) * alpha * EVEN_STRENGTH) / (d * d)
+      const fx = dx * k * 0.5
+      const fy = dy * k * 0.5
+      b.vx = (b.vx ?? 0) - fx
+      b.vy = (b.vy ?? 0) - fy
+      a.vx = (a.vx ?? 0) + fx
+      a.vy = (a.vy ?? 0) + fy
+    }
   }
 
   /** Pull vectors per label, cached so the tick loop does no trig. */
@@ -128,8 +203,10 @@ export class ForceLayout implements GraphLayout {
 
   setGraph(nodes: LayoutNode[], links: LayoutLink[]) {
     this.nodes = nodes
+    this.links = links
     this.sim.nodes(nodes)
     this.linkForce.links(links)
+    this.buildEvenPairs()
     // Scale cost to size: big graphs settle fast and drop collision so the page
     // reaches idle quickly instead of churning.
     const n = nodes.length
