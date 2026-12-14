@@ -10,6 +10,7 @@ import { RuleTitle, RuleParams } from './RuleHeader.tsx'
 import { NodeHighlightContext } from './nodeHighlight.ts'
 import { convertRuleToText, ensureNames } from '../../ruleText.ts'
 import { findLeftovers } from '../../leftovers.ts'
+import { toRoman } from '../../links.ts'
 
 // The inspector floats over the canvas and docks opposite the panel being
 // edited. Drag its top bar to move it out of the way for now: the next
@@ -213,10 +214,20 @@ export function RuleEditor() {
       const w = viewSize(r).w
       const h = sheetHeight(r)
       const placed = rects()
-      let x = anchor
-        ? app.cardPos[anchor.id].x + viewSize(anchor).w + GAP
-        : Math.max(-GAP, ...placed.map((p) => p.x + p.w)) + GAP
-      const y = anchor ? app.cardPos[anchor.id].y : 0
+      let x = Math.max(-GAP, ...placed.map((p) => p.x + p.w)) + GAP
+      let y = 0
+      if (anchor) {
+        // the row the anchor sits in: add to its right, or wrap to a new row below at 3 wide
+        const ay = app.cardPos[anchor.id].y
+        const row = placed.filter((p) => Math.abs(p.y - ay) < 1)
+        if (row.length < COLS) {
+          x = Math.max(...row.map((p) => p.x + p.w)) + GAP
+          y = ay
+        } else {
+          x = Math.min(...row.map((p) => p.x))
+          y = ay + Math.max(...row.map((p) => p.h)) + GAP
+        }
+      }
       for (let guard = 0; guard < 50; guard++) {
         const hit = placed.find((p) => x < p.x + p.w + GAP && x + w + GAP > p.x && y < p.y + p.h && y + h > p.y)
         if (!hit) break
@@ -409,6 +420,23 @@ export function RuleEditor() {
                 </marker>
               </defs>
               <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
+                {/* a dashed frame around each decision set that has two or more rules open */}
+                {[...new Set(open.map((r) => r.link).filter((l): l is number => l !== undefined))].map((link) => {
+                  const set = open.filter((r) => r.link === link && app.cardPos[r.id])
+                  if (set.length < 2) return null
+                  const x0 = Math.min(...set.map((r) => app.cardPos[r.id].x)) - 10
+                  const y0 = Math.min(...set.map((r) => app.cardPos[r.id].y)) + 8 - 12
+                  const x1 = Math.max(...set.map((r) => app.cardPos[r.id].x + viewSize(r).w)) + 10
+                  const y1 = Math.max(...set.map((r) => app.cardPos[r.id].y + sheetHeight(r))) + 8
+                  return (
+                    <g key={'link-' + link} className="link-frame" pointerEvents="none">
+                      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} rx={16} />
+                      <text x={x0 + 14} y={y0 - 6}>
+                        Linked {toRoman(link)}: {set.map((r) => r.name).join(' / ')}
+                      </text>
+                    </g>
+                  )
+                })}
                 {open.map((rule) => {
                   ensureLayout(rule)
                   // New nodes and relabels get their names as you draw.

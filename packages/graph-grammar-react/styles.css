@@ -2970,3 +2970,16 @@
 .gg-root .rule-row.open {
   box-shadow: inset 3px 0 0 var(--border-2);
 }
+
+/* the dashed frame that shows rules are linked on the canvas */
+.gg-root .link-frame rect {
+  fill: color-mix(in srgb, var(--accent) 5%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 10 7;
+}
+.gg-root .link-frame text {
+  fill: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}

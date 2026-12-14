@@ -48,7 +48,7 @@ Open issues (told to Jess):
 ## Multi-rule canvas: built, not yet seen by Jess on screen
 
 - One SVG canvas (`RuleEditor.tsx`: pan, wheel zoom, Fit), laid out like the wireframe: one toolbar strip on top, and each open rule is objects on the canvas (`EditorCanvas.tsx` draws one rule as a group): `:: name` bar, params box (`RuleTitle` / `RuleParams`), panels, text boxes. Panels no longer move; header spans LHS to RHS. One floating inspector. `HEADER_H` 112 is a guess. Node chips and inspector labels list every rule's labels.
-- State: `app.openRules`, `selectRule` (plain click, replaces), `openRule` / `closeRule` (Ctrl+click toggles), `focusRule`, `openLinked`. Card positions (`app.cardPos`) are in memory only. `Linked` opens the whole set.
+- State: `app.openRules`, `selectRule` (click, replaces), `openRule` / `closeRule` (Ctrl+click), `focusRule`, `openLinked`; card positions `app.cardPos` (memory only). New rules wrap 3 wide beside the rule they came from; `Open Links` grids the set and pushes others clear; a dashed frame marks linked rules.
 - Not done: collapsible list, saved card layout, weighted RHS outcomes (only if links fall short).
 
 ## Next
