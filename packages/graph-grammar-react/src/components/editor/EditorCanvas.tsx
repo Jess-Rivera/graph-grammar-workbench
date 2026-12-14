@@ -53,6 +53,8 @@ interface Props {
   onPan: (e: React.PointerEvent) => void
   active: boolean
   onClose?: () => void
+  /** The rule's panels or text boxes changed size (so frames around it can follow). */
+  onLayout?: () => void
 }
 
 type Drag =
@@ -88,6 +90,7 @@ export function EditorCanvas({
   onPan,
   active,
   onClose,
+  onLayout,
 }: Props) {
   const app = useApp()
   const gRef = useRef<SVGGElement>(null)
@@ -473,6 +476,7 @@ export function EditorCanvas({
       const snap = app.settings.snapToGrid ? snapToGrid : (v: number) => v
       node.x = clamp(snap(local.x - p.ox - d.ox), p.x0 - p.ox + halfWidth, p.x0 - p.ox + p.w - halfWidth)
       node.y = clamp(snap(local.y - p.y0 - d.oy), R, p.h - R)
+      onLayout?.()
       redraw((x) => x + 1)
     } else {
       d.x = local.x
@@ -973,7 +977,10 @@ export function EditorCanvas({
                 panel={panel}
                 commit={commit}
                 onSize={(size) => {
-                  if (setTextSize(rule, panel, size)) redraw((x) => x + 1)
+                  if (setTextSize(rule, panel, size)) {
+                    redraw((x) => x + 1)
+                    onLayout?.()
+                  }
                 }}
               />
             </foreignObject>

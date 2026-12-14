@@ -92,6 +92,20 @@ export function textBoxGeom(rule: Rule, panel: PanelId): { x: number; y: number;
   return { x: g.x0, y: g.y0 + g.h + TEXT_GAP, w: g.w }
 }
 
+/** The box around all of a rule's panels and their text boxes, in the rule's own coordinates. */
+export function ruleExtent(rule: Rule): { x0: number; x1: number; bottom: number } {
+  let x0 = Infinity
+  let x1 = -Infinity
+  let bottom = 0
+  for (const id of panelIds(rule)) {
+    const g = panelGeom(rule, id)
+    x0 = Math.min(x0, g.x0)
+    x1 = Math.max(x1, g.x0 + g.w)
+    bottom = Math.max(bottom, textBoxGeom(rule, id).y + textHeight(rule, id))
+  }
+  return { x0, x1, bottom }
+}
+
 export interface PanelGeom {
   /** The frame: left, top, width, height. */
   x0: number

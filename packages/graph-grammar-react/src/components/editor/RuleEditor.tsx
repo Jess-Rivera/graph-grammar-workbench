@@ -2,7 +2,17 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { GripHorizontal, Maximize2, Minus, Plus, X } from 'lucide-react'
 import type { Rule } from 'graph-grammar'
 import { useAppEvent } from '../../AppContext.tsx'
-import { ensureLayout, hostLabels, syncMorphism, nodesOf, edgesOf, panelGeom, viewSize, type Sel } from './model.ts'
+import {
+  ensureLayout,
+  ruleExtent,
+  hostLabels,
+  syncMorphism,
+  nodesOf,
+  edgesOf,
+  panelGeom,
+  viewSize,
+  type Sel,
+} from './model.ts'
 import { EditorToolbar } from './EditorToolbar.tsx'
 import { EditorCanvas, HEADER_H, BAR_H } from './EditorCanvas.tsx'
 import { Inspector } from './Inspector.tsx'
@@ -25,6 +35,8 @@ const GAP = 24
 /** How many rules wide a decision set is laid out. */
 const COLS = 3
 const TOP = HEADER_H + BAR_H + 10
+/** One colour per linked set, in the order the sets were made. */
+const LINK_COLORS = ['#7b5dcd', '#e0803a', '#2fb5a0', '#d94f8a', '#5a9de0', '#a8b83a', '#d9534f', '#8e8e9a']
 const MIN_K = 0.1
 const MAX_K = 2
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -302,6 +314,16 @@ export function RuleEditor() {
     })
   }
 
+  // frames around linked rules follow the rule as its panels and text boxes grow
+  const extents = useRef(new Map<string, string>())
+  const onLayout = (rule: Rule) => {
+    const e = ruleExtent(rule)
+    const sig = [e.x0, e.x1, e.bottom].join()
+    if (extents.current.get(rule.id) === sig) return
+    extents.current.set(rule.id, sig)
+    tick()
+  }
+
   const commit = () => {
     app.touchRules()
     tick()
@@ -424,11 +446,15 @@ export function RuleEditor() {
                 {open.map((r) => {
                   const at = app.cardPos[r.id]
                   if (r.link === undefined || !at) return null
-                  const x0 = at.x - 8
-                  const y0 = at.y
+                  const e = ruleExtent(r)
+                  const x0 = at.x + e.x0 - 10
+                  const y0 = at.y + 8
+                  const w = e.x1 - e.x0 + 20
+                  const h = TOP + e.bottom - 8 + 10
+                  const color = LINK_COLORS[(r.link - 1) % LINK_COLORS.length]
                   return (
-                    <g key={'link-' + r.id} className="link-frame" pointerEvents="none">
-                      <rect x={x0} y={y0} width={viewSize(r).w + 16} height={sheetHeight(r) + 8} rx={14} />
+                    <g key={'link-' + r.id} className="link-frame" pointerEvents="none" style={{ color }}>
+                      <rect x={x0} y={y0} width={w} height={h} rx={14} />
                       <text x={x0 + 12} y={y0 - 5}>
                         Linked {toRoman(r.link)}
                       </text>
@@ -455,6 +481,7 @@ export function RuleEditor() {
                         active={isActive}
                         onGrip={(e) => startRuleMove(e, rule.id)}
                         onPan={startPan}
+                        onLayout={() => onLayout(rule)}
                         onClose={open.length > 1 ? () => app.closeRule(rule.id) : undefined}
                         title={<RuleTitle key={rule.id} rule={rule} />}
                         header={<RuleParams key={rule.id} rule={rule} />}
