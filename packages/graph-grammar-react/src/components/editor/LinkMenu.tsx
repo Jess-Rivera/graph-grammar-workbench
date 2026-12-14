@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link2, Unlink } from 'lucide-react'
+import { ExternalLink, Link2, Unlink } from 'lucide-react'
 import type { Rule } from 'graph-grammar'
 import { useAppEvent } from '../../AppContext.tsx'
 import { linkedWith, toRoman } from '../../links.ts'
@@ -8,10 +8,10 @@ import { linkedWith, toRoman } from '../../links.ts'
 const SHOWN = 40
 
 /**
- * The `Linked` button on a rule's title bar. Rules that share a number are the
- * options of one decision. For a linked rule the button names the set (I, II...)
- * and opens a menu to jump to the other rules in it, add one more, or leave the
- * set. For a rule on its own it reads `Link…` and starts one.
+ * The link buttons on a rule's title bar. Rules that share a number are the
+ * options of one decision. `Open Links` (linked rules only, named I, II...) puts the
+ * whole set on the canvas; `Add Link` opens a menu to link another rule, jump to a
+ * rule in the set, or leave the set.
  */
 export function LinkMenu({ rule }: { rule: Rule }) {
   const app = useAppEvent('rules')
@@ -47,17 +47,20 @@ export function LinkMenu({ rule }: { rule: Rule }) {
 
   return (
     <div className="link-menu" ref={box}>
+      {rule.link !== undefined && (
+        <button
+          className="small link-btn on"
+          title={`Put ${others.map((r) => r.name).join(', ')} on the canvas`}
+          onClick={() => app.openLinked(rule.id)}
+        >
+          <ExternalLink size={12} /> Open Links {toRoman(rule.link)}
+        </button>
+      )}
       <button
         ref={button}
-        className={'small link-btn' + (rule.link !== undefined ? ' on' : '')}
-        title={
-          rule.link !== undefined
-            ? `Linked with ${others.map((r) => r.name).join(', ')}`
-            : 'Link this rule to the other options of its decision'
-        }
+        className="small link-btn"
+        title="Link this rule to the other options of its decision, or take it out of the set"
         onClick={() => {
-          // a linked rule puts its whole decision set on the canvas
-          if (rule.link !== undefined) app.openLinked(rule.id)
           if (!open && button.current) {
             const r = button.current.getBoundingClientRect()
             setAt({ right: Math.max(4, window.innerWidth - r.right), top: r.bottom + 4 })
@@ -65,7 +68,7 @@ export function LinkMenu({ rule }: { rule: Rule }) {
           setOpen(!open)
         }}
       >
-        <Link2 size={12} /> {rule.link !== undefined ? `Linked ${toRoman(rule.link)}` : 'Link…'}
+        <Link2 size={12} /> Add Link
       </button>
       {open &&
         createPortal(
