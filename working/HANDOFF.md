@@ -27,7 +27,6 @@ Open issues (told to Jess):
 
 - R2.5 still has a NAC, so it fires at most once (NACs are global).
 - R2.2 Brick shares tier 899 with R2.2a/b and can brick a branch that had a partner.
-- R2.4.2a draws its new link undirected; other corridor links are directed.
 
 ## Next: rules Jess plans (Jess builds them)
 
@@ -68,7 +67,7 @@ Open issues (told to Jess):
 
 ## How to check things
 
-- Run the engine: scratch `.ts` importing `file:///C:/dev/graph-grammar-workbench/packages/graph-grammar/src/index.ts`, `node --experimental-transform-types --no-warnings` (layout files need transform). `new Engine({...G, config: {...G.config, seed}})`, `e.run(undefined, r => r.ruleId)`.
+- Run the engine: scratch `.ts` importing `file:///C:/dev/graph-grammar-workbench/packages/graph-grammar/src/index.ts`, `node --experimental-transform-types --no-warnings`. `new Engine({...G, config: {...G.config, seed}})`, `e.run(undefined, r => r.ruleId)`.
 - Never open the page in a fresh browser (blanks the mirror).
 - Before committing: `npx vitest run`, `npx tsc --noEmit -p .` and `npx eslint` in both packages; tsc in `apps/web`.
 - `graphRenderer.ts` has 2 raw NUL bytes: edit it byte-safely. Several .tsx files are CRLF. Prettier single files only.
