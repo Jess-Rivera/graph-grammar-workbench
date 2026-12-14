@@ -2814,3 +2814,94 @@
   text-transform: uppercase;
   color: var(--text-dim);
 }
+
+/* snap-to-grid toggle in the rule editor toolbar */
+.gg-root .snap-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* linked rules: the roman numeral in the rule list and the Linked menu on the title bar */
+.gg-root .link-chip {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border-2);
+}
+.gg-root .link-menu {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+.gg-root .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.gg-root .link-btn.on {
+  border-color: var(--accent, #7b5dcd);
+}
+.gg-root .link-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 50;
+  width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.gg-root .link-head {
+  padding: 4px 4px 0;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.gg-root .link-filter {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.gg-root .link-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.gg-root .link-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text);
+}
+.gg-root .link-item:hover {
+  background: var(--bg-3);
+}
+.gg-root .link-leave {
+  margin-top: 2px;
+  color: var(--text-dim);
+}

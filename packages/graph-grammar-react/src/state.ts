@@ -1,4 +1,5 @@
 import { addFolder, deleteFolder, moveFolder, moveRuleTo, renameFolder } from './folders.ts'
+import { linkRules, unlinkRule } from './links.ts'
 import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
 import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
@@ -758,6 +759,19 @@ export class AppState {
     deleteFolder(this.grammar, path)
     this.emit('rules')
     this.commit('Delete folder')
+  }
+
+  /** Put two rules in one link set (see links.ts). */
+  linkRules(aId: string, bId: string) {
+    if (!linkRules(this.grammar, aId, bId)) return
+    this.emit('rules')
+    this.commit('Link rules')
+  }
+
+  unlinkRule(ruleId: string) {
+    if (!unlinkRule(this.grammar, ruleId)) return
+    this.emit('rules')
+    this.commit('Unlink rule')
   }
 
   moveRuleToFolder(ruleId: string, path: string) {

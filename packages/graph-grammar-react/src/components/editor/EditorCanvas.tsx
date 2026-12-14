@@ -18,6 +18,7 @@ import {
   panelLabel,
   viewSize,
   R,
+  snapToGrid,
   panelAt,
   distToSeg,
   syncMorphism,
@@ -407,8 +408,9 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
   const createNode = (panel: PanelId, x: number, y: number): string => {
     const id = uid(panel === 'rhs' ? 'r' : isNac(panel) ? 'x' : 'l')
     const g = panelGeom(rule, panel)
-    const cx = clamp(x, g.x0 - g.ox + R, g.x0 - g.ox + g.w - R)
-    const cy = clamp(y, R, g.h - R)
+    const snap = app.settings.snapToGrid ? snapToGrid : (v: number) => v
+    const cx = clamp(snap(x), g.x0 - g.ox + R, g.x0 - g.ox + g.w - R)
+    const cy = clamp(snap(y), R, g.h - R)
     if (panel === 'rhs') rule.rhs.nodes.push({ id, label: brush, props: {}, x: cx, y: cy, mapFrom: null })
     else (nodesOf(rule, panel) as PatternNode[]).push({ id, label: brush, props: {}, x: cx, y: cy })
     return id
@@ -531,8 +533,9 @@ export function EditorCanvas({ rule, sel, setSel, brush, newEdgeDirected, commit
       if (!node) return
       const p = panelGeom(rule, d.panel)
       const halfWidth = halfWidthOf(d.panel, d.id)
-      node.x = clamp(local.x - p.ox - d.ox, p.x0 - p.ox + halfWidth, p.x0 - p.ox + p.w - halfWidth)
-      node.y = clamp(local.y - p.y0 - d.oy, R, p.h - R)
+      const snap = app.settings.snapToGrid ? snapToGrid : (v: number) => v
+      node.x = clamp(snap(local.x - p.ox - d.ox), p.x0 - p.ox + halfWidth, p.x0 - p.ox + p.w - halfWidth)
+      node.y = clamp(snap(local.y - p.y0 - d.oy), R, p.h - R)
       redraw((x) => x + 1)
     } else {
       d.x = local.x

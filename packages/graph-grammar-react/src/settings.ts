@@ -32,6 +32,8 @@ export interface WorkbenchSettings {
   showPlanarity: boolean
   /** Force layout: hold every pair of nodes at (steps apart) x link distance. */
   evenSpacing: boolean
+  /** Rule editor: nodes in the LHS, RHS and NAC panels snap to a grid. */
+  snapToGrid: boolean
   /**
    * Node / edge labels switched off in the display filter — the same set the
    * filter popover and the legend chips toggle. Stored as label-name arrays so
@@ -80,6 +82,7 @@ export function defaultSettings(): WorkbenchSettings {
     showRoute: false,
     showPlanarity: false,
     evenSpacing: false,
+    snapToGrid: false,
     hiddenNodes: [],
     hiddenEdges: [],
     labelColors: {},
@@ -152,6 +155,7 @@ export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
     showRoute: !!s.showRoute,
     showPlanarity: !!s.showPlanarity,
     evenSpacing: !!s.evenSpacing,
+    snapToGrid: !!s.snapToGrid,
     hiddenNodes: sanitizeLabelList(s.hiddenNodes),
     hiddenEdges: sanitizeLabelList(s.hiddenEdges),
     labelColors: sanitizeLabelColors(s.labelColors),

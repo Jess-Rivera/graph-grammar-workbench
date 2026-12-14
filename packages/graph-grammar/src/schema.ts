@@ -227,6 +227,7 @@ export const RuleSchema = z.object({
   description: z.string().optional(),
   color: z.string().optional(),
   group: z.string().optional(),
+  link: z.number().int().positive().optional(),
 })
 
 // --- grammar ----------------------------------------------------------------

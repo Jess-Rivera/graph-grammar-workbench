@@ -320,6 +320,12 @@ export interface Rule {
   /** Optional display grouping for the rule list (e.g. a reaction phase).
    *  Purely organisational , it does not affect matching or application order. */
   group?: string
+  /**
+   * Rules that share a number are linked: the options of one decision, such as a
+   * Grow rule and a Dies rule that both start from the same match. Editor only;
+   * the engine ignores it.
+   */
+  link?: number
 }
 
 export interface Morphism {

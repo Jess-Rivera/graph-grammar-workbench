@@ -5,6 +5,7 @@ import { isExprRef, isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
 import { ColorPicker } from '../ColorPicker.tsx'
+import { LinkMenu } from './LinkMenu.tsx'
 import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
 import { ExprReachContext } from './exprCheck.ts'
 
@@ -75,6 +76,7 @@ export function RuleHeader({ rule }: { rule: Rule }) {
             touch()
           }}
         />
+        <LinkMenu rule={rule} />
       </div>
       {!collapsed && (
         <>

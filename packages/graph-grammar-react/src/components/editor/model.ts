@@ -40,6 +40,12 @@ export const isPattern = (p: PanelId): boolean => p === 'lhs' || isNac(p)
 
 export const R = 22
 
+/** Spacing of the snap-to-grid in the LHS / RHS / NAC panels, in panel units. */
+export const GRID = 22
+
+/** Round a panel coordinate to the grid. */
+export const snapToGrid = (v: number): number => Math.round(v / GRID) * GRID
+
 const LHS_GEOM = { x0: 12, y0: 50, w: 470, h: 470, title: 'LHS · Match pattern' }
 const RHS_GEOM = { x0: 558, y0: 50, w: 470, h: 470, title: 'RHS · Result' }
 // NAC panels sit in a row beneath the LHS/RHS row and its text boxes.

@@ -6,6 +6,7 @@ import { ruleExprProblems } from '../../ruleExprs.ts'
 import { ruleTextProblemLines } from '../../ruleText.ts'
 import { useApp } from '../../AppContext.tsx'
 import { labelColor } from '../../colors.ts'
+import { linkedWith, toRoman } from '../../links.ts'
 import { rule as makeRule } from 'graph-grammar'
 
 function Chip({ children }: { children: React.ReactNode }) {
@@ -116,6 +117,16 @@ export function RuleRow({
             <span className="rule-name" title={rule.description || rule.name}>
               {rule.name}
             </span>
+            {rule.link !== undefined && (
+              <span
+                className="link-chip"
+                title={`Linked (${toRoman(rule.link)}) with: ${linkedWith(app.grammar, rule)
+                  .map((r) => r.name)
+                  .join(', ')}`}
+              >
+                {toRoman(rule.link)}
+              </span>
+            )}
           </div>
           <div className="rule-meta">
             <span className="meta-chip" title="LHS → RHS (nodes/edges)">
