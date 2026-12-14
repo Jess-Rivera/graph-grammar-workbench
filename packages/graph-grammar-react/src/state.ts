@@ -148,6 +148,9 @@ export class AppState {
   cardPos: Record<string, { x: number; y: number }> = {}
   /** The open rule a newly opened rule should be placed beside. */
   placeNextTo: string | null = null
+  /** A decision set to pull together into a grid; bumped each time so the canvas notices. */
+  gather: string[] | null = null
+  gatherTick = 0
   running = false
   speed = 6 // steps per second when playing
   /** highlight info from the last applied rewrite, for the graph view. */
@@ -691,6 +694,8 @@ export class AppState {
     if (!rule) return
     this.openRule(id, ...linkedWith(this.grammar, rule).map((r) => r.id))
     this.placeNextTo = id
+    this.gather = [id, ...linkedWith(this.grammar, rule).map((r) => r.id)]
+    this.gatherTick++
   }
 
   addRule(r: Rule) {

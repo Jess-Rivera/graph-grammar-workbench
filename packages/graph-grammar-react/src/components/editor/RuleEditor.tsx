@@ -21,6 +21,8 @@ const INSPECTOR_MIN_HEIGHT = 120
 
 /** Gap between rules laid side by side, and the room a rule's bar and header take above its panels. */
 const GAP = 60
+/** How many rules wide a decision set is laid out. */
+const COLS = 3
 const TOP = HEADER_H + BAR_H + 10
 const MIN_K = 0.1
 const MAX_K = 2
@@ -156,9 +158,48 @@ export function RuleEditor() {
   useEffect(() => {
     if (open.length === 1) {
       // a rule on its own always opens at the origin, in view
+      app.gather = null
       app.cardPos[open[0].id] = { x: 0, y: 0 }
       setView({ k: 1, x: 24, y: 24 })
       tick()
+      return
+    }
+    if (app.gather) {
+      // A decision set: lay its rules out in a grid, 3 wide, starting where the
+      // rule it was opened from sits, then push every other rule clear of it.
+      const set = app.gather.map((id) => open.find((r) => r.id === id)).filter((r): r is Rule => !!r)
+      app.gather = null
+      const origin = app.cardPos[set[0]?.id] ?? { x: 0, y: 0 }
+      const colW: number[] = []
+      const rowH: number[] = []
+      set.forEach((r, i) => {
+        colW[i % COLS] = Math.max(colW[i % COLS] ?? 0, viewSize(r).w)
+        rowH[Math.floor(i / COLS)] = Math.max(rowH[Math.floor(i / COLS)] ?? 0, sheetHeight(r))
+      })
+      const sum = (a: number[], n: number) => a.slice(0, n).reduce((t, v) => t + v + GAP, 0)
+      for (const [i, r] of set.entries()) {
+        app.cardPos[r.id] = { x: origin.x + sum(colW, i % COLS), y: origin.y + sum(rowH, Math.floor(i / COLS)) }
+      }
+      const box = { x: origin.x, y: origin.y, w: sum(colW, colW.length) - GAP, h: sum(rowH, rowH.length) - GAP }
+      const inSet = new Set(set.map((r) => r.id))
+      const moved: { x: number; y: number; w: number; h: number }[] = [box]
+      const others = open.filter((r) => !inSet.has(r.id) && app.cardPos[r.id])
+      others.sort((a, b) => app.cardPos[a.id].x - app.cardPos[b.id].x)
+      for (const r of others) {
+        const w = viewSize(r).w
+        const h = sheetHeight(r)
+        const p = app.cardPos[r.id]
+        let x = p.x
+        for (let guard = 0; guard < 50; guard++) {
+          const hit = moved.find((m) => x < m.x + m.w + GAP && x + w + GAP > m.x && p.y < m.y + m.h && p.y + h > m.y)
+          if (!hit) break
+          x = hit.x + hit.w + GAP
+        }
+        app.cardPos[r.id] = { x, y: p.y }
+        moved.push({ x, y: p.y, w, h })
+      }
+      tick()
+      requestAnimationFrame(fit)
       return
     }
     // Newly opened rules go beside the rule they were opened from, in the first
@@ -189,7 +230,7 @@ export function RuleEditor() {
       requestAnimationFrame(fit)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, app.gatherTick])
 
   // wheel zooms around the pointer (native listener so the page does not scroll)
   const hasRules = open.length > 0
