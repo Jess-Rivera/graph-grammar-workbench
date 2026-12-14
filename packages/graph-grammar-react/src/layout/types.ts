@@ -12,7 +12,7 @@ import type { GNode, GEdge } from 'graph-grammar'
 // switch engines (and the renderer always draws from x/y).
 // ============================================================================
 
-export type LayoutKind = 'force' | 'dagre' | 'elk'
+export type LayoutKind = 'force' | 'dagre' | 'elk' | 'route'
 
 /**
  * Tunable parameters for the force ({@link GraphLayout}) simulation. Exposed so
@@ -123,4 +123,5 @@ export const LAYOUTS: LayoutMeta[] = [
   { kind: 'force', label: 'Force', blurb: 'Physics simulation , interactive, organic' },
   { kind: 'dagre', label: 'Dagre', blurb: 'Layered / hierarchical , good for DAGs' },
   { kind: 'elk', label: 'ELK', blurb: 'Layered with orthogonal routing' },
+  { kind: 'route', label: 'Route first', blurb: 'Path above, nPath below; long side areas outside, short ones inside' },
 ]

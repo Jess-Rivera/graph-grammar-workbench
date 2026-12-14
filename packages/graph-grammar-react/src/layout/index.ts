@@ -2,6 +2,7 @@ import type { ForceParams, GraphLayout, LabelPulls, LayoutKind, LayoutHandlers }
 import { ForceLayout } from './force.ts'
 import { DagreLayout } from './dagre.ts'
 import { ElkLayout } from './elk.ts'
+import { RouteLayout } from './route.ts'
 
 /** `forceParams` seeds the force simulation so swapping layouts (or recreating
  *  one) inherits the current repulsion / distance / collision tuning. */
@@ -16,6 +17,8 @@ export function createLayout(
       return new DagreLayout(h)
     case 'elk':
       return new ElkLayout(h)
+    case 'route':
+      return new RouteLayout(h)
     default:
       return new ForceLayout(h, forceParams, labelPulls)
   }
