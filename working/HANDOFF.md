@@ -1,10 +1,10 @@
 # Handoff: graph-grammar-workbench fork
 
-Updated 2026-12-14, end of session 7. Rewrite each session; under 5 KB.
+Updated 2026-12-14, session 7. Rewrite each session; under 5 KB.
 
 ## Working with Jess
 
-- Jess's fork of the Kiberon editor, a sketch tool for PokeSurvivor #130 map rules. Nothing goes upstream or into PokeSurvivor. Never touch `packages/graph-grammar-native`.
+- Jess's fork of the Kiberon editor, a sketch tool for PokeSurvivor #130 map rules. Nothing goes upstream. Never touch `packages/graph-grammar-native`.
 - Build editor/engine features when asked. Jess is learning grammars: explain bugs, give single check lines, never whole rules. Use a rule's full current name (Jess renumbers).
 - Plain operators over invented function names. Visual changes: Jess checks live (hot reload); run checks, then hand off.
 
@@ -12,7 +12,7 @@ Updated 2026-12-14, end of session 7. Rewrite each session; under 5 KB.
 
 - Hades-style rooms joined by warp doors, players can walk back. Node graph is the model.
 - Not required: planarity, grid fit, 4 exits. Planarity is only a minimap-readability metric. Grid layout parked in `git stash` (gridEmbed).
-- Real constraints: door capacity by size (`degree(Room1) < Room1.maxDoors`), door wall sides (phase 2). Loops are deliberate.
+- Constraints: door capacity (`degree(Room1) < Room1.maxDoors`), door sides (phase 2). Loops are deliberate.
 
 ## Current grammar: cyclic-base
 
@@ -39,19 +39,19 @@ Open issues (told to Jess):
 
 ## Session 7: built, not yet seen by Jess on screen
 
-- **Route first layout** (Engine dropdown): Path top, nPath bottom, Start left, Gym right. Loops (a chain leaving and rejoining one route) are nested U shapes; interleaved loops split inside/outside; dead ends: 4+ nodes outside (`LONG_MIN`), fewer inside. Swaps cut crossings (`crossings.ts`): 2.84 to 0.53 per map over 300 seeds. Odd cycles of interleaved loops still cross.
-- **HSV + hex colour picker** (`ColorPicker.tsx`): legend swatch, graph node inspector, rule editor node inspector, rule colour. Node colour is per label (`labelColors`), not per node.
-- **Rule folders**: `Grammar.folders` (paths), `rule.group` = folder path, `folders.ts`, panel buttons, drag rule/folder onto a folder, "Ungrouped" drop area. Folder drag-reorder was dropped.
-- **Compact rule header** (CSS only).
+- **Route first layout** (Engine dropdown): Path top, nPath bottom. Loops are nested U shapes, interleaved ones split in/out; dead ends 4+ nodes outside (`LONG_MIN`). `crossings.ts` swaps: 2.84 to 0.53 crossings per map (300 seeds).
+- **HSV + hex picker** (`ColorPicker.tsx`): legend, both node inspectors, rule colour. Per label (`labelColors`).
+- **Rule folders**: `Grammar.folders` paths, `rule.group` = folder path, `folders.ts`; drag onto a folder; no folder reorder.
+- **Compact rule header** (CSS only). **Snap to grid** (editor toolbar, `GRID` in `model.ts`, no visible grid yet).
+- **Linked rules**: `Rule.link` number, `links.ts`, roman numeral chip in `RuleRow`, `LinkMenu.tsx` on the title bar. The menu jumps between linked rules; it cannot open them together until the canvas exists.
 
-## Jess's plan, not built
+## Next: multi-rule canvas (Jess's plan)
 
-- **Multi-rule infinite canvas** (wireframe: `Downloads/graph-grammar-workbench-idea.excalidraw`). Editor shows one rule today (`selectRule`; `EditorCanvas.tsx` 1,122 lines).
-- **Linked rules**: `Rule.link?: number`, shown as roman numerals `I`, `II` in the rule list; a `Linked` button on the title bar opens the whole set. Group, not pair. Ctrl+click opens several rules.
-- **Snap to grid** toggle for LHS/RHS.
-- Weighted RHS outcomes (wireframe frames 2, 3): only if links are not enough.
+- Wireframe `Downloads/graph-grammar-workbench-idea.excalidraw`: infinite canvas, several rule cards at once (header, LHS, RHS+, code blocks), collapsible rule list. Today `selectRule(id)` shows one rule (`RuleEditor.tsx`, `EditorCanvas.tsx` 1,122 lines, `panelPos` per rule).
+- Then make `Linked` open the whole set; Ctrl+click in the list adds a rule to the canvas, plain click replaces.
+- Later, only if links are not enough: weighted RHS outcomes (wireframe frames 2, 3).
 - Offered: `chance(p)`, `a ? b : c`, `count("Label")`, `mod`; `if/else` in `on:` (props/globals only).
-- Ask: does testR Branch dies lack `!branch1.hadChild` on purpose?
+- Ask Jess: does testR Branch dies lack `!branch1.hadChild` on purpose?
 
 ## Traps
 
