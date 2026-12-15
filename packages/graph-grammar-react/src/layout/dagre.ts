@@ -8,6 +8,11 @@ export class DagreLayout extends StaticLayout {
 
   private dagre: any = null
 
+  /** Lay out right now (Route first borrows this while rules are still firing). */
+  layoutNow(): Promise<void> {
+    return this.compute()
+  }
+
   protected async compute() {
     if (!this.nodes.length) return
     if (!this.dagre) this.dagre = (await import('@dagrejs/dagre')).default

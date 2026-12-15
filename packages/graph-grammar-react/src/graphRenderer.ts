@@ -239,6 +239,7 @@ export class GraphRenderer {
     this.unsubs.push(this.app.on('rules', () => this.updateMatchPreview()))
     this.unsubs.push(this.app.on('recenter', () => this.recenter()))
     this.unsubs.push(this.app.on('settings', () => this.applySettings(this.app.settings)))
+    this.unsubs.push(this.app.on('running', () => this.layout.setGenerating?.(this.app.running)))
     window.addEventListener('resize', this.onResize)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('keydown', this.onKeyDown)
@@ -288,6 +289,7 @@ export class GraphRenderer {
     this.layoutKind = kind
     this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
     this.layout.setEvenSpacing?.(this.evenSpacing)
+    this.layout.setGenerating?.(this.app.running)
     this.layout.setGraph(this.nodes, this.links)
     this.fitAfterSettle = true // re-frame once the new layout settles
     this.layout.run(true)

@@ -106,6 +106,9 @@ export interface GraphLayout {
   setLabelPulls?(pulls: LabelPulls): void
   /** Space nodes by how many steps apart they are. Only the force layout implements this. */
   setEvenSpacing?(on: boolean): void
+  /** Rules are firing (true) or the run ended (false). Route first uses it to
+   *  keep up with Dagre during a run and search for fewer crossings after. */
+  setGenerating?(on: boolean): void
   // --- drag: force pins via fx/fy; static layouts just move the node ---
   dragStart(n: LayoutNode): void
   dragMove(n: LayoutNode, x: number, y: number): void

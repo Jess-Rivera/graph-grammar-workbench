@@ -1,6 +1,7 @@
 import type { LayoutKind, LayoutNode } from './types.ts'
 import { StaticLayout } from './static.ts'
 import { countCrossings, type Segment } from './crossings.ts'
+import { DagreLayout } from './dagre.ts'
 
 // ============================================================================
 // Route-first layout. The two main routes (Path above, nPath below) run left to
@@ -20,6 +21,21 @@ const STEP = 60
 
 /** Most sweeps of swaps the crossing reducer makes before it stops. */
 const MAX_PASSES = 8
+/** The shake-and-descend search stops after this many rounds or this many ms. */
+const MAX_RESTARTS = 400
+const RESTART_MS = 700
+
+/** Small seeded random numbers, so the same graph always lays out the same way. */
+function mulberry(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 const SPINE_LABELS = new Set(['Start', 'Path', 'nPath', 'Pre-Gym', 'Gym'])
 
 type Zone = 'topIn' | 'topOut' | 'botIn' | 'botOut' | 'bridge'
@@ -148,6 +164,30 @@ export class RouteLayout extends StaticLayout {
 
   /** Turn the swap pass off to see the plain left-to-right order. */
   reduceCrossings = true
+
+  /** While rules are firing, plain Dagre keeps up; the full search waits for the end. */
+  private generating = false
+  private quick: DagreLayout | null = null
+
+  setGenerating(on: boolean) {
+    if (on === this.generating) return
+    this.generating = on
+    if (!on) this.reheat() // the run ended: do the full crossing search now
+  }
+
+  run(structural: boolean) {
+    if (!structural) return
+    if (this.generating) {
+      this.quick ??= new DagreLayout(this.h)
+      this.quick.setGraph(this.nodes, this.links)
+      this.quick.layoutNow().catch(() => undefined)
+    } else super.run(structural)
+  }
+
+  destroy() {
+    this.quick?.destroy()
+    super.destroy()
+  }
 
   protected compute() {
     const nodes = this.nodes
@@ -502,29 +542,67 @@ export class RouteLayout extends StaticLayout {
       undo()
       return false
     }
-    for (let pass = 0; this.reduceCrossings && pass < MAX_PASSES && !done(); pass++) {
-      let improved = false
-      // 1. neighbouring areas in the same zone trade places
-      for (const zone of zones) {
-        const list = zoneOrder.get(zone)!
-        for (let i = 0; i + 1 < list.length && !done(); i++) {
-          const swap = () => ([list[i], list[i + 1]] = [list[i + 1], list[i]])
-          if (tryKeep(swap, swap)) improved = true
-        }
-      }
-      // 2. nodes on the same layer of one area trade places
-      for (const a of [...areas, ...ends]) {
-        for (let i = 0; i < a.nodes.length && !done(); i++) {
-          for (let j = i + 1; j < a.nodes.length && !done(); j++) {
-            if (a.layer.get(a.nodes[i].id) !== a.layer.get(a.nodes[j].id)) continue
-            const swap = () => ([a.nodes[i], a.nodes[j]] = [a.nodes[j], a.nodes[i]])
+    const descend = () => {
+      for (let pass = 0; pass < MAX_PASSES && !done(); pass++) {
+        let improved = false
+        // 1. neighbouring areas in the same zone trade places
+        for (const zone of zones) {
+          const list = zoneOrder.get(zone)!
+          for (let i = 0; i + 1 < list.length && !done(); i++) {
+            const swap = () => ([list[i], list[i + 1]] = [list[i + 1], list[i]])
             if (tryKeep(swap, swap)) improved = true
           }
         }
+        // 2. nodes on the same layer of one area trade places
+        for (const a of [...areas, ...ends]) {
+          for (let i = 0; i < a.nodes.length && !done(); i++) {
+            for (let j = i + 1; j < a.nodes.length && !done(); j++) {
+              if (a.layer.get(a.nodes[i].id) !== a.layer.get(a.nodes[j].id)) continue
+              const swap = () => ([a.nodes[i], a.nodes[j]] = [a.nodes[j], a.nodes[i]])
+              if (tryKeep(swap, swap)) improved = true
+            }
+          }
+        }
+        if (!improved) break
       }
-      if (!improved) break
+    }
+    if (this.reduceCrossings) {
+      descend()
+      // Stuck above zero: shake the order up and descend again, keeping the best
+      // arrangement seen, until the time budget runs out.
+      type Slot = { list: unknown[]; area?: Area }
+      const slots: Slot[] = [
+        ...zones.map((z) => ({ list: zoneOrder.get(z)! as unknown[] })),
+        ...[...areas, ...ends].map((a) => ({ list: a.nodes as unknown[], area: a })),
+      ]
+      const snapshot = () => slots.map((s) => [...s.list])
+      const restore = (saved: unknown[][]) => slots.forEach((s, i) => s.list.splice(0, s.list.length, ...saved[i]))
+      let bestState = snapshot()
+      const t0 = performance.now()
+      const rnd = mulberry(nodes.length * 7919 + this.links.length)
+      for (let round = 0; best > 0 && round < MAX_RESTARTS && performance.now() - t0 < RESTART_MS; round++) {
+        const keep = best
+        restore(bestState)
+        const shake = 2 + Math.floor(rnd() * 4)
+        for (let k = 0; k < shake; k++) {
+          const { list, area } = slots[Math.floor(rnd() * slots.length)]
+          if (list.length < 2) continue
+          const i = Math.floor(rnd() * list.length)
+          const j = Math.floor(rnd() * list.length)
+          // nodes of one area only trade places within a layer
+          const id = (k: number) => (list[k] as LayoutNode).id
+          if (area && area.layer.get(id(i)) !== area.layer.get(id(j))) continue
+          ;[list[i], list[j]] = [list[j], list[i]]
+        }
+        place()
+        best = countCrossings(segments, pos)
+        descend()
+        if (best < keep) bestState = snapshot()
+        else best = keep
+      }
+      restore(bestState)
     }
     place()
-    this.crossings = best
+    this.crossings = countCrossings(segments, pos)
   }
 }
