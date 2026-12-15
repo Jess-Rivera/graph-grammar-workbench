@@ -38,7 +38,7 @@ function useKeysByLabel(): (labels: string[]) => string[] {
     for (const r of app.grammar.rules) {
       const byName = new Map(ruleNames(r).map((x) => [x.name, x]))
       for (const st of parseScript(r.script).on) {
-        if (st.target.kind !== 'prop') continue
+        if (st.kind === 'copy' || st.target.kind !== 'prop') continue
         const info = byName.get(st.target.ref)
         if (info && (want.has(info.label) || (info.fate?.kept && info.fate.becomes && want.has(info.fate.becomes))))
           keys.add(st.target.key)

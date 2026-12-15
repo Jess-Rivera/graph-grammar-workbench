@@ -511,6 +511,13 @@ function runOn(
     counter: () => ++ctx.counter.value,
   }
   for (const st of run.script.on) {
+    if (st.kind === 'copy') {
+      const hid = hostOf(st.ref)
+      const node = hid ? host.nodes.get(hid) : undefined
+      const from = propsOf(st.from)
+      if (node && from) node.props = { ...node.props, ...from }
+      continue
+    }
     const t = st.target
     if (t.kind === 'prop') {
       const hid = hostOf(t.ref)

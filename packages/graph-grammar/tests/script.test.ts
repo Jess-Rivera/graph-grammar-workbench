@@ -56,6 +56,22 @@ describe('box parsing', () => {
     expect(s.on.map((o) => o.kind)).toEqual(['set', 'step', 'set', 'set', 'remove'])
   })
 
+  it('expands a chained assignment so every target gets the one value', () => {
+    const s = parseScript(['on:', '  a1.p = b1.p = n = randInt(1, 5)', '  a1.q = b1.q == 3'].join('\n'))
+    const lines = s.on.map((o) =>
+      o.kind === 'set'
+        ? `${'name' in o.target ? o.target.name : o.target.ref + '.' + o.target.key} = ${o.src}`
+        : o.kind,
+    )
+    expect(lines).toEqual(['n = randInt(1, 5)', 'b1.p = n', 'a1.p = b1.p', 'a1.q = b1.q == 3'])
+  })
+
+  it('reads a wildcard copy', () => {
+    const s = parseScript(['on:', '  branch1.* = path1.*'].join('\n'))
+    expect(s.errors).toEqual([])
+    expect(s.on).toEqual([{ kind: 'copy', line: 2, ref: 'branch1', from: 'path1' }])
+  })
+
   it('reports bad lines with their line number', () => {
     const s = parseScript('before:\n  x++\non:\n  a1.k == 3\n  a1.k = (1 +')
     expect(s.errors.map((e) => e.line)).toEqual([2, 4, 5])

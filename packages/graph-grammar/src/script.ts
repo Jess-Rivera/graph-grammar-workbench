@@ -86,6 +86,8 @@ export type Stmt =
   | { kind: 'set'; line: number; target: Target; op: AssignOp; src: string; ast: Ast }
   | { kind: 'step'; line: number; target: Target; op: '++' | '--' }
   | { kind: 'remove'; line: number; target: Target }
+  /** `a.* = b.*`: every prop of b copied onto a (same names are overwritten). */
+  | { kind: 'copy'; line: number; ref: string; from: string }
 
 export interface Local {
   line: number
@@ -104,12 +106,50 @@ const TARGET = String.raw`([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.\s*([A-Za-z_][A-Za-z0-
 const ASSIGN = new RegExp(String.raw`^${TARGET}\s*(\+=|-=|\*=|\/=|=(?!=))\s*(.*)$`)
 const STEP = new RegExp(String.raw`^${TARGET}\s*(\+\+|--)$`)
 const REMOVE = new RegExp(String.raw`^remove\s+${TARGET}$`)
+const COPY = /^([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*\s*=(?!=)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*$/
 const HEADER = /^(before|on)\s*:$/i
 
 const scriptCache = new Map<string, Script>()
 
 function toTarget(a: string, b: string | undefined): Target {
   return b ? { kind: 'prop', ref: a, key: b } : { kind: 'name', name: a }
+}
+
+/**
+ * Split `a = b = expr` at its plain `=` signs (not ==, !=, <=, >=, +=, -=, *=, /=,
+ * and not inside quotes or brackets). Returns the pieces, or null with no chain.
+ */
+function splitChain(t: string): string[] | null {
+  const parts: string[] = []
+  let quote: string | null = null
+  let depth = 0
+  let from = 0
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]
+    if (quote) {
+      if (c === quote) quote = null
+    } else if (c === '"' || c === "'") quote = c
+    else if (c === '(' || c === '[') depth++
+    else if (c === ')' || c === ']') depth--
+    else if (c === '=' && depth === 0 && t[i + 1] !== '=' && !'=!<>+-*/'.includes(t[i - 1] ?? '')) {
+      parts.push(t.slice(from, i).trim())
+      from = i + 1
+    }
+  }
+  parts.push(t.slice(from).trim())
+  return parts.length > 2 ? parts : null
+}
+
+/** `a = b = c` becomes `b = c` then `a = b`, so every target gets the one value. */
+function expandChain(t: string): string[] {
+  const parts = splitChain(t)
+  if (!parts) return [t]
+  const targets = parts.slice(0, -1)
+  const word = new RegExp(`^${TARGET}$`)
+  if (!targets.every((x) => word.test(x))) return [t]
+  const out = [`${targets[targets.length - 1]} = ${parts[parts.length - 1]}`]
+  for (let i = targets.length - 2; i >= 0; i--) out.push(`${targets[i]} = ${targets[i + 1]}`)
+  return out
 }
 
 /** Parse a rule's change box (cached by text). */
@@ -119,7 +159,8 @@ export function parseScript(text: string | undefined): Script {
   if (hit) return hit
   const script: Script = { before: [], on: [], errors: [] }
   let section: 'before' | 'on' = 'on'
-  for (const { line, text: t } of codeLines(key)) {
+  const lines = codeLines(key).flatMap((l) => expandChain(l.text).map((text) => ({ line: l.line, text })))
+  for (const { line, text: t } of lines) {
     const header = HEADER.exec(t)
     if (header) {
       section = header[1].toLowerCase() as 'before' | 'on'
@@ -134,6 +175,11 @@ export function parseScript(text: string | undefined): Script {
       const ast = parseExpr(m[4])
       if (isParseError(ast)) script.errors.push({ line, error: ast.error })
       else script.before.push({ line, name: m[1], src: m[4], ast })
+      continue
+    }
+    const cp = COPY.exec(t)
+    if (cp) {
+      script.on.push({ kind: 'copy', line, ref: cp[1], from: cp[2] })
       continue
     }
     const rm = REMOVE.exec(t)
@@ -192,6 +238,11 @@ export function scriptNames(text: string | undefined): ScriptNames {
   }
   s.before.forEach((b) => readSrc(b.src))
   for (const st of s.on) {
+    if (st.kind === 'copy') {
+      refs.add(st.ref)
+      refs.add(st.from)
+      continue
+    }
     if (st.target.kind === 'prop') refs.add(st.target.ref)
     else writes.add(st.target.name)
     if (st.kind === 'set') readSrc(st.src)
