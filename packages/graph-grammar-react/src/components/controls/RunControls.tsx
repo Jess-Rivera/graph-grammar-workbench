@@ -48,12 +48,14 @@ export function RunControls() {
   const burst = (n: number) => {
     for (let i = 0; i < n; i++) app.engine.step()
     app.lastHighlight = null
+    app.lastStep = null
     app.emit('graph')
   }
   const runToEnd = () => {
     stopPlay()
     const applied = app.engine.run()
     app.lastHighlight = null
+    app.lastStep = null
     app.emit('graph')
     flash(`Applied ${applied} steps`)
   }
@@ -76,6 +78,7 @@ export function RunControls() {
     }
     const dt = performance.now() - t0
     app.lastHighlight = null
+    app.lastStep = null
     app.emit('graph')
     flash(
       `⚡ ${steps.toLocaleString()} steps in ${dt.toFixed(0)} ms → ${Math.round(steps / (dt / 1000)).toLocaleString()} steps/s · ${eng.index.nodes.size.toLocaleString()} nodes`,

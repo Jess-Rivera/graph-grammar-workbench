@@ -27,6 +27,7 @@ import { ExprFields } from './ExprEditor.tsx'
 import { FloatingPanel } from './FloatingPanel.tsx'
 import { exprText } from './exprText.ts'
 import { findLeftovers, removeLeftovers } from '../../leftovers.ts'
+import { propsForLabel } from '../../nodeProps.ts'
 import { ensureNames, renameRefInTexts, ruleNames } from '../../ruleText.ts'
 import { ExprReachContext, type ExprReach } from './exprCheck.ts'
 import {
@@ -210,7 +211,29 @@ function NodeInspector({
       <button className="danger small" onClick={onDelete}>
         Delete node
       </button>
+      <NodeProps label={node.label} />
     </div>
+  )
+}
+
+/** Names of the properties used on nodes with this label in any rule (no values). */
+function NodeProps({ label }: { label: string }) {
+  const app = useAppEvent('rules', 'graph')
+  if (!label) return null
+  const keys = propsForLabel(app.grammar, label)
+  return (
+    <>
+      <h5>Properties across all rules</h5>
+      {keys.length === 0 ? (
+        <div className="insp-note">None yet.</div>
+      ) : (
+        <ul className="node-props">
+          {keys.map((k) => (
+            <li key={k}>{k}</li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -227,9 +250,6 @@ function LhsExtras({ pn, commit }: { pn: PatternNode; commit: () => void }) {
           }}
         />
       </Field>
-      <div className="insp-note">
-        Checks on this node go in the Checks box under its panel, link counts too: degree({pn.ref ?? 'name'}) == 2
-      </div>
       {/* a node still carrying old predicates (from an import) shows them until they move */}
       {!!pn.predicates?.length && (
         <>
@@ -271,10 +291,6 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
   return (
     <>
       <h5>On delete , its edges</h5>
-      <div className="insp-note">
-        This LHS node is deleted (no mapping). Choose what happens to its edges to the rest of the graph when the rule
-        fires.
-      </div>
       <Field label="Strategy">
         <select
           value={strategy}
@@ -405,13 +421,7 @@ function PredicateEditor({ pn, commit }: { pn: Pick<PatternNode, 'predicates'>; 
 function RhsExtras({ rule, rn, commit }: { rule: Rule; rn: RhsNode; commit: () => void }) {
   return (
     <>
-      <div className="insp-note">
-        {rn.mapFrom
-          ? 'Preserves LHS node , relabels/keeps it. (drag the ↦ line to remap) It goes by its LHS name in the text.'
-          : 'New node , created by this rule.'}
-      </div>
       {!rn.mapFrom && <NameField rule={rule} node={rn} commit={commit} />}
-      <div className="insp-note">Changes to this node go in the RHS changes box under the canvas.</div>
       {!!rn.setProps && Object.keys(rn.setProps).length > 0 && (
         <>
           <h5>Set properties (on apply)</h5>

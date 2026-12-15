@@ -1092,6 +1092,31 @@
   background: var(--bg-1);
   box-shadow: 0 0 0 4px var(--bg-1);
 }
+.gg-root .rule-row.last-fired {
+  box-shadow: inset 3px 0 0 var(--good);
+}
+.gg-root .rule-row.last-skipped {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.gg-root .last-chip {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: color-mix(in oklch, var(--good) 24%, var(--bg));
+  color: var(--good);
+}
+.gg-root .rule-row.last-skipped .last-chip {
+  background: color-mix(in oklch, var(--warn) 24%, var(--bg));
+  color: var(--warn);
+}
+.gg-root .rule-row.last-done {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.gg-root .rule-row.last-done .last-chip {
+  background: color-mix(in oklch, var(--danger) 24%, var(--bg));
+  color: var(--danger);
+}
 .gg-root .match-badge {
   font-size: 11px;
   min-width: 20px;
@@ -2041,6 +2066,12 @@
   color: var(--text-faint);
   font-size: 12px;
   padding: 8px;
+}
+.gg-root .node-props {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  font-family: var(--mono, monospace);
 }
 .gg-root .pred-list {
   display: flex;

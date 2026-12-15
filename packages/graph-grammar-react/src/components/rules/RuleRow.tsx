@@ -43,6 +43,7 @@ export function RuleRow({
   dnd?: RuleDnd
 }) {
   const app = useApp()
+  const last = app.lastStep?.ruleId === rule.id ? app.lastStep : null
   const badge = count >= cap ? `${cap}+` : String(count)
   const problems = globalProblems(rule, app.grammar.globals)
   const leftovers = findLeftovers(rule)
@@ -61,6 +62,7 @@ export function RuleRow({
         'rule-row' +
         (active ? ' active' : '') +
         (open && !active ? ' open' : '') +
+        (last ? (last.done ? ' last-done' : last.applied ? ' last-fired' : ' last-skipped') : '') +
         (dnd?.dragging ? ' dragging' : '') +
         (dnd?.over ? ' drag-over' : '')
       }
@@ -127,6 +129,20 @@ export function RuleRow({
         <div className="rule-main">
           <div className="rule-name-row">
             <span className="rule-swatch" style={{ background: rule.color || labelColor(rule.name) }} />
+            {last && (
+              <span
+                className="last-chip"
+                title={
+                  last.done
+                    ? 'This was the last rule to fire; no rule has a match now'
+                    : last.applied
+                      ? 'This rule fired on the last step'
+                      : 'Picked on the last step, but skipped by its probability'
+                }
+              >
+                {last.done ? '■ Rules Complete' : last.applied ? '▶ just fired' : '▶ skipped'}
+              </span>
+            )}
             <span className="rule-name" title={rule.description || rule.name}>
               {rule.name}
             </span>

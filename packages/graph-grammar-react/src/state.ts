@@ -155,6 +155,8 @@ export class AppState {
   speed = 6 // steps per second when playing
   /** highlight info from the last applied rewrite, for the graph view. */
   lastHighlight: { created: Set<string>; deleted: Set<string> } | null = null
+  /** The rule the last Step picked: fired, or drawn but skipped by its probability. */
+  lastStep: { ruleId: string; applied: boolean; lastFired: string | null; done: boolean } | null = null
   /** Optional per-node appearance override for the host graph canvas. The
    *  renderer reads this each frame; set it via `<Workbench nodeStyle={…}>`. */
   nodeStyle?: NodeStyleResolver
@@ -314,6 +316,7 @@ export class AppState {
         : (this.grammar.rules[0]?.id ?? null)
       this.running = false
       this.lastHighlight = null
+      this.lastStep = null
       // Snapshots capture the composed grammar, not the module identities that
       // produced it, so drop the tracked module set on restore. The UI then
       // shows "nothing selected" until the user loads modules again , safer
@@ -334,6 +337,7 @@ export class AppState {
     this.activeRuleId = g.rules[0]?.id ?? null
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     // A direct load is a full replace, so it clears any tracked module set.
     // (Module-aware loads go through addGrammarModule / setGrammarModules.)
     this.modules.clear()
@@ -404,6 +408,7 @@ export class AppState {
     this.activeRuleId = this.grammar.rules[0]?.id ?? null
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     this.batch = null
     this.emit('grammar', 'rules', 'selectRule', 'graph', 'config', 'running', 'recenter', 'modules', 'batch')
     this.commit(label)
@@ -618,6 +623,7 @@ export class AppState {
     this.engine.reset(run.graph, run.globals)
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     this.emit('graph', 'recenter', 'config', 'running')
   }
 
@@ -625,6 +631,7 @@ export class AppState {
   resetGraph() {
     this.engine.reset()
     this.lastHighlight = null
+    this.lastStep = null
     this.emit('graph', 'recenter')
   }
 
@@ -633,6 +640,7 @@ export class AppState {
     this.grammar.start = g
     this.engine.reset(cloneGraph(g))
     this.lastHighlight = null
+    this.lastStep = null
     this.batch = null
     this.emit('graph', 'recenter', 'batch')
     this.commit(label)
@@ -924,6 +932,12 @@ export class AppState {
 
   step() {
     const r = this.engine.step()
+    const prev = this.lastStep?.lastFired ?? null
+    if (r.ruleId)
+      this.lastStep = { ruleId: r.ruleId, applied: r.applied, lastFired: r.applied ? r.ruleId : prev, done: false }
+    // nothing left to fire: the last rule that did fire is marked complete
+    else if (prev) this.lastStep = { ruleId: prev, applied: true, lastFired: prev, done: true }
+    else this.lastStep = null
     if (r.applied) {
       this.lastHighlight = {
         created: new Set([...r.createdNodes, ...r.createdEdges]),
