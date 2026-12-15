@@ -16,8 +16,8 @@
             "id": "lmxlqqh0p_hr_cbb1",
             "label": "Start",
             "props": {},
-            "x": 126.24775695800781,
-            "y": 100.09065246582031,
+            "x": 44,
+            "y": 44,
             "predicates": [],
             "ref": "Start1",
             "refAuto": true
@@ -26,8 +26,8 @@
             "id": "lmxlqqk21_hs_64ex",
             "label": "Path",
             "props": {},
-            "x": 133.86105346679688,
-            "y": 262.14501953125,
+            "x": 44,
+            "y": 198,
             "predicates": [],
             "ref": "Path1",
             "refAuto": true
@@ -36,8 +36,8 @@
             "id": "lmxlqqkr8_ht_9560",
             "label": "Path",
             "props": {},
-            "x": 279.05743408203125,
-            "y": 170.24169921875,
+            "x": 132,
+            "y": 88,
             "predicates": [],
             "ref": "Path2",
             "refAuto": true
@@ -46,8 +46,8 @@
             "id": "lmxlqqmp8_hu_c6yd",
             "label": "Tip",
             "props": {},
-            "x": 263.8308410644531,
-            "y": 374.1692199707031,
+            "x": 132,
+            "y": 242,
             "predicates": [],
             "ref": "Tip1",
             "refAuto": true
@@ -98,8 +98,8 @@
             "id": "rmxlqs4ci_hz_g6yr",
             "label": "Start",
             "props": {},
-            "x": 94.96077728271484,
-            "y": 100.77041244506836,
+            "x": 44,
+            "y": 44,
             "mapFrom": "lmxlqqh0p_hr_cbb1",
             "predicates": []
           },
@@ -107,8 +107,8 @@
             "id": "rmxlqs4ci_i0_8a7k",
             "label": "nPath",
             "props": {},
-            "x": 111.2750473022461,
-            "y": 262.28100204467773,
+            "x": 44,
+            "y": 198,
             "mapFrom": "lmxlqqk21_hs_64ex",
             "predicates": []
           },
@@ -116,8 +116,8 @@
             "id": "rmxlqs4ci_i1_eqcd",
             "label": "Path",
             "props": {},
-            "x": 315.2024917602539,
-            "y": 163.85198593139648,
+            "x": 132,
+            "y": 88,
             "mapFrom": "lmxlqqkr8_ht_9560",
             "predicates": []
           },
@@ -125,8 +125,8 @@
             "id": "rmxlqs4ci_i2_dx1m",
             "label": "Tip",
             "props": {},
-            "x": 325.53482818603516,
-            "y": 372.6737632751465,
+            "x": 132,
+            "y": 242,
             "mapFrom": "lmxlqqmp8_hu_c6yd",
             "predicates": []
           }
@@ -195,6 +195,12 @@
         "Path": 2,
         "Tip": 1
       },
+      "panelPos": {
+        "rhs": {
+          "x": 502,
+          "y": 49
+        }
+      },
       "color": "#80ff00",
       "group": "Central Loop Growth"
     },
@@ -214,8 +220,8 @@
             "id": "lmxlqzrao_1_5ld8",
             "label": "Path",
             "props": {},
-            "x": 269.8127136230469,
-            "y": 217.00904846191406,
+            "x": 220,
+            "y": 176,
             "predicates": [],
             "ref": "Path1",
             "refAuto": true
@@ -309,6 +315,16 @@
         "Path": 2,
         "Tip": 1
       },
+      "panelPos": {
+        "lhs": {
+          "x": 21,
+          "y": 40
+        },
+        "rhs": {
+          "x": 552,
+          "y": 37
+        }
+      },
       "color": "#80ff80",
       "group": "Central Loop Growth"
     },
@@ -329,7 +345,7 @@
             "label": "nPath",
             "props": {},
             "x": 208.36256408691406,
-            "y": 149.57705688476562,
+            "y": 148.8721160888672,
             "predicates": [],
             "ref": "nPath1",
             "refAuto": true
@@ -423,6 +439,7 @@
         "nPath": 2,
         "Tip": 1
       },
+      "color": "#80ff00",
       "group": "Central Loop Growth"
     },
     {
@@ -575,6 +592,7 @@
         "nPath": 1,
         "Gym": 1
       },
+      "color": "#80ff00",
       "group": "Central Loop Growth"
     },
     {
@@ -593,8 +611,8 @@
             "id": "lmxm76gks_2_a2kz",
             "label": "Path",
             "props": {},
-            "x": 221.95774841308594,
-            "y": 170.24169921875,
+            "x": 220,
+            "y": 176,
             "ref": "Path1",
             "refAuto": true
           }
@@ -608,16 +626,16 @@
             "id": "rmxm76jbo_3_fxa2",
             "label": "Path",
             "props": {},
-            "x": 121.33543395996094,
-            "y": 172.41693115234375,
+            "x": 132,
+            "y": 176,
             "mapFrom": "lmxm76gks_2_a2kz"
           },
           {
             "id": "rmxm76k64_4_6byb",
             "label": "branch",
             "props": {},
-            "x": 125.68589782714844,
-            "y": 281.1782684326172,
+            "x": 132,
+            "y": 264,
             "mapFrom": null,
             "ref": "branch1",
             "refAuto": true
@@ -642,12 +660,13 @@
         }
       ],
       "embedding": [],
-      "script": "on:\n  Path1.pathBranchCount++\n  branch1.rootPos = Path1.pathPos\n  branch1.pathORnpath = \"path\"\n  branch1.corridorAttempt = false",
+      "script": "on:\n  Path1.pathBranchCount++\n  branch1.rootPos = Path1.pathPos\n  branch1.pathORnpath = \"path\"\n  branch1.corridorAttempt = false\n  branch1.branchPos = 1\n  branch1.hadChild = false\n  branch1.childMutated = false\n  branch1.branchAlive = true",
       "refSeq": {
         "Path": 1,
         "branch": 1
       },
-      "group": "Branch"
+      "group": "Branch",
+      "link": 1
     },
     {
       "id": "rulemxm78640_6_7wgg",
@@ -665,8 +684,8 @@
             "id": "lmxm76gks_2_a2kz",
             "label": "nPath",
             "props": {},
-            "x": 213.25685119628906,
-            "y": 173.50454711914062,
+            "x": 220,
+            "y": 176,
             "ref": "nPath1",
             "refAuto": true
           }
@@ -680,16 +699,16 @@
             "id": "rmxm76jbo_3_fxa2",
             "label": "nPath",
             "props": {},
-            "x": 121.33543395996094,
-            "y": 172.41693115234375,
+            "x": 132,
+            "y": 176,
             "mapFrom": "lmxm76gks_2_a2kz"
           },
           {
             "id": "rmxm76k64_4_6byb",
             "label": "branch",
             "props": {},
-            "x": 125.14201354980469,
-            "y": 277.3716278076172,
+            "x": 132,
+            "y": 286,
             "mapFrom": null,
             "ref": "branch1",
             "refAuto": true
@@ -714,7 +733,7 @@
         }
       ],
       "embedding": [],
-      "script": "on:\n  nPath1.npathBranchCount++\n  branch1.rootPos = nPath1.npathPos\n  branch1.pathORnpath = \"npath\"\n  branch1.corridorAttempt = false",
+      "script": "on:\n  nPath1.npathBranchCount++\n  branch1.rootPos = nPath1.npathPos\n  branch1.pathORnpath = \"npath\"\n  branch1.corridorAttempt = false\n  branch1.branchPos = 1\n  branch1.hadChild = false\n  branch1.childMutated = false\n  branch1.branchAlive = true",
       "refSeq": {
         "nPath": 2,
         "branch": 1
@@ -725,60 +744,132 @@
           "y": 50
         }
       },
-      "group": "Branch"
+      "group": "Branch",
+      "link": 1
     },
     {
-      "id": "rulemxmhof15_gm_92cq",
-      "name": "R2.2 Brick Corridor Start",
+      "id": "rulemxnkh7mo_1_j423",
+      "name": "R2.G1 Grow Branch",
       "enabled": true,
-      "weight": 1,
+      "weight": 50,
       "probability": 1,
       "priority": 899,
       "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
-            "id": "lmxmhpalg_gn_kyfv",
+            "id": "lmxnkrmhy_4e_agsh",
             "label": "branch",
             "props": {},
-            "x": 215.70162056474265,
-            "y": 218.29523427071138,
+            "x": 242,
+            "y": 242,
             "ref": "branch1",
             "refAuto": true
           }
         ],
         "edges": [],
-        "checks": "branch1.corridorAttempt = false"
+        "checks": "branch1.branchPos <= branchMaxLength\nbranch1.branchAlive\n!branch1.hadChild"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxmhpcyl_go_7sm8",
+            "id": "rmxnkrpb8_4f_4luj",
             "label": "branch",
             "props": {},
-            "x": 126.39093632470895,
-            "y": 219.9379983958534,
-            "mapFrom": "lmxmhpalg_gn_kyfv"
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxnkrmhy_4e_agsh"
+          },
+          {
+            "id": "rmxnkvxy7_4i_evt4",
+            "label": "branch",
+            "props": {},
+            "x": 286,
+            "y": 242,
+            "mapFrom": null,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnkvxy7_4j_cg9e",
+            "source": "rmxnkrpb8_4f_4luj",
+            "target": "rmxnkvxy7_4i_evt4",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnkrmhy_4e_agsh",
+          "rhsNodeId": "rmxnkrpb8_4f_4luj"
+        }
+      ],
+      "embedding": [],
+      "script": "on: \n  branch2.branchPos = branch1.branchPos + 1\n  branch2.branchAlive = true\n  branch2.hadChild = false\n  branch2.corridorAttempt = false\n  branch2.rootPos = branch1.rootPos\n  branch2.pathORnpath = branch1.pathORnpath\n  branch2.childMutated = false\n  branch1.hadChild = true\n  ",
+      "refSeq": {
+        "branch": 2
+      },
+      "group": "Branch/Grow",
+      "link": 2
+    },
+    {
+      "id": "rulemxnkv0mb_4g_6ms",
+      "name": "R2.G2 Branch dies",
+      "enabled": true,
+      "weight": 50,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnkrmhy_4e_agsh",
+            "label": "branch",
+            "props": {},
+            "x": 242,
+            "y": 242,
+            "ref": "branch1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "branch1.branchPos <= branchMaxLength\nbranch1.branchAlive\n!branch1.hadChild"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnkrpb8_4f_4luj",
+            "label": "branch",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxnkrmhy_4e_agsh"
           }
         ],
         "edges": []
       },
       "morphism": [
         {
-          "lhsNodeId": "lmxmhpalg_gn_kyfv",
-          "rhsNodeId": "rmxmhpcyl_go_7sm8"
+          "lhsNodeId": "lmxnkrmhy_4e_agsh",
+          "rhsNodeId": "rmxnkrpb8_4f_4luj"
         }
       ],
       "embedding": [],
-      "script": "on: \n  branch1.corridorAttempt = true",
+      "script": "on:\n  branch1.branchAlive = false",
       "refSeq": {
         "branch": 1
       },
-      "group": "Corridor"
+      "group": "Branch/Grow",
+      "link": 2
     },
     {
-      "id": "rulemxmfr2qr_8t_13yh",
-      "name": "R2.2a Path Corridor Start",
+      "id": "rulemxnqttb2_2d9_b2s5",
+      "name": "R2.M1 Mutated Child",
       "enabled": true,
       "weight": 1,
       "probability": 1,
@@ -787,141 +878,80 @@
       "lhs": {
         "nodes": [
           {
-            "id": "lmxmfrz7k_8u_9txh",
-            "label": "Path",
-            "props": {},
-            "x": 196.3508828239884,
-            "y": 104.64313467076491,
-            "ref": "Path1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmfs050_8v_dhlj",
-            "label": "Path",
-            "props": {},
-            "x": 197.63989337857808,
-            "y": 313.305690238344,
-            "ref": "Path2",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmfs5e0_8w_5xaf",
+            "id": "lmxnquap8_2da_275z",
             "label": "branch",
             "props": {},
-            "x": 298.68296937961236,
-            "y": 176.10352523942524,
+            "x": 176,
+            "y": 176,
             "ref": "branch1",
             "refAuto": true
           },
           {
-            "id": "lmxmfs6zi_8x_bvn5",
+            "id": "lmxnqub4m_2db_h6f7",
             "label": "branch",
             "props": {},
-            "x": 297.0401874750606,
-            "y": 406.47579720404315,
+            "x": 176,
+            "y": 264,
             "ref": "branch2",
             "refAuto": true
           }
         ],
         "edges": [
           {
-            "id": "emxmfvk7w_8y_9gwk",
-            "source": "lmxmfs050_8v_dhlj",
-            "target": "lmxmfs6zi_8x_bvn5",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "predicates": []
-          },
-          {
-            "id": "emxmfvlg0_8z_9t11",
-            "source": "lmxmfrz7k_8u_9txh",
-            "target": "lmxmfs5e0_8w_5xaf",
+            "id": "emxnqulkc_2de_9aut",
+            "source": "lmxnquap8_2da_275z",
+            "target": "lmxnqub4m_2db_h6f7",
             "label": "",
             "props": {},
             "directed": true,
             "predicates": []
           }
         ],
-        "checks": "1 < Path2.pathPos - Path1.pathPos <= 4\nbranch1.corridorAttempt = false\nbranch2.corridorAttempt = false\n"
+        "checks": "!branch1.childMutated"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxmg2jtn_90_3ose",
-            "label": "Path",
+            "id": "rmxnquf19_2dc_9ifd",
+            "label": "branch",
             "props": {},
-            "x": 83.57740265990083,
-            "y": 91.37456903770635,
-            "mapFrom": "lmxmfrz7k_8u_9txh"
+            "x": 110,
+            "y": 176,
+            "mapFrom": "lmxnquap8_2da_275z"
           },
           {
-            "id": "rmxmg2pbk_91_bpq7",
-            "label": "Corridor Entry",
+            "id": "rmxnquh7j_2dd_kgvd",
+            "label": "branch",
             "props": {},
-            "x": 199.3924779456247,
-            "y": 157.9066494515309,
-            "mapFrom": "lmxmfs5e0_8w_5xaf"
+            "x": 110,
+            "y": 264,
+            "mapFrom": "lmxnqub4m_2db_h6f7"
           },
           {
-            "id": "rmxmg2we0_93_56ok",
-            "label": "Path",
+            "id": "rmxnquvp8_2dg_enx3",
+            "label": "branch",
             "props": {},
-            "x": 69.61391648589859,
-            "y": 318.89780040659406,
-            "mapFrom": "lmxmfs050_8v_dhlj"
-          },
-          {
-            "id": "rmxmg30by_94_dr78",
-            "label": "Corridor Exit",
-            "props": {},
-            "x": 193.64286573556183,
-            "y": 409.25002286291186,
-            "mapFrom": "lmxmfs6zi_8x_bvn5"
-          },
-          {
-            "id": "rmxmg3vr4_96_k2sh",
-            "label": "Corridor Tip",
-            "props": {},
-            "x": 252.79497575612436,
-            "y": 288.1697537952542,
+            "x": 198,
+            "y": 264,
             "mapFrom": null,
-            "ref": "CorridorTip1",
+            "ref": "branch3",
             "refAuto": true
           }
         ],
         "edges": [
           {
-            "id": "emxmg2u29_92_frej",
-            "source": "rmxmg2jtn_90_3ose",
-            "target": "rmxmg2pbk_91_bpq7",
+            "id": "emxnqutak_2df_2frb",
+            "source": "rmxnquf19_2dc_9ifd",
+            "target": "rmxnquh7j_2dd_kgvd",
             "label": "",
             "props": {},
             "directed": true,
             "setProps": {}
           },
           {
-            "id": "emxmg31z3_95_dvuu",
-            "source": "rmxmg30by_94_dr78",
-            "target": "rmxmg2we0_93_56ok",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmg4alh_97_35tl",
-            "source": "rmxmg2pbk_91_bpq7",
-            "target": "rmxmg3vr4_96_k2sh",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmg4bzk_98_kxbv",
-            "source": "rmxmg3vr4_96_k2sh",
-            "target": "rmxmg30by_94_dr78",
+            "id": "emxnquvp8_2dh_fiof",
+            "source": "rmxnquf19_2dc_9ifd",
+            "target": "rmxnquvp8_2dg_enx3",
             "label": "",
             "props": {},
             "directed": true,
@@ -931,599 +961,170 @@
       },
       "morphism": [
         {
-          "lhsNodeId": "lmxmfrz7k_8u_9txh",
-          "rhsNodeId": "rmxmg2jtn_90_3ose"
+          "lhsNodeId": "lmxnquap8_2da_275z",
+          "rhsNodeId": "rmxnquf19_2dc_9ifd"
         },
         {
-          "lhsNodeId": "lmxmfs5e0_8w_5xaf",
-          "rhsNodeId": "rmxmg2pbk_91_bpq7"
-        },
-        {
-          "lhsNodeId": "lmxmfs050_8v_dhlj",
-          "rhsNodeId": "rmxmg2we0_93_56ok"
-        },
-        {
-          "lhsNodeId": "lmxmfs6zi_8x_bvn5",
-          "rhsNodeId": "rmxmg30by_94_dr78"
+          "lhsNodeId": "lmxnqub4m_2db_h6f7",
+          "rhsNodeId": "rmxnquh7j_2dd_kgvd"
         }
       ],
       "embedding": [],
-      "script": "before:\n  gap = branch2.rootPos - branch1.rootPos\non:\n  CorridorTip1.corridorLen = randInt(gap + 1, gap * 1.5)\n  CorridorTip1.corridorStep = 2\n  CorridorTip1.pathORnpath = branch2.pathORnpath\n  CorridorTip1.exitPos = Path2.pathPos\n  CorridorTip1.entryPos = Path1.pathPos\n  branch1.corridorStep = 1\n  branch1.corridorLen = CorridorTip1.corridorLen\n  branch1.exitPos = Path2.pathPos\n  branch1.entryPos = Path1.pathPos\n  branch2.corridorLen = CorridorTip1.corridorLen\n  branch2.exitPos = Path2.pathPos\n  branch2.entryPos = Path1.pathPos\n  remove branch1.corridorAttempt\n  remove branch2.corridorAttempt",
+      "script": "on:\n  branch1.childMutated = true\n  branch2.childMutated = true\n  branch3.branchPos = branch2.branchPos\n  branch3.pathORnpath = branch1.pathORnpath\n  branch3.corridorAttempt = false\n  branch3.hadChild = false\n  branch3.childMutated = true\n  branch3.branchAlive = false\n  branch3.rootPos = branch1.rootPos",
       "refSeq": {
-        "Path": 2,
-        "branch": 3,
-        "CorridorTip": 1
+        "branch": 3
       },
-      "group": "Corridor"
+      "group": "Branch/Mutate",
+      "link": 3
     },
     {
-      "id": "rulemxmg9tjk_dv_hnw8",
-      "name": "R2.2b nPath Corridor Start ",
+      "id": "rulemxntxf3r_1_iddj",
+      "name": "R2.M2 Dead Child",
       "enabled": true,
-      "weight": 1,
+      "weight": 5,
       "probability": 1,
       "priority": 899,
       "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
-            "id": "lmxmfrz7k_8u_9txh",
-            "label": "nPath",
-            "props": {},
-            "x": 196.3508828239884,
-            "y": 104.64313467076491,
-            "ref": "nPath1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmfs050_8v_dhlj",
-            "label": "nPath",
-            "props": {},
-            "x": 197.63989337857808,
-            "y": 313.305690238344,
-            "ref": "nPath2",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmfs5e0_8w_5xaf",
+            "id": "lmxntypgz_2_5cyx",
             "label": "branch",
             "props": {},
-            "x": 298.68296937961236,
-            "y": 176.10352523942524,
+            "x": 286,
+            "y": 176,
             "ref": "branch1",
             "refAuto": true
           },
           {
-            "id": "lmxmfs6zi_8x_bvn5",
+            "id": "lmxntyqes_3_9wop",
             "label": "branch",
             "props": {},
-            "x": 297.0401874750606,
-            "y": 406.47579720404315,
+            "x": 286,
+            "y": 286,
             "ref": "branch2",
             "refAuto": true
           }
         ],
         "edges": [
           {
-            "id": "emxmfvk7w_8y_9gwk",
-            "source": "lmxmfs050_8v_dhlj",
-            "target": "lmxmfs6zi_8x_bvn5",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "predicates": []
-          },
-          {
-            "id": "emxmfvlg0_8z_9t11",
-            "source": "lmxmfrz7k_8u_9txh",
-            "target": "lmxmfs5e0_8w_5xaf",
+            "id": "emxntyref_4_l9yc",
+            "source": "lmxntypgz_2_5cyx",
+            "target": "lmxntyqes_3_9wop",
             "label": "",
             "props": {},
             "directed": true,
             "predicates": []
           }
         ],
-        "checks": "1 < nPath2.npathPos - nPath1.npathPos <= 4\nbranch1.corridorAttempt = false\nbranch2.corridorAttempt = false"
+        "checks": "!branch1.childMutated\n"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxmg2jtn_90_3ose",
-            "label": "nPath",
-            "props": {},
-            "x": 83.57740265990083,
-            "y": 91.37456903770635,
-            "mapFrom": "lmxmfrz7k_8u_9txh"
-          },
-          {
-            "id": "rmxmg2pbk_91_bpq7",
-            "label": "Corridor Entry",
-            "props": {},
-            "x": 219.8355931799997,
-            "y": 143.8079632332692,
-            "mapFrom": "lmxmfs5e0_8w_5xaf"
-          },
-          {
-            "id": "rmxmg2we0_93_56ok",
-            "label": "nPath",
-            "props": {},
-            "x": 69.61391648589859,
-            "y": 318.89780040659406,
-            "mapFrom": "lmxmfs050_8v_dhlj"
-          },
-          {
-            "id": "rmxmg30by_94_dr78",
-            "label": "Corridor Exit",
-            "props": {},
-            "x": 212.67612989571808,
-            "y": 406.43029019689624,
-            "mapFrom": "lmxmfs6zi_8x_bvn5"
-          },
-          {
-            "id": "rmxmg3vr4_96_k2sh",
-            "label": "Corridor Tip",
-            "props": {},
-            "x": 273.9429860100306,
-            "y": 281.1204068714261,
-            "mapFrom": null,
-            "ref": "CorridorTip1",
-            "refAuto": true
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmg2u29_92_frej",
-            "source": "rmxmg2jtn_90_3ose",
-            "target": "rmxmg2pbk_91_bpq7",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmg31z3_95_dvuu",
-            "source": "rmxmg30by_94_dr78",
-            "target": "rmxmg2we0_93_56ok",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmg4alh_97_35tl",
-            "source": "rmxmg2pbk_91_bpq7",
-            "target": "rmxmg3vr4_96_k2sh",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmg4bzk_98_kxbv",
-            "source": "rmxmg3vr4_96_k2sh",
-            "target": "rmxmg30by_94_dr78",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          }
-        ]
-      },
-      "morphism": [
-        {
-          "lhsNodeId": "lmxmfrz7k_8u_9txh",
-          "rhsNodeId": "rmxmg2jtn_90_3ose"
-        },
-        {
-          "lhsNodeId": "lmxmfs5e0_8w_5xaf",
-          "rhsNodeId": "rmxmg2pbk_91_bpq7"
-        },
-        {
-          "lhsNodeId": "lmxmfs050_8v_dhlj",
-          "rhsNodeId": "rmxmg2we0_93_56ok"
-        },
-        {
-          "lhsNodeId": "lmxmfs6zi_8x_bvn5",
-          "rhsNodeId": "rmxmg30by_94_dr78"
-        }
-      ],
-      "embedding": [],
-      "script": "before:\n  gap = branch2.rootPos - branch1.rootPos\non:\n  CorridorTip1.corridorLen = randInt(gap + 1, gap * 1.5)\n  CorridorTip1.corridorStep = 2\n  CorridorTip1.pathORnpath = branch2.pathORnpath\n  CorridorTip1.exitPos = nPath2.npathPos\n  CorridorTip1.entryPos = nPath1.npathPos\n  branch1.corridorStep = 1\n  branch1.corridorLen = CorridorTip1.corridorLen\n  branch1.exitPos = nPath2.npathPos\n  branch1.entryPos = nPath1.npathPos\n  branch2.corridorLen = CorridorTip1.corridorLen\n  branch2.exitPos = nPath2.npathPos\n  branch2.entryPos = nPath1.npathPos\n  remove branch1.corridorAttempt\n  remove branch2.corridorAttempt",
-      "refSeq": {
-        "Path": 2,
-        "branch": 3,
-        "CorridorTip": 1,
-        "nPath": 2
-      },
-      "group": "Corridor"
-    },
-    {
-      "id": "rulemxmhx5m0_1tr_dmmk",
-      "name": "R2.3 Corridor Growth",
-      "enabled": true,
-      "weight": 1,
-      "probability": 1,
-      "priority": 898,
-      "maxApplications": 0,
-      "lhs": {
-        "nodes": [
-          {
-            "id": "lmxmhzi56_1ts_93x8",
-            "label": "*",
-            "props": {},
-            "x": 230.8586851361111,
-            "y": 134.777107656228,
-            "ref": "any1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmhzozm_1tt_809r",
-            "label": "Corridor Tip",
-            "props": {},
-            "x": 248.92912607149268,
-            "y": 299.05380464098494,
-            "ref": "CorridorTip1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmhztum_1tu_30v6",
-            "label": "Corridor Exit",
-            "props": {},
-            "x": 202.1102684976015,
-            "y": 402.5481756572584,
-            "ref": "CorridorExit1",
-            "refAuto": true
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmhzwkb_1tv_gh4i",
-            "source": "lmxmhzozm_1tt_809r",
-            "target": "lmxmhztum_1tu_30v6",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "predicates": []
-          },
-          {
-            "id": "emxmi00jd_1tw_ejpc",
-            "source": "lmxmhzi56_1ts_93x8",
-            "target": "lmxmhzozm_1tt_809r",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "predicates": []
-          }
-        ],
-        "checks": "CorridorTip1.corridorStep < CorridorTip1.corridorLen"
-      },
-      "rhs": {
-        "nodes": [
-          {
-            "id": "rmxmi1rjv_1tx_3bdh",
-            "label": "*",
-            "props": {},
-            "x": 171.11784404568232,
-            "y": 133.9557167039521,
-            "mapFrom": "lmxmhzi56_1ts_93x8"
-          },
-          {
-            "id": "rmxmi1t5u_1ty_4ips",
-            "label": "Corridor Tip",
-            "props": {},
-            "x": 300.8964410642278,
-            "y": 329.4450031840463,
-            "mapFrom": "lmxmhzozm_1tt_809r"
-          },
-          {
-            "id": "rmxmi1vay_1tz_jepi",
-            "label": "Corridor Exit",
-            "props": {},
-            "x": 175.7819990108742,
-            "y": 407.71561072369377,
-            "mapFrom": "lmxmhztum_1tu_30v6"
-          },
-          {
-            "id": "rmxmi21gv_1u1_4tp5",
-            "label": "Corridor",
-            "props": {},
-            "x": 355.9291903814682,
-            "y": 221.02239313057618,
-            "mapFrom": null,
-            "ref": "Corridor1",
-            "refAuto": true
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmi1yig_1u0_frrr",
-            "source": "rmxmi1t5u_1ty_4ips",
-            "target": "rmxmi1vay_1tz_jepi",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmi2iiz_1u2_4qsa",
-            "source": "rmxmi1rjv_1tx_3bdh",
-            "target": "rmxmi21gv_1u1_4tp5",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          },
-          {
-            "id": "emxmi2je5_1u3_ckko",
-            "source": "rmxmi21gv_1u1_4tp5",
-            "target": "rmxmi1t5u_1ty_4ips",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          }
-        ]
-      },
-      "morphism": [
-        {
-          "lhsNodeId": "lmxmhzi56_1ts_93x8",
-          "rhsNodeId": "rmxmi1rjv_1tx_3bdh"
-        },
-        {
-          "lhsNodeId": "lmxmhzozm_1tt_809r",
-          "rhsNodeId": "rmxmi1t5u_1ty_4ips"
-        },
-        {
-          "lhsNodeId": "lmxmhztum_1tu_30v6",
-          "rhsNodeId": "rmxmi1vay_1tz_jepi"
-        }
-      ],
-      "embedding": [],
-      "script": "before:\n  \non:\n  Corridor1.corridorLen = CorridorTip1.corridorLen\n  Corridor1.corridorStep = CorridorTip1.corridorStep\n  Corridor1.pathORnpath = CorridorTip1.pathORnpath\n  Corridor1.entryPos = CorridorTip1.entryPos\n  Corridor1.exitPos = CorridorTip1.exitPos\n  CorridorTip1.corridorStep++",
-      "refSeq": {
-        "branch": 1,
-        "any": 2,
-        "CorridorTip": 2,
-        "CorridorExit": 3,
-        "Corridor": 1
-      },
-      "group": "Corridor"
-    },
-    {
-      "id": "rulemxmiqvv6_2ay_hixh",
-      "name": "R2.4.2a Corridor Cleanup Path",
-      "enabled": true,
-      "weight": 1,
-      "probability": 1,
-      "priority": 897,
-      "maxApplications": 0,
-      "lhs": {
-        "nodes": [
-          {
-            "id": "lmxmirgoz_2b0_51go",
-            "label": "Corridor Exit",
-            "props": {},
-            "x": 183.8506180147404,
-            "y": 364.2260047570319,
-            "ref": "CorridorExit1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmirimx_2b1_ayfl",
-            "label": "Corridor Tip",
-            "props": {},
-            "x": 214.49343882901374,
-            "y": 274.35830236406025,
-            "ref": "CorridorTip1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmjfi3v_3bn_5lcn",
-            "label": "Corridor Entry",
-            "props": {},
-            "x": 205.58309936523438,
-            "y": 138.21749877929688,
-            "ref": "CorridorEntry3",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmmk0a2_264_ce1z",
-            "label": "*",
-            "props": {},
-            "x": 98.43304443359375,
-            "y": 437.814697265625,
-            "ref": "any1",
-            "refAuto": true
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmirkc3_2b2_4c2y",
-            "source": "lmxmirimx_2b1_ayfl",
-            "target": "lmxmirgoz_2b0_51go",
-            "label": "",
-            "props": {},
-            "directed": false,
-            "predicates": []
-          },
-          {
-            "id": "emxmjfwuw_3bo_6dzb",
-            "source": "lmxmjfi3v_3bn_5lcn",
-            "target": "lmxmirimx_2b1_ayfl",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "predicates": [],
-            "path": {
-              "min": 1,
-              "via": "Corridor"
-            }
-          },
-          {
-            "id": "emxmmk0a2_265_dwag",
-            "source": "lmxmirgoz_2b0_51go",
-            "target": "lmxmmk0a2_264_ce1z",
-            "label": "",
-            "props": {},
-            "directed": false,
-            "predicates": []
-          }
-        ]
-      },
-      "rhs": {
-        "nodes": [
-          {
-            "id": "rmxmiro5l_2b3_8jeu",
-            "label": "Corridor",
-            "props": {},
-            "x": 174.2431921526038,
-            "y": 279.16386916665556,
-            "mapFrom": "lmxmirimx_2b1_ayfl"
-          },
-          {
-            "id": "rmxmjga4h_3bp_jss7",
-            "label": "Corridor",
-            "props": {},
-            "x": 163.611328125,
-            "y": 145.266845703125,
-            "mapFrom": "lmxmjfi3v_3bn_5lcn"
-          },
-          {
-            "id": "rmxmmk7ef_266_3slg",
-            "label": "*",
-            "props": {},
-            "x": 117.08563232421875,
-            "y": 432.8801574707031,
-            "mapFrom": "lmxmmk0a2_264_ce1z"
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmmk9bh_267_2vjd",
-            "source": "rmxmiro5l_2b3_8jeu",
-            "target": "rmxmmk7ef_266_3slg",
-            "label": "",
-            "props": {},
-            "directed": true,
-            "setProps": {}
-          }
-        ]
-      },
-      "morphism": [
-        {
-          "lhsNodeId": "lmxmirimx_2b1_ayfl",
-          "rhsNodeId": "rmxmiro5l_2b3_8jeu"
-        },
-        {
-          "lhsNodeId": "lmxmjfi3v_3bn_5lcn",
-          "rhsNodeId": "rmxmjga4h_3bp_jss7"
-        },
-        {
-          "lhsNodeId": "lmxmmk0a2_264_ce1z",
-          "rhsNodeId": "rmxmmk7ef_266_3slg"
-        }
-      ],
-      "embedding": [],
-      "refSeq": {
-        "CorridorEntry": 3,
-        "CorridorExit": 3,
-        "CorridorTip": 2,
-        "Corridor": 1,
-        "branch": 1,
-        "any": 1
-      },
-      "group": "Corridor"
-    },
-    {
-      "id": "rulemxmjk90a_3mv_39j5",
-      "name": "R2.5  Branch Path Jump",
-      "enabled": true,
-      "weight": 1,
-      "probability": 1,
-      "priority": 896,
-      "maxApplications": 0,
-      "lhs": {
-        "nodes": [
-          {
-            "id": "lmxmjl0yd_3mw_jb03",
+            "id": "rmxntyu9i_5_8mlr",
             "label": "branch",
             "props": {},
-            "x": 195.0090789794922,
-            "y": 102.265869140625,
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxntypgz_2_5cyx"
+          },
+          {
+            "id": "rmxnu9phh_6h_fpi",
+            "label": "branch",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "mapFrom": "lmxntyqes_3_9wop"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnu9qmd_6i_fjov",
+            "source": "rmxntyu9i_5_8mlr",
+            "target": "rmxnu9phh_6h_fpi",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxntypgz_2_5cyx",
+          "rhsNodeId": "rmxntyu9i_5_8mlr"
+        },
+        {
+          "lhsNodeId": "lmxntyqes_3_9wop",
+          "rhsNodeId": "rmxnu9phh_6h_fpi"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  branch1.childMutated = true",
+      "refSeq": {
+        "branch": 2,
+        "any": 2
+      },
+      "group": "Branch/Mutate",
+      "link": 3
+    },
+    {
+      "id": "rulemxnv9dr8_34n_3e16",
+      "name": "R3.1 Small Loop",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 800,
+      "maxApplications": 2,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnvjz7l_4c_g8d9",
+            "label": "branch",
+            "props": {},
+            "x": 198,
+            "y": 176,
             "ref": "branch1",
             "refAuto": true
           },
           {
-            "id": "lmxmjl7zw_3my_coi9",
+            "id": "lmxnvjzyp_4d_k9at",
             "label": "branch",
             "props": {},
-            "x": 200.6485824584961,
-            "y": 339.82879638671875,
+            "x": 198,
+            "y": 330,
             "ref": "branch2",
             "refAuto": true
-          },
-          {
-            "id": "lmxmlsu0e_90r_92py",
-            "label": "Start",
-            "props": {},
-            "x": 18.358480621084166,
-            "y": 35.632112868668315,
-            "ref": "Start1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlt03y_90t_de0e",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 9.0693790407,
-            "y": 436.6117359599552,
-            "ref": "PreGym1",
-            "refAuto": true
           }
         ],
         "edges": [],
-        "checks": "abs(branch2.rootPos - branch1.rootPos) <= 3\ndegree(branch1) < 3\ndegree(branch2) < 3\ndist(Start1, branch1) + 1 + dist(branch2, PreGym1) >= dist(Start1, PreGym1)\ndist(Start1, branch2) + 1 + dist(branch1, PreGym1) >= dist(Start1, PreGym1)"
+        "checks": "branch1.branchPos = 2\nbranch2.branchPos = 2\nabs(branch2.rootPos - branch1.rootPos) < 3\nbranch1.pathORnpath = branch2.pathORnpath\ndegree(branch1) < 3\ndegree(branch2) < 3\ndist(branch1, branch2) > 1"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxmjl3fr_3mx_du",
+            "id": "rmxnvlvq2_4e_2mb0",
             "label": "branch",
             "props": {},
-            "x": 191.80865478515625,
-            "y": 98.74119567871094,
-            "mapFrom": "lmxmjl0yd_3mw_jb03"
+            "x": 110,
+            "y": 176,
+            "mapFrom": "lmxnvjz7l_4c_g8d9"
           },
           {
-            "id": "rmxmjl90x_3mz_ejyz",
+            "id": "rmxnvlxak_4f_esf8",
             "label": "branch",
             "props": {},
-            "x": 193.9234619140625,
-            "y": 336.30413818359375,
-            "mapFrom": "lmxmjl7zw_3my_coi9"
-          },
-          {
-            "id": "rmxmlsux3_90s_6ceb",
-            "label": "Start",
-            "props": {},
-            "x": 104.79158076224303,
-            "y": 37.18030530717887,
-            "mapFrom": "lmxmlsu0e_90r_92py"
-          },
-          {
-            "id": "rmxmlt124_90u_1b3j",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 131.11069788767395,
-            "y": 438.15992839846575,
-            "mapFrom": "lmxmlt03y_90t_de0e"
+            "x": 110,
+            "y": 330,
+            "mapFrom": "lmxnvjzyp_4d_k9at"
           }
         ],
         "edges": [
           {
-            "id": "emxmjlbi0_3n0_le1z",
-            "source": "rmxmjl3fr_3mx_du",
-            "target": "rmxmjl90x_3mz_ejyz",
+            "id": "emxnvlzff_4g_2ov",
+            "source": "rmxnvlvq2_4e_2mb0",
+            "target": "rmxnvlxak_4f_esf8",
             "label": "",
             "props": {},
             "directed": false,
@@ -1533,157 +1134,76 @@
       },
       "morphism": [
         {
-          "lhsNodeId": "lmxmjl0yd_3mw_jb03",
-          "rhsNodeId": "rmxmjl3fr_3mx_du"
+          "lhsNodeId": "lmxnvjz7l_4c_g8d9",
+          "rhsNodeId": "rmxnvlvq2_4e_2mb0"
         },
         {
-          "lhsNodeId": "lmxmjl7zw_3my_coi9",
-          "rhsNodeId": "rmxmjl90x_3mz_ejyz"
-        },
-        {
-          "lhsNodeId": "lmxmlsu0e_90r_92py",
-          "rhsNodeId": "rmxmlsux3_90s_6ceb"
-        },
-        {
-          "lhsNodeId": "lmxmlt03y_90t_de0e",
-          "rhsNodeId": "rmxmlt124_90u_1b3j"
+          "lhsNodeId": "lmxnvjzyp_4d_k9at",
+          "rhsNodeId": "rmxnvlxak_4f_esf8"
         }
       ],
       "embedding": [],
-      "nac": [
-        {
-          "nodes": [
-            {
-              "id": "xmxmjqzye_3od_4cmg",
-              "label": "branch",
-              "props": {},
-              "x": 130.1432361156515,
-              "y": 61.204280613820174,
-              "ref": "branch3",
-              "refAuto": true
-            },
-            {
-              "id": "xmxmjr4tj_3oe_4y64",
-              "label": "branch",
-              "props": {},
-              "x": 133.816942170339,
-              "y": 206.92834067241392,
-              "ref": "branch4",
-              "refAuto": true
-            }
-          ],
-          "edges": [
-            {
-              "id": "emxmjr6k5_3of_8wxj",
-              "source": "xmxmjqzye_3od_4cmg",
-              "target": "xmxmjr4tj_3oe_4y64",
-              "label": "",
-              "props": {},
-              "directed": false,
-              "predicates": []
-            }
-          ]
-        }
-      ],
       "refSeq": {
-        "branch": 4,
-        "Start": 1,
-        "PreGym": 1
+        "branch": 4
       },
-      "group": "Jumps"
+      "group": "Connections"
     },
     {
-      "id": "rulemxmjwnye_4w4_kyaa",
-      "name": "R2.6 Corridor Jump",
-      "enabled": false,
+      "id": "rulemxnvszuq_de_l4di",
+      "name": "R3.2 Large Loop",
+      "enabled": true,
       "weight": 1,
       "probability": 1,
-      "priority": 895,
-      "maxApplications": {
-        "global": "maxJumps"
-      },
+      "priority": 800,
+      "maxApplications": 2,
       "lhs": {
         "nodes": [
           {
-            "id": "lmxmjx3e4_4w5_2hrp",
-            "label": "Corridor",
+            "id": "lmxnvtp0e_df_l839",
+            "label": "branch",
             "props": {},
-            "x": 222.5015411376953,
-            "y": 117.77442932128906,
-            "ref": "Corridor1",
+            "x": 242,
+            "y": 198,
+            "ref": "branch1",
             "refAuto": true
           },
           {
-            "id": "lmxmjx4sr_4w6_ill7",
-            "label": "Corridor",
+            "id": "lmxnvtpjt_dg_bc66",
+            "label": "branch",
             "props": {},
-            "x": 209.10777282714844,
-            "y": 331.3695983886719,
-            "ref": "Corridor2",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmluo75_1_1zeo",
-            "label": "Start",
-            "props": {},
-            "x": -16.419972470512505,
-            "y": 54.83662178526846,
-            "ref": "Start1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlvcsm_1_c5jy",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": -9.421940803527832,
-            "y": 435.69989013671875,
-            "ref": "PreGym2",
+            "x": 242,
+            "y": 374,
+            "ref": "branch2",
             "refAuto": true
           }
         ],
         "edges": [],
-        "checks": "Corridor1.pathORnpath == Corridor2.pathORnpath\nCorridor1.entryPos != Corridor2.entryPos || Corridor1.exitPos != Corridor2.exitPos\n!Corridor1.corridorJump\n!Corridor2.corridorJump\ndist(Start1, Corridor1) + 1 + dist(Corridor2, PreGym2) >= dist(Start1, PreGym2)\ndist(Start1, Corridor2) + 1 + dist(Corridor1, PreGym2) >= dist(Start1, PreGym2)"
+        "checks": "0 < abs(branch2.rootPos - branch1.rootPos) < 3\nbranch1.pathORnpath = branch2.pathORnpath\n!branch1.hadChild\n!branch2.hadChild\nbranch1.branchPos > 3\nbranch2.branchPos > 3\ndegree(branch1) < 2\ndegree(branch2) < 2"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxmjx6o1_4w7_hzvr",
-            "label": "Corridor",
+            "id": "rmxnvtrt5_dh_4qt7",
+            "label": "branch",
             "props": {},
-            "x": 150.9224853515625,
-            "y": 129.05337524414062,
-            "mapFrom": "lmxmjx3e4_4w5_2hrp"
+            "x": 132,
+            "y": 198,
+            "mapFrom": "lmxnvtp0e_df_l839"
           },
           {
-            "id": "rmxmjx82q_4w8_4rps",
-            "label": "Corridor",
+            "id": "rmxnvttd8_di_6rcx",
+            "label": "branch",
             "props": {},
-            "x": 145.98797607421875,
-            "y": 333.4844055175781,
-            "mapFrom": "lmxmjx4sr_4w6_ill7"
-          },
-          {
-            "id": "rmxmlupft_2_kvhm",
-            "label": "Start",
-            "props": {},
-            "x": 83.37442714823476,
-            "y": 54.83662178526846,
-            "mapFrom": "lmxmluo75_1_1zeo"
-          },
-          {
-            "id": "rmxmlw29i_2_h5yz",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 129.06952667236328,
-            "y": 437.1097412109375,
-            "mapFrom": "lmxmlvcsm_1_c5jy"
+            "x": 132,
+            "y": 374,
+            "mapFrom": "lmxnvtpjt_dg_bc66"
           }
         ],
         "edges": [
           {
-            "id": "emxmjx9dd_4w9_jos4",
-            "source": "rmxmjx6o1_4w7_hzvr",
-            "target": "rmxmjx82q_4w8_4rps",
+            "id": "emxnvtvlt_dj_dy7k",
+            "source": "rmxnvttd8_di_6rcx",
+            "target": "rmxnvtrt5_dh_4qt7",
             "label": "",
             "props": {},
             "directed": false,
@@ -1693,256 +1213,24 @@
       },
       "morphism": [
         {
-          "lhsNodeId": "lmxmjx3e4_4w5_2hrp",
-          "rhsNodeId": "rmxmjx6o1_4w7_hzvr"
+          "lhsNodeId": "lmxnvtp0e_df_l839",
+          "rhsNodeId": "rmxnvtrt5_dh_4qt7"
         },
         {
-          "lhsNodeId": "lmxmjx4sr_4w6_ill7",
-          "rhsNodeId": "rmxmjx82q_4w8_4rps"
-        },
-        {
-          "lhsNodeId": "lmxmluo75_1_1zeo",
-          "rhsNodeId": "rmxmlupft_2_kvhm"
-        },
-        {
-          "lhsNodeId": "lmxmlvcsm_1_c5jy",
-          "rhsNodeId": "rmxmlw29i_2_h5yz"
-        }
-      ],
-      "embedding": [],
-      "script": "on:\n  Corridor1.corridorJump = true\n  Corridor2.corridorJump = true",
-      "refSeq": {
-        "Corridor": 2,
-        "Start": 2,
-        "PreGym": 2,
-        "Path": 1
-      },
-      "group": "Jumps"
-    },
-    {
-      "id": "rulemxmk1aww_4wa_ew4u",
-      "name": "R2.6b Corridor Jump Skip",
-      "enabled": false,
-      "weight": 1,
-      "probability": 1,
-      "priority": 895,
-      "maxApplications": {
-        "global": "maxJumps"
-      },
-      "lhs": {
-        "nodes": [
-          {
-            "id": "lmxmk2blb_4wb_kxc3",
-            "label": "Corridor",
-            "props": {},
-            "x": 100.54784393310547,
-            "y": 138.9224395751953,
-            "ref": "Corridor1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlwxdi_3_jtdi",
-            "label": "Start",
-            "props": {},
-            "x": 157.5811525122953,
-            "y": 42.65012582154279,
-            "ref": "Start1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlwzus_5_6j5q",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 124.72579889181608,
-            "y": 393.38093771207986,
-            "ref": "PreGym1",
-            "refAuto": true
-          }
-        ],
-        "edges": [],
-        "checks": "!Corridor1.corridorJump\ndist(Start1, Corridor1) + 1 + dist(Corridor1, PreGym1) >= dist(Start1, PreGym1)"
-      },
-      "rhs": {
-        "nodes": [
-          {
-            "id": "rmxmk2ex2_4wd_6sef",
-            "label": "Corridor",
-            "props": {},
-            "x": 150.92245483398438,
-            "y": 135.3977813720703,
-            "mapFrom": "lmxmk2blb_4wb_kxc3"
-          },
-          {
-            "id": "rmxmlwy71_4_cktd",
-            "label": "Start",
-            "props": {},
-            "x": 100.30444871987459,
-            "y": 50.04257771923915,
-            "mapFrom": "lmxmlwxdi_3_jtdi"
-          },
-          {
-            "id": "rmxmlx703_6_567z",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 87.16226460109942,
-            "y": 402.41618484888534,
-            "mapFrom": "lmxmlwzus_5_6j5q"
-          }
-        ],
-        "edges": []
-      },
-      "morphism": [
-        {
-          "lhsNodeId": "lmxmk2blb_4wb_kxc3",
-          "rhsNodeId": "rmxmk2ex2_4wd_6sef"
-        },
-        {
-          "lhsNodeId": "lmxmlwxdi_3_jtdi",
-          "rhsNodeId": "rmxmlwy71_4_cktd"
-        },
-        {
-          "lhsNodeId": "lmxmlwzus_5_6j5q",
-          "rhsNodeId": "rmxmlx703_6_567z"
-        }
-      ],
-      "embedding": [],
-      "script": "on:\n  Corridor1.corridorJump = true",
-      "refSeq": {
-        "Corridor": 3,
-        "Start": 2,
-        "PreGym": 1
-      },
-      "group": "Jumps"
-    },
-    {
-      "id": "rulemxmlc23y_4p_6wtu",
-      "name": "R2.6c Corridor Cross Path Jump",
-      "enabled": false,
-      "weight": 1,
-      "probability": 1,
-      "priority": 895,
-      "maxApplications": {
-        "global": "maxJumps"
-      },
-      "lhs": {
-        "nodes": [
-          {
-            "id": "lmxmlcssl_4q_dakh",
-            "label": "Corridor",
-            "props": {},
-            "x": 247.87915802001953,
-            "y": 122.70896911621094,
-            "ref": "Corridor1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlctxw_4r_ge8z",
-            "label": "Corridor",
-            "props": {},
-            "x": 242.23967742919922,
-            "y": 320.7955780029297,
-            "ref": "Corridor2",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlyhxw_7_iljb",
-            "label": "Start",
-            "props": {},
-            "x": 20.41007248208635,
-            "y": 48.39980914924469,
-            "ref": "Start1",
-            "refAuto": true
-          },
-          {
-            "id": "lmxmlykrs_9_9qi0",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": -0.12452353071314981,
-            "y": 423.77213625514116,
-            "ref": "PreGym1",
-            "refAuto": true
-          }
-        ],
-        "edges": [],
-        "checks": "Corridor1.pathORnpath != Corridor2.pathORnpath\nabs(Corridor2.exitPos - Corridor1.exitPos) <=3\ndist(Corridor1, Corridor2) > 1\ndist(Start1, Corridor1) + 1 + dist(Corridor2, PreGym1) >= dist(Start1, PreGym1)\ndist(Start1, Corridor2) + 1 + dist(Corridor1, PreGym1) >= dist(Start1, PreGym1)"
-      },
-      "rhs": {
-        "nodes": [
-          {
-            "id": "rmxmleh8e_4s_5nd",
-            "label": "Corridor",
-            "props": {},
-            "x": 132.5941390991211,
-            "y": 122.00404357910156,
-            "mapFrom": "lmxmlcssl_4q_dakh"
-          },
-          {
-            "id": "rmxmleiwk_4t_k221",
-            "label": "Corridor",
-            "props": {},
-            "x": 130.4793930053711,
-            "y": 324.3202667236328,
-            "mapFrom": "lmxmlctxw_4r_ge8z"
-          },
-          {
-            "id": "rmxmlyiur_8_jngj",
-            "label": "Start",
-            "props": {},
-            "x": 64.98494002197742,
-            "y": 45.114276454108236,
-            "mapFrom": "lmxmlyhxw_7_iljb"
-          },
-          {
-            "id": "rmxmlys1r_a_1ehq",
-            "label": "Pre-Gym",
-            "props": {},
-            "x": 134.80254868608597,
-            "y": 421.3080167365428,
-            "mapFrom": "lmxmlykrs_9_9qi0"
-          }
-        ],
-        "edges": [
-          {
-            "id": "emxmlek1s_4u_c16d",
-            "source": "rmxmleh8e_4s_5nd",
-            "target": "rmxmleiwk_4t_k221",
-            "label": "",
-            "props": {},
-            "directed": false,
-            "setProps": {}
-          }
-        ]
-      },
-      "morphism": [
-        {
-          "lhsNodeId": "lmxmlcssl_4q_dakh",
-          "rhsNodeId": "rmxmleh8e_4s_5nd"
-        },
-        {
-          "lhsNodeId": "lmxmlctxw_4r_ge8z",
-          "rhsNodeId": "rmxmleiwk_4t_k221"
-        },
-        {
-          "lhsNodeId": "lmxmlyhxw_7_iljb",
-          "rhsNodeId": "rmxmlyiur_8_jngj"
-        },
-        {
-          "lhsNodeId": "lmxmlykrs_9_9qi0",
-          "rhsNodeId": "rmxmlys1r_a_1ehq"
+          "lhsNodeId": "lmxnvtpjt_dg_bc66",
+          "rhsNodeId": "rmxnvttd8_di_6rcx"
         }
       ],
       "embedding": [],
       "refSeq": {
-        "Corridor": 4,
-        "Start": 2,
-        "PreGym": 1
+        "branch": 2
       },
-      "group": "Jumps"
+      "group": "Connections"
     }
   ],
   "config": {
     "strategy": "priority",
-    "seed": 746168782,
+    "seed": 724845163,
     "maxSteps": 500,
     "maxNodes": 0
   },
@@ -1954,8 +1242,8 @@
         "props": {
           "DeadEnd": false
         },
-        "x": -39.29745128921341,
-        "y": 4.363203950411051,
+        "x": -59,
+        "y": -29.5,
         "index": 0,
         "vy": -0.0002289154288108202,
         "vx": -0.00028430824592024087,
@@ -1966,8 +1254,8 @@
         "id": "nmxlqlszr_hh_ewq1",
         "label": "Path",
         "props": {},
-        "x": 10.24947264919215,
-        "y": -40.391581438893525,
+        "x": 63.5,
+        "y": 62,
         "index": 1,
         "vy": -0.0002178386870286559,
         "vx": -0.0002790228226524002,
@@ -1978,18 +1266,20 @@
         "id": "nmxlqm6y4_hi_411r",
         "label": "Path",
         "props": {},
-        "x": 4.815096346696547,
-        "y": 54.79776834318333,
+        "x": 60,
+        "y": -120,
         "index": 2,
         "vy": -0.00023059232305126025,
-        "vx": -0.00028053523661571313
+        "vx": -0.00028053523661571313,
+        "fx": null,
+        "fy": null
       },
       {
         "id": "nmxlqm9md_hj_iozk",
         "label": "Tip",
         "props": {},
-        "x": 55.72920698272508,
-        "y": 8.83087951038064,
+        "x": 185,
+        "y": -10.5,
         "index": 3,
         "vy": -0.00022476346993881302,
         "vx": -0.0002722144505916752,
@@ -2082,6 +1372,12 @@
       "name": "maxJumps",
       "value": 1,
       "writable": false
+    },
+    {
+      "name": "branchMaxLength",
+      "value": 4,
+      "writable": false
     }
-  ]
+  ],
+  "folders": ["Central Loop Growth", "Branch", "Branch/Grow", "Branch/Mutate", "Connections"]
 }
