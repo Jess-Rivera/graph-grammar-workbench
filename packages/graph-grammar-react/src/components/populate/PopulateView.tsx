@@ -132,6 +132,7 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
         {imported ? (
           <AppProvider key={imported.id} app={imported.app}>
             <GraphCanvas
+              readOnly
               active={active}
               nodeStyle={nodeStyle}
               inspectorHost={inspectorHost}

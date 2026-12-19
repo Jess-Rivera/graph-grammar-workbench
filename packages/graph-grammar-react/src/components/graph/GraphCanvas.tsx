@@ -20,6 +20,8 @@ interface GraphCanvasProps {
   inspectorHost?: HTMLElement | null
   /** Receives the renderer once it exists, and null when it goes away. */
   onRenderer?: (renderer: GraphRenderer | null) => void
+  /** Select, pan and zoom only: no drag, add, remove, relabel or connect (the Populate tab). */
+  readOnly?: boolean
 }
 
 /**
@@ -28,7 +30,7 @@ interface GraphCanvasProps {
  * d3-force layout, and pointer interaction. `active` is true when the graph tab
  * is visible , used to (re)frame after the canvas gains real dimensions.
  */
-export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer }: GraphCanvasProps) {
+export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, readOnly = false }: GraphCanvasProps) {
   // Revalidate selection when the graph changes; re-read display toggles when the
   // (persisted, serialisable) view settings change.
   const app = useAppEvent('graph', 'settings')
@@ -56,6 +58,24 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer }: Gr
 
   const openMenu = (p: ContextPayload) => {
     const r = rendererRef.current!
+    if (readOnly) {
+      // View items only: the graph changes through populate.js, never by hand.
+      if (p.edge && !p.node) return
+      const n = r.selectionCount()
+      const multi = n > 1
+      const showAll = r.hasDimmed()
+        ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }]
+        : []
+      const items = p.node
+        ? [
+            { label: multi ? `Dim ${n} nodes` : 'Dim node', hint: 'H', action: () => r.dimSelection() },
+            { label: multi ? 'Focus these (dim rest)' : 'Focus this (dim rest)', action: () => r.focusSelection() },
+            ...showAll,
+          ]
+        : [{ label: 'Fit to view', action: () => r.recenter() }, ...showAll]
+      menu.open(p.clientX, p.clientY, items)
+      return
+    }
     if (p.node) {
       const node = p.node
       const n = r.selectionCount()
@@ -131,13 +151,18 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer }: Gr
 
   // create / destroy the renderer with the component
   useEffect(() => {
-    const r = new GraphRenderer(canvasRef.current!, app, {
-      onSelect: setSelected,
-      onSelectEdge: setSelectedEdge,
-      onModeChange: setMode,
-      onContextMenu: openMenu,
-      onRoutes: setRoutes,
-    })
+    const r = new GraphRenderer(
+      canvasRef.current!,
+      app,
+      {
+        onSelect: setSelected,
+        onSelectEdge: setSelectedEdge,
+        onModeChange: setMode,
+        onContextMenu: openMenu,
+        onRoutes: setRoutes,
+      },
+      { readOnly },
+    )
     rendererRef.current = r
     onRenderer?.(r)
     r.mounted()
@@ -202,16 +227,24 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer }: Gr
       key={liveSelected.id}
       node={liveSelected}
       renderer={renderer}
+      readOnly={readOnly}
       onClose={() => setSelected(null)}
     />
   ) : liveEdge ? (
-    <GraphEdgeInspector key={liveEdge.id} edge={liveEdge} renderer={renderer} onClose={() => setSelectedEdge(null)} />
+    <GraphEdgeInspector
+      key={liveEdge.id}
+      edge={liveEdge}
+      renderer={renderer}
+      readOnly={readOnly}
+      onClose={() => setSelectedEdge(null)}
+    />
   ) : null
 
   return (
     <div className="graph-view">
       <canvas ref={canvasRef} className="graph-canvas" />
       <GraphToolbar
+        readOnly={readOnly}
         brush={brush}
         setBrush={setBrushBoth}
         mode={mode}

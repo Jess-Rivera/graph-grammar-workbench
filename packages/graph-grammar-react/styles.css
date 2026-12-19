@@ -3147,3 +3147,12 @@
   text-decoration: underline;
   cursor: pointer;
 }
+.gg-root .ni-readonly {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  background: var(--bg-2);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

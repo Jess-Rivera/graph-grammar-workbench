@@ -8,6 +8,8 @@ interface LabelCount {
 }
 
 interface Props {
+  /** Hide the add-node label and Add edge (the Populate tab, where the canvas is read-only). */
+  readOnly?: boolean
   brush: string
   setBrush: (s: string) => void
   mode: GraphMode
@@ -41,20 +43,24 @@ interface Props {
 export function GraphToolbar(p: Props) {
   return (
     <div className="graph-toolbar">
-      <span className="tb-label">Add-node label:</span>
-      <input
-        className="brush-input"
-        value={p.brush}
-        title="Label for nodes you add"
-        onChange={(e) => p.setBrush(e.target.value)}
-      />
-      <button
-        className={'ghost small' + (p.mode === 'addEdge' ? ' active' : '')}
-        title="When on, drag node→node to connect"
-        onClick={() => p.setMode(p.mode === 'addEdge' ? 'select' : 'addEdge')}
-      >
-        <Spline size={13} /> {p.mode === 'addEdge' ? 'Add edge: ON' : 'Add edge: off'}
-      </button>
+      {!p.readOnly && (
+        <>
+          <span className="tb-label">Add-node label:</span>
+          <input
+            className="brush-input"
+            value={p.brush}
+            title="Label for nodes you add"
+            onChange={(e) => p.setBrush(e.target.value)}
+          />
+          <button
+            className={'ghost small' + (p.mode === 'addEdge' ? ' active' : '')}
+            title="When on, drag node→node to connect"
+            onClick={() => p.setMode(p.mode === 'addEdge' ? 'select' : 'addEdge')}
+          >
+            <Spline size={13} /> {p.mode === 'addEdge' ? 'Add edge: ON' : 'Add edge: off'}
+          </button>
+        </>
+      )}
       <label className="tb-check" title="Highlight where the selected rule currently matches">
         <input type="checkbox" checked={p.preview} onChange={(e) => p.setPreview(e.target.checked)} />
         match preview

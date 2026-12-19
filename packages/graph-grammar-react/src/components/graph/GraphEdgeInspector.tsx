@@ -7,12 +7,30 @@ interface Props {
   edge: GEdge
   renderer: GraphRenderer
   onClose: () => void
+  /** Show the link's label and direction as text, with nothing to edit (the Populate tab). */
+  readOnly?: boolean
 }
 
 /** Floating inspector for a selected host edge (overlay on the canvas). */
-export function GraphEdgeInspector({ edge, renderer, onClose }: Props) {
+export function GraphEdgeInspector({ edge, renderer, onClose, readOnly }: Props) {
   const [label, setLabel] = useState(edge.label)
   useEffect(() => setLabel(edge.label), [edge])
+
+  if (readOnly) {
+    return (
+      <div className="node-inspector">
+        <div className="ni-title">Edge</div>
+        <div className="pred-row">
+          <span className="prop-key">label</span>
+          <code className="ni-readonly">{edge.label || '(none)'}</code>
+        </div>
+        <div className="pred-row">
+          <span className="prop-key">direction</span>
+          <code className="ni-readonly">{edge.directed ? 'directed' : 'undirected'}</code>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="node-inspector">

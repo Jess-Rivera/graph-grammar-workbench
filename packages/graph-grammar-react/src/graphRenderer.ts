@@ -233,11 +233,17 @@ export class GraphRenderer {
     }
   }
 
+  /** True on the Populate tab: the user can select, pan and zoom, but cannot move,
+   *  add, remove, relabel or connect anything. Only populate.js changes the graph. */
+  readonly readOnly: boolean
+
   constructor(
     private canvas: HTMLCanvasElement,
     private app: AppState,
     private handlers: RendererHandlers,
+    opts: { readOnly?: boolean } = {},
   ) {
+    this.readOnly = opts.readOnly ?? false
     this.ctx = canvas.getContext('2d')!
     this.bindEvents()
 
@@ -376,7 +382,7 @@ export class GraphRenderer {
   }
 
   setMode(m: GraphMode) {
-    if (this.mode === m) return
+    if (this.mode === m || (this.readOnly && m !== 'select')) return
     this.mode = m
     if (m !== 'addEdge') this.edgeFrom = null
     this.handlers.onModeChange(m)
@@ -537,12 +543,14 @@ export class GraphRenderer {
   }
 
   relabelNode(node: GNode, label: string) {
+    if (this.readOnly) return
     this.app.engine.index.relabelNode(node.id, label)
     this.requestDraw()
     this.app.commitGraph('Rename node')
   }
 
   deleteNode(node: GNode) {
+    if (this.readOnly) return
     this.app.engine.index.removeNode(node.id)
     this.selectedIds.delete(node.id)
     if (this.selectedId === node.id) this.selectedId = null
@@ -552,18 +560,21 @@ export class GraphRenderer {
 
   // ---- edge editing (called from the React edge inspector / context menu) ----
   relabelEdge(edge: GEdge, label: string) {
+    if (this.readOnly) return
     edge.label = label
     this.requestDraw()
     this.app.commitGraph('Set edge label') // labels affect matching → refresh preview/badges
   }
 
   setEdgeDirected(edge: GEdge, directed: boolean) {
+    if (this.readOnly) return
     edge.directed = directed
     this.requestDraw()
     this.app.commitGraph('Set edge direction')
   }
 
   deleteEdge(edge: GEdge) {
+    if (this.readOnly) return
     this.app.engine.index.removeEdge(edge.id)
     if (this.selectedEdgeId === edge.id) this.selectedEdgeId = null
     this.handlers.onSelectEdge(null)
@@ -571,6 +582,7 @@ export class GraphRenderer {
   }
 
   pinToggle(node: LayoutNode) {
+    if (this.readOnly) return
     if (node.fx != null) {
       node.fx = null
       node.fy = null
@@ -582,11 +594,13 @@ export class GraphRenderer {
   }
 
   startEdgeFrom(node: GNode) {
+    if (this.readOnly) return
     this.edgeFrom = node
     this.setMode('addEdge')
   }
 
   addNodeAt(graphX: number, graphY: number, label: string) {
+    if (this.readOnly) return
     const wasEmpty = this.nodes.length === 0
     const n = makeNode(label || 'A', {}, graphX, graphY)
     this.app.engine.index.addNode(n)
@@ -609,6 +623,7 @@ export class GraphRenderer {
 
   /** Property edits don't change topology — just redraw and refresh stats. */
   notifyPropsChanged() {
+    if (this.readOnly) return
     this.requestDraw()
     this.app.commitGraph('Edit properties')
   }
@@ -1109,6 +1124,7 @@ export class GraphRenderer {
   }
 
   paste(at?: { x: number; y: number }) {
+    if (this.readOnly) return
     const c = getClip()
     if (!c || !c.nodes.length) return
     const idx = this.app.engine.index
@@ -1143,6 +1159,7 @@ export class GraphRenderer {
   }
 
   deleteSelection(): boolean {
+    if (this.readOnly) return false
     const idx = this.app.engine.index
     if (this.selectedIds.size > 0) {
       const n = this.selectedIds.size
@@ -1213,6 +1230,12 @@ export class GraphRenderer {
     this.canvas.setPointerCapture(e.pointerId)
     const { sx, sy } = this.localXY(e)
     const node = this.nodeAt(sx, sy)
+    if (node && this.readOnly) {
+      // read-only: a click only selects (Ctrl adds to the selection), nothing drags
+      if (e.ctrlKey || e.metaKey) this.toggleInSelection(node)
+      else this.select(node)
+      return
+    }
     if (node) {
       if (this.mode === 'addEdge' || e.shiftKey) {
         this.edgeFrom = node
@@ -1305,6 +1328,7 @@ export class GraphRenderer {
 
   private onDblClick(e: MouseEvent) {
     e.preventDefault()
+    if (this.readOnly) return
     const { sx, sy } = this.localXY(e)
     const existing = this.nodeAt(sx, sy)
     if (existing) {
