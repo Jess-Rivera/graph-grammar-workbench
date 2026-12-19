@@ -13,6 +13,7 @@ import { exprNames, isParseError, parseExpr, type Ast, type ParseError } from '.
 //     nPath1.npathBranchCount++
 //     pathLen = randInt(pathMin, pathMax)
 //     remove branchDead1.branchDeadJoined
+//     grid(gridCols, gridRows, "Cell")
 //
 // `before:` lines only name values, read from the map as it was before the
 // rule changed anything. `on:` lines run top to bottom after the rule's nodes
@@ -90,6 +91,8 @@ export type Stmt =
   | { kind: 'jump'; line: number; src: string; ast: Ast }
   /** `a.* = b.*`: every prop of b copied onto a (same names are overwritten). */
   | { kind: 'copy'; line: number; ref: string; from: string }
+  /** `grid(cols, rows, "Label")`: cols x rows new nodes, each with its grid point in gx and gy. */
+  | { kind: 'grid'; line: number; colsSrc: string; rowsSrc: string; cols: Ast; rows: Ast; label: string }
 
 export interface Local {
   line: number
@@ -110,6 +113,9 @@ const STEP = new RegExp(String.raw`^${TARGET}\s*(\+\+|--)$`)
 const REMOVE = new RegExp(String.raw`^remove\s+${TARGET}$`)
 const COPY = /^([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*\s*=(?!=)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*$/
 const JUMP = /^priority\s*=(?!=)\s*(.*)$/
+const GRID = /^grid\s*\((.*)\)$/
+/** The label of grid nodes when the grid(...) line names none. */
+export const GRID_DEFAULT_LABEL = 'Cell'
 const HEADER = /^(before|on)\s*:$/i
 
 const scriptCache = new Map<string, Script>()
@@ -141,6 +147,46 @@ function splitChain(t: string): string[] | null {
   }
   parts.push(t.slice(from).trim())
   return parts.length > 2 ? parts : null
+}
+
+/** Split the inside of `grid(...)` at its top-level commas (not inside quotes or brackets). */
+function splitArgs(t: string): string[] {
+  const parts: string[] = []
+  let quote: string | null = null
+  let depth = 0
+  let from = 0
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]
+    if (quote) {
+      if (c === quote) quote = null
+    } else if (c === '"' || c === "'") quote = c
+    else if (c === '(' || c === '[') depth++
+    else if (c === ')' || c === ']') depth--
+    else if (c === ',' && depth === 0) {
+      parts.push(t.slice(from, i).trim())
+      from = i + 1
+    }
+  }
+  parts.push(t.slice(from).trim())
+  return parts
+}
+
+/** `grid(cols, rows)` or `grid(cols, rows, "Label")`, from the text inside the brackets. */
+function parseGrid(line: number, inner: string): Stmt | ParseError {
+  const parts = splitArgs(inner)
+  if (parts.length < 2 || parts.length > 3 || parts.some((p) => p === ''))
+    return { error: 'grid needs 2 or 3 parts: grid(cols, rows) or grid(cols, rows, "Label")', pos: 0 }
+  let label = GRID_DEFAULT_LABEL
+  if (parts.length === 3) {
+    const quoted = /^(["'])(.+)\1$/.exec(parts[2])
+    if (!quoted) return { error: 'the grid label is a quoted name, for example "Cell"', pos: 0 }
+    label = quoted[2]
+  }
+  const cols = parseExpr(parts[0])
+  if (isParseError(cols)) return cols
+  const rows = parseExpr(parts[1])
+  if (isParseError(rows)) return rows
+  return { kind: 'grid', line, colsSrc: parts[0], rowsSrc: parts[1], cols, rows, label }
 }
 
 /** `a = b = c` becomes `b = c` then `a = b`, so every target gets the one value. */
@@ -178,6 +224,13 @@ export function parseScript(text: string | undefined): Script {
       const ast = parseExpr(m[4])
       if (isParseError(ast)) script.errors.push({ line, error: ast.error })
       else script.before.push({ line, name: m[1], src: m[4], ast })
+      continue
+    }
+    const gm = GRID.exec(t)
+    if (gm) {
+      const grid = parseGrid(line, gm[1])
+      if (isParseError(grid)) script.errors.push({ line, error: grid.error })
+      else script.on.push(grid)
       continue
     }
     const jm = JUMP.exec(t)
@@ -250,6 +303,11 @@ export function scriptNames(text: string | undefined): ScriptNames {
   for (const st of s.on) {
     if (st.kind === 'jump') {
       readSrc(st.src)
+      continue
+    }
+    if (st.kind === 'grid') {
+      readSrc(st.colsSrc)
+      readSrc(st.rowsSrc)
       continue
     }
     if (st.kind === 'copy') {

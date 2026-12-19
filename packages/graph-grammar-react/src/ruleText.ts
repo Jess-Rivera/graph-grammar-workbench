@@ -506,6 +506,12 @@ export function ruleTextProblems(rule: Rule, globals: { name: string; writable: 
         rhs.push({ line: st.line, message: m })
       continue
     }
+    if (st.kind === 'grid') {
+      for (const src of [st.colsSrc, st.rowsSrc])
+        for (const m of namesProblems(src, { refs: allRefs, globals: g, locals }))
+          rhs.push({ line: st.line, message: m })
+      continue
+    }
     if (st.kind === 'copy') {
       for (const r of [st.ref, st.from]) if (!allRefs.has(r)) rhs.push({ line: st.line, message: `no node named ${r}` })
       if (deleted.has(st.ref))

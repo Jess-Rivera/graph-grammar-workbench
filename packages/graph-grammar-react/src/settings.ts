@@ -56,7 +56,7 @@ export interface WorkbenchSettings {
 }
 
 /** Allowed layout kinds, for validating imported / stored values. */
-const LAYOUT_KINDS: readonly LayoutKind[] = ['force', 'dagre', 'elk', 'route']
+const LAYOUT_KINDS: readonly LayoutKind[] = ['force', 'dagre', 'elk', 'route', 'grid']
 
 /**
  * Inclusive bounds for the force knobs. The sliders, `clampSettings`, and

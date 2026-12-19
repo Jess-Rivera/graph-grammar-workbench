@@ -384,7 +384,7 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   if (ctx.globals) Object.assign(ctx.globals.values, globalWrites)
 
   // 8. The change box's on: lines, top to bottom, on the rewritten map.
-  if (script) runOn(script, ctx, host, nodeMap, env, rhsToHost)
+  if (script) runOn(script, ctx, host, nodeMap, env, rhsToHost, created)
 
   return { createdNodes: created, createdEdges, deletedNodes, deletedEdges }
 }
@@ -476,6 +476,27 @@ function stepValue(st: Stmt, cur: PropValue | undefined, v: PropValue): PropValu
   return null
 }
 
+/** Most nodes one grid(...) line makes, so a bad global cannot freeze the page. */
+const GRID_MAX_NODES = 10_000
+/** Graph units between grid points for the first x/y. The Grid layout in the editor sets its own. */
+const GRID_SEED_STEP = 80
+
+/** The nodes of a grid(...) line: cols x rows nodes with gx and gy. Nothing when a size is not a number. */
+function makeGrid(host: GraphIndex, cols: PropValue, rows: PropValue, label: string): string[] {
+  if (!isNum(cols) || !isNum(rows)) return []
+  const width = Math.max(0, Math.floor(cols))
+  const height = Math.max(0, Math.floor(rows))
+  if (width * height > GRID_MAX_NODES) return []
+  const ids: string[] = []
+  for (let gy = 0; gy < height; gy++)
+    for (let gx = 0; gx < width; gx++) {
+      const node = makeNode(label, { gx, gy }, gx * GRID_SEED_STEP, gy * GRID_SEED_STEP)
+      host.addNode(node)
+      ids.push(node.id)
+    }
+  return ids
+}
+
 function runOn(
   run: ScriptRun,
   ctx: RewriteContext,
@@ -483,6 +504,7 @@ function runOn(
   nodeMap: Record<string, string>,
   env: ExprEnv,
   rhsToHost: Map<string, string>,
+  created: string[],
 ) {
   const hostOf = (ref: string): string | undefined => {
     const lhsId = env.refs.get(ref)
@@ -523,6 +545,10 @@ function runOn(
     if (st.kind === 'jump') {
       const v = evalAst(st.ast, scope)
       if (isNum(v)) ctx.jumpTo = v
+      continue
+    }
+    if (st.kind === 'grid') {
+      created.push(...makeGrid(host, evalAst(st.cols, scope), evalAst(st.rows, scope), st.label))
       continue
     }
     const t = st.target

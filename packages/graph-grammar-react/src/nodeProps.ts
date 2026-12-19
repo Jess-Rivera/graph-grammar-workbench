@@ -67,6 +67,12 @@ function collect(rule: Rule, label: string, keys: Set<string>, grammar: Grammar,
       fromAst(st.ast)
       continue
     }
+    if (st.kind === 'grid') {
+      if (st.label === label) ['gx', 'gy'].forEach((k) => keys.add(k))
+      fromAst(st.cols)
+      fromAst(st.rows)
+      continue
+    }
     if (st.kind === 'copy') {
       if (labels.get(st.ref)?.has(label))
         for (const from of labels.get(st.from) ?? []) propsForLabel(grammar, from, seen).forEach((k) => keys.add(k))

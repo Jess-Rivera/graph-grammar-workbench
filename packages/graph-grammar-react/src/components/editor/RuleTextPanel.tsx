@@ -15,7 +15,7 @@ import { isNac, nacIndex, type PanelId } from './model.ts'
 // ============================================================================
 
 const CHECK_WORDS = ['and', 'or', 'not', 'in', 'true', 'false']
-const CHANGE_WORDS = [...CHECK_WORDS, 'remove', 'before:', 'on:', 'priority =']
+const CHANGE_WORDS = [...CHECK_WORDS, 'remove', 'before:', 'on:', 'priority =', 'grid(']
 
 function nameHint(n: NameInfo): string {
   if (n.where === 'new') return `${n.label}, made by this rule`
@@ -38,7 +38,7 @@ function useKeysByLabel(): (labels: string[]) => string[] {
     for (const r of app.grammar.rules) {
       const byName = new Map(ruleNames(r).map((x) => [x.name, x]))
       for (const st of parseScript(r.script).on) {
-        if (st.kind === 'copy' || st.kind === 'jump' || st.target.kind !== 'prop') continue
+        if (st.kind === 'copy' || st.kind === 'jump' || st.kind === 'grid' || st.target.kind !== 'prop') continue
         const info = byName.get(st.target.ref)
         if (info && (want.has(info.label) || (info.fate?.kept && info.fate.becomes && want.has(info.fate.becomes))))
           keys.add(st.target.key)

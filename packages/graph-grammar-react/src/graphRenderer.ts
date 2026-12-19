@@ -10,6 +10,9 @@ import { flash } from './toast.ts'
 import {
   createLayout,
   DEFAULT_FORCE,
+  GRID_SPACING,
+  gridCellOf,
+  toGridCell,
   type ForceParams,
   type GraphLayout,
   type LabelPulls,
@@ -105,6 +108,10 @@ export interface GraphRoutes {
 
 const ROUTE_GYM = '#38bdf8'
 const ROUTE_MEASURE = '#f472b6'
+/** Grid layout dots: their colour, radius in screen px, and the smallest gap in screen px that still draws them. */
+const GRID_DOT_COLOR = 'rgba(150,160,175,0.45)'
+const GRID_DOT_RADIUS = 2
+const GRID_DOT_MIN_GAP = 8
 
 export class GraphRenderer {
   private ctx: CanvasRenderingContext2D
@@ -576,6 +583,19 @@ export class GraphRenderer {
     this.app.commitGraph('Add node') // → syncFromEngine re-runs the layout
   }
 
+  /** Grid layout: a dropped node that has gx/gy takes the grid point it now sits on. */
+  private writeGridCell(node: LayoutNode) {
+    const hostNode = this.app.engine.index.nodes.get(node.id)
+    const cell = hostNode ? gridCellOf(hostNode) : null
+    if (!hostNode || !cell) return
+    const gx = toGridCell(node.x ?? 0)
+    const gy = toGridCell(node.y ?? 0)
+    if (gx === cell.gx && gy === cell.gy) return
+    hostNode.props = { ...hostNode.props, gx, gy }
+    node.props = hostNode.props
+    this.app.commitGraph('Move node on grid')
+  }
+
   /** Property edits don't change topology — just redraw and refresh stats. */
   notifyPropsChanged() {
     this.requestDraw()
@@ -655,7 +675,8 @@ export class GraphRenderer {
     this.layout.setGraph(this.nodes, this.links)
     // (Re)run when the node OR edge set actually changed — pure label/prop edits
     // (same nodes, same edges) still don't re-lay-out the whole graph.
-    if (reheat && structural) this.layout.run(true)
+    // The grid layout reads gx/gy, so a prop change can move a node there too.
+    if (reheat && (structural || this.layoutKind === 'grid')) this.layout.run(true)
     if (this.app.lastHighlight) this.highlightTTL = 60
     this.updateRoutes()
     this.updateMatchPreview()
@@ -1218,6 +1239,7 @@ export class GraphRenderer {
     }
     if (this.dragNode) {
       this.layout.dragEnd(this.dragNode, e.shiftKey) // Shift = keep pinned
+      if (this.layoutKind === 'grid') this.writeGridCell(this.dragNode)
       this.dragNode = null
     } else if (this.edgeFrom) {
       const target = this.nodeAt(sx, sy)
@@ -1317,6 +1339,7 @@ export class GraphRenderer {
     ctx.scale(this.dpr, this.dpr)
     ctx.translate(this.transform.x, this.transform.y)
     ctx.scale(this.transform.k, this.transform.k)
+    if (this.layoutKind === 'grid') this.drawGridDots(ctx)
 
     const hl = this.app.lastHighlight
     const highlightOn = this.highlightTTL > 0 && hl
@@ -1439,6 +1462,25 @@ export class GraphRenderer {
       ctx.strokeRect(x, y, w, h)
       ctx.restore()
     }
+  }
+
+  /** Grid layout: one dot at each grid point in view, drawn under the links and nodes. */
+  private drawGridDots(ctx: CanvasRenderingContext2D) {
+    const k = this.transform.k
+    if (GRID_SPACING * k < GRID_DOT_MIN_GAP) return // too dense to read when zoomed far out
+    const topLeft = this.screenToGraph(0, 0)
+    const bottomRight = this.screenToGraph(this.canvas.clientWidth, this.canvas.clientHeight)
+    const r = GRID_DOT_RADIUS / k
+    ctx.fillStyle = GRID_DOT_COLOR
+    ctx.beginPath()
+    for (let gx = Math.floor(topLeft.x / GRID_SPACING); gx <= Math.ceil(bottomRight.x / GRID_SPACING); gx++)
+      for (let gy = Math.floor(topLeft.y / GRID_SPACING); gy <= Math.ceil(bottomRight.y / GRID_SPACING); gy++) {
+        const x = gx * GRID_SPACING
+        const y = gy * GRID_SPACING
+        ctx.moveTo(x + r, y)
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+      }
+    ctx.fill()
   }
 
   private drawArrow(

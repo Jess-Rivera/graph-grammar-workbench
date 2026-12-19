@@ -67,6 +67,7 @@ You never need `before:` to change something: a change to a kept node gives the 
 | `node.key += n`, `-=`, `*=`, `/=` | change by an amount                        |
 | `remove node.key`                 | delete a prop                              |
 | `globalName = value`              | set a global (only a writable one)         |
+| `grid(cols, rows, "Label")`       | add cols x rows nodes, each with gx and gy |
 
 ## Writing values
 
