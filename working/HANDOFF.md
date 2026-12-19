@@ -1,53 +1,55 @@
 # Handoff: graph-grammar-workbench fork
 
-Updated 2026-12-19, session 10 (end, Amazon Quick on the work machine). Rewrite each session; under 5 KB.
+Updated 2026-12-19, session 11 (end, Amazon Quick on the work machine). Rewrite each session; under 5 KB.
 
 ## Working with Jess
 
-- Jess's own tool for sketching PokeSurvivor #130 map rules. Nothing goes upstream. Never touch `packages/graph-grammar-native`. The PokeSurvivor repo no longer cites this repo (decision 2026-12-19-130-drop-graph-grammar there).
-- Jess types every grammar rule. Give exact checks/changes text per rule, using the rule's current name. Lay out options; Jess decides. Build editor/engine code when asked, directly, no plan step, no coding agent.
+- Jess's own tool for sketching PokeSurvivor #130 map rules. Nothing goes upstream. Never touch `packages/graph-grammar-native`. The PokeSurvivor repo does not cite this repo (decision 2026-12-19-130-drop-graph-grammar there).
+- Jess types every grammar rule and every table in `working/populate.js`. Lay out options; Jess decides. Do not slip in defaults or rulings on design. Do not state what he can already see. Build editor/engine code when asked, directly, no plan step, no coding agent.
 - Give only git commands (no `cd`, no `npx`). The husky hook runs lint-staged (prettier, eslint); it does not run vitest or tsc. Push with `git push mine <branch>` (`master` tracks origin).
-- Debug rules from `working/live.grammar.json` and `working/live.graph.json` (gitignored, written on each change). Commits: no Co-Authored-By, no AI signature. No em-dashes.
+- Debug from `working/live.grammar.json`, `live.graph.json` and `live.populated.json` (gitignored). Commits: no Co-Authored-By, no AI signature. No em-dashes.
 
 ## Git state
 
-- Branch `grid-cycle`, last commit "Grid layout: place nodes on every step so the map no longer flips at run end".
-- NOT committed: the `sign()` and range `grid(xFrom, xTo, yFrom, yTo)` work in `expr.ts`, `script.ts`, `nodeProps.ts`, `ruleText.ts`, `tests/grid.test.ts`, `docs/.../rule-text.md`. Its `rewrite.ts` half went into the last commit, so HEAD does not type-check until these files are committed.
-- New: `working/grid-cycle.grammar.json`, a saved copy of the live grammar (seed 12358).
+- Branch `grid-cycle`. Last commits: "Add a Populate tab..." and "Make the Populate canvas read-only...". Push state not checked.
+- Not confirmed: vitest (`tests/populate.test.ts`) and tsc on the Populate work.
+- Jess's tables in `working/populate.js` and `working/populate info.xlsx` go in the handoff commit.
 
-## Built this session
+## Built this session: the Populate tab
 
-- `grid(cols, rows, "Label")` and `grid(xFrom, xTo, yFrom, yTo, "Label")`: nodes with gx/gy, linked to cardinal neighbours, cap 10,000.
-- `sign(x)` in checks and changes.
-- Grid layout: dot grid, gy grows up, (0,0) framed, drag snaps and writes gx/gy, places nodes on every step (no 120 ms debounce, which flipped the map at the end of Play). `grid(...)` seeds y with gy up.
-- Rule editor: Ctrl+click and Open Links place cards by their measured edges; a lone wide rule keeps its left edge in view.
+- Tab next to Rule editor. Each click asks "Import generated graph?"; Import copies the workbench graph and globals as the base.
+- Run: GET `/__mirror/populate` reads `working/populate.js`, runs `populate({ graph, globals, rng })` on a fresh copy, writes `live.populated.json`. A throw or a broken graph puts the canvas back on the base. Reset only resets.
+- Right pane (25%, resizable): Run, Reset, colour by prop; Inspector and Console tabs; story at the bottom. Console keeps history until Clear: run header with save time, errors at `populate.js:line:col`, logs, clickable nodes, run summary.
+- Canvas is read-only (`readOnly` on GraphRenderer and GraphCanvas): select, pan, zoom, dim only.
+- `rng` uses the grammar seed. `globals` keep their writable flags. `AppState(grammar, { persist: false })` keeps the copy out of autosave and settings.
+- Code: `src/populate.ts`, `components/populate/`, `Workbench.tsx`, `GraphCanvas.tsx`, `graphRenderer.ts`, `ResizeHandle.tsx` (`reverse`), `state.ts`, `apps/web/vite.config.ts`, `apps/web/src/main.tsx`, `styles.css`.
+- `populate.js`: one exported function, helpers on top (find, links, read, random, path, change), JSDoc + `@ts-check` for VS Code. Props are `n.props.x`. `removeNode` drops its links; `addNode` makes ids.
 
-## Current grammar: grid-cycle (by priority)
+## Current grammar: grid-cycle
 
-| Pri        | Rules                          | Job                                                                                          |
-| ---------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| 1000       | B1                             | `progress` from loop (1-6) and gym (1-12); mapWidth/Height 7 to 23 plus jitter; centred grid |
-| 953 to 950 | PSG1, PSG2a/b/c                | Start band 0.3-0.9, Goal 0.3-0.66, other quadrant, `minGap` 3; strict, loose, fallback       |
-| 949        | CT1 LL, CT2 LS, CT4 SS (6/6/4) | Lengths and ratios (`aMin` etc.). In LS arc A is Long                                        |
-| 948 to 945 | R1 to R4b                      | Direction-aware routes, walk one step closer to Goal on its `side`, bulges to targets        |
-| 900        | 10 story rules                 | `start1.story`, `start1.forkHint`                                                            |
-| 899 to 884 | E0, E1, E1b (889), E2, E3      | Budgets from `progress`; detours, deepen with turns, dead ends                               |
-| 100        | RE1, RE2                       | Rename `cycle` links to Route A / Route B for reading                                        |
+Unchanged from session 10: B1 grid (1000), PSG start/goal (953-950), CT cycle types (949), R1-R4 routes (948-945), 10 story rules (900), E0-E3 detours and dead ends (899-884), RE1/RE2 renames (100). Arc A is `side == start1.routeASide`.
 
-Arc A is `side == start1.routeASide`. Difficulty (1-5) is not used in the layout yet.
+## Next: obstacles in populate.js
 
-## Next: obstacles
+Settled (Jess):
 
-Open choices: placeholders (role + tier, the Encounter AI fills them later) or concrete roles; label the cell or set a prop on the loop cell; where difficulty enters (counts, tier, hint odds). Game direction: between survivor and action RPG (Hades, Diablo, Qud), fights are a choice, run is timed. Roles drafted: encounter (tier), gate, hazard, puzzle, boss.
+- Every node except Start and Goal starts as `encounter : wildPokemon`. Every path cell rolls the story's role table (keyed by story, then route A/B); the roll replaces the default.
+- Then the role rolls its own kind table (not story-weighted). A kind entry is a number or `{ weights, kinds }` for a sub-table. A cell can stack roles.
+- Boss kinds: Extreme Elite only (no Gym Leader, no Legendary). Placeholders are props; dots on nodes deferred.
+- All weights 1 until the shape is done.
 
-Still open: One Way direction; Red-Herring Boss meaning; block branches next to Start; scale `minGap` with size; link colours by label (offered); plain grid links as walls in the tile step. E1b at 889 deepens after all detours open (891 deepens each first).
+In the file now: `ROLE_WEIGHTS` (brawnOrBrain only), `KIND_WEIGHTS` (encounter, obstacle, puzzle with 4 placeholder groups), `rollDeep`. The pass loop is drafted in chat only: store `n.props.obstacles = [{ role, kind, variant }]`.
+
+Open: off-route base cells; how a second role rolls and if a role can repeat; puzzle groups (Environmental interaction unplaced); Uber-Elite; tier and count by difficulty; story specials (key/lock, drop, openField) in a later pass.
+
+Still open (layout): One Way direction; Red-Herring Boss meaning; block branches next to Start; scale `minGap` with size; RE1/RE2 miss the 2 `cycle` links that touch Start.
 
 ## Traps
 
-- The checks box cannot assign; `=` there compares and fails silently. Missing prop: comparisons fail, `!prop` is true.
-- Empty link label in a pattern matches any link; `*` node label matches any and keeps the label in the RHS. The grid links all neighbours, so only `cycle` marks a route step.
-- `randInt` swaps reversed ends; returns null in checks. Globals written in `on:` apply at once. NACs are global. Same-priority peers draw by weight; a failed pick drops out.
+- Rule text: the checks box cannot assign; `=` there compares and fails silently. Missing prop: comparisons fail, `!prop` is true. No ternary, no arrays (that is why Populate exists).
+- Empty link label in a pattern matches any link; `*` keeps the label. NACs are global. Same-priority peers draw by weight; a failed pick drops out.
+- Populate: a syntax error shows no line (VS Code underlines it). Ctrl+Z on Populate undoes the main grammar. Add and remove nodes through the helpers so `node()` stays right.
 
 ## How to check
 
-Quick cannot run node: simulate rules in Python, read the live files, or ask Jess. With Claude Code: `npx vitest run`, `npx tsc --noEmit -p .`, `npx eslint` in both packages. `graphRenderer.ts` has 2 NUL bytes (grep `-a`); several files are CRLF.
+Quick cannot run node: simulate in Python, read the live files, or ask Jess. With Claude Code: `npx vitest run`, `npx tsc --noEmit -p .`, `npx eslint` in both packages. `graphRenderer.ts` has 2 NUL bytes (grep `-a`); several files are CRLF.

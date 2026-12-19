@@ -229,6 +229,34 @@ export function populate({ graph, globals, rng }) {
 
   // ============================== your script ==============================
 
+  const ROLE_WEIGHTS = {
+    brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  }
+  const KIND_WEIGHTS = {
+    encounter: { wildPokemon: 1, elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
+    obstacle: { ground: 1, wall: 1, air: 1 },
+    puzzle: {
+      logic: { weights: 1, kinds: { slidingBlocks: 1, lightsOut: 1, simonSays: 1 } },
+      typeKnow: { weights: 1, kinds: { typeTotems: 1, typeOfferings: 1, immunityPlates: 1 } },
+      movement: { weights: 1, kinds: { obstacleCourse: 1, fallingFloor: 1, knockback: 1, timedChests: 1 } },
+      teamCheck: { weights: 1, kinds: { evoPlates: 1, dualTypeAltar: 1, statAltar: 1 } },
+    },
+  }
+
+  /**
+   * Roll a table whose entries are a weight, or { w, kinds } for a sub-table.
+   * Returns the names it passed through: ['horde'], or ['logic', 'slidingBlocks'].
+   * @param {Record<string, any>} table
+   * @returns {string[]}
+   */
+  const rollDeep = (table) => {
+    const names = Object.keys(table)
+    const weights = names.map((k) => (typeof table[k] === 'number' ? table[k] : table[k].weights))
+    const name = pick(weights, names)
+    const entry = table[name]
+    return typeof entry === 'number' ? [name] : [name, ...rollDeep(entry.kinds)]
+  }
+
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)
   console.log('start and goal:', [start, goal])
 }
