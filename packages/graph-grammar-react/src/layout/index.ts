@@ -28,4 +28,4 @@ export function createLayout(
 }
 
 export * from './types.ts'
-export { GRID_SPACING, toGridCell, gridCellOf } from './grid.ts'
+export { GRID_SPACING, toGridCell, gridCellOf, gridToCanvasY, canvasToGridY } from './grid.ts'

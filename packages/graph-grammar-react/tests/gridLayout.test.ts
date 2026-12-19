@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { GridLayout, GRID_SPACING } from '../src/layout/grid.ts'
+import { GridLayout, GRID_SPACING, canvasToGridY, gridToCanvasY } from '../src/layout/grid.ts'
 import type { LayoutNode } from '../src/layout/types.ts'
 
 const handlers = { onTick: () => {}, onEnd: () => {} }
@@ -12,8 +12,15 @@ describe('grid layout', () => {
     const layout = new GridLayout(handlers)
     layout.setGraph([cell, seed], [])
     layout.reheat()
-    expect([cell.x, cell.y]).toEqual([2 * S, S])
+    expect([cell.x, cell.y]).toEqual([2 * S, -S]) // gy grows up, so gy 1 draws above gy 0
     expect([seed.x, seed.y]).toEqual([S, 3 * S])
+  })
+
+  it('turns gy into canvas y and back, maths style', () => {
+    expect(gridToCanvasY(2)).toBe(-2 * S)
+    expect(canvasToGridY(-2 * S)).toBe(2)
+    expect(Object.is(gridToCanvasY(0), 0)).toBe(true) // no -0
+    expect(Object.is(canvasToGridY(0), 0)).toBe(true)
   })
 
   it('moves a dragged node from point to point', () => {

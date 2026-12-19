@@ -11,6 +11,7 @@ import {
   createLayout,
   DEFAULT_FORCE,
   GRID_SPACING,
+  canvasToGridY,
   gridCellOf,
   toGridCell,
   type ForceParams,
@@ -179,6 +180,9 @@ export class GraphRenderer {
    *  stays framed as the graph spreads out — e.g. when flipping between batch
    *  runs or loading a new graph, the nodes stay centred the whole settle. */
   private fitDuringSettle = false
+  /** Grid layout: keep (0,0) at the top left and the whole graph in view as it
+   *  grows. A manual zoom or pan turns it off; Fit to view or a reset turns it on. */
+  private gridAutoFit = true
   /** edge ids from the previous sync — used to detect when bonds form/break
    *  (a topology change that must reheat the sim even if the node set is fixed). */
   private prevEdgeIds = new Set<string>()
@@ -277,7 +281,7 @@ export class GraphRenderer {
   private layoutCallbacks() {
     return {
       onTick: () => {
-        if (this.fitDuringSettle) this.fit()
+        if (this.fitDuringSettle || (this.layoutKind === 'grid' && this.gridAutoFit)) this.fit()
         this.requestDraw()
       },
       onEnd: () => {
@@ -589,7 +593,7 @@ export class GraphRenderer {
     const cell = hostNode ? gridCellOf(hostNode) : null
     if (!hostNode || !cell) return
     const gx = toGridCell(node.x ?? 0)
-    const gy = toGridCell(node.y ?? 0)
+    const gy = canvasToGridY(node.y ?? 0)
     if (gx === cell.gx && gy === cell.gy) return
     hostNode.props = { ...hostNode.props, gx, gy }
     node.props = hostNode.props
@@ -876,6 +880,7 @@ export class GraphRenderer {
 
   fit() {
     if (!this.nodes.length) return
+    if (this.layoutKind === 'grid') return this.fitGrid()
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
@@ -896,7 +901,35 @@ export class GraphRenderer {
     this.requestDraw()
   }
 
+  /** Grid layout fit: graph point (0,0) at the top left, the whole graph in view, spare room right and below. */
+  private fitGrid() {
+    let minX = 0
+    let minY = 0
+    let maxX = 0
+    let maxY = 0
+    for (const n of this.nodes) {
+      minX = Math.min(minX, n.x ?? 0)
+      minY = Math.min(minY, n.y ?? 0)
+      maxX = Math.max(maxX, n.x ?? 0)
+      maxY = Math.max(maxY, n.y ?? 0)
+    }
+    const pad = 60
+    const w = this.canvas.clientWidth || 800
+    const h = this.canvas.clientHeight || 600
+    const k = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2), 2)
+    this.transform.k = k
+    this.transform.x = (pad - minX) * k
+    this.transform.y = (pad - minY) * k
+    this.requestDraw()
+  }
+
   recenter() {
+    if (this.layoutKind === 'grid') {
+      // Grid positions come from gx/gy: never shift the nodes, only re-frame.
+      this.gridAutoFit = true
+      this.fit()
+      return
+    }
     if (this.nodes.length) {
       let cx = 0
       let cy = 0
@@ -936,6 +969,7 @@ export class GraphRenderer {
         e.preventDefault()
         this.fitAfterSettle = false
         this.fitDuringSettle = false
+        this.gridAutoFit = false
         const rect = c.getBoundingClientRect()
         const sx = e.clientX - rect.left
         const sy = e.clientY - rect.top
@@ -1214,6 +1248,7 @@ export class GraphRenderer {
     } else if (this.edgeFrom) {
       this.requestDraw()
     } else if (this.panning) {
+      this.gridAutoFit = false
       this.transform.x = this.panStart.tx + (sx - this.panStart.x)
       this.transform.y = this.panStart.ty + (sy - this.panStart.y)
       this.requestDraw()
