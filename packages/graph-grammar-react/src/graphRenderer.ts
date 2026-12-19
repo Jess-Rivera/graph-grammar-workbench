@@ -529,6 +529,13 @@ export class GraphRenderer {
     this.requestDraw()
   }
 
+  /** Select one node by id, as a click would (fires onSelect). False when the node is not in the graph. */
+  selectNodeById(id: string): boolean {
+    if (!this.app.engine.index.nodes.has(id)) return false
+    this.setSelection([id])
+    return true
+  }
+
   relabelNode(node: GNode, label: string) {
     this.app.engine.index.relabelNode(node.id, label)
     this.requestDraw()

@@ -194,10 +194,16 @@ export class AppState {
 
   private listeners = new Map<AppEvent, Set<Listener>>()
 
-  constructor(grammar?: Grammar) {
+  /** False for a scratch state (the Populate tab's copy): it never writes the
+   *  grammar autosave or the stored settings, so it cannot overwrite the real ones. */
+  private readonly persist: boolean
+
+  constructor(grammar?: Grammar, opts: { persist?: boolean } = {}) {
+    this.persist = opts.persist ?? true
     this.grammar = grammar ?? loadStoredGrammar() ?? bareGrammar()
     this.engine = new Engine(this.grammar)
     this.activeRuleId = this.grammar.rules[0]?.id ?? null
+    if (!this.persist) return
     // Autosave the grammar on every authored change, and once more as the page
     // goes away (a reload, a Vite full reload, a closed tab), so nothing is lost.
     for (const ev of ['grammar', 'rules', 'config', 'modules'] as AppEvent[]) this.on(ev, () => this.scheduleAutosave())
@@ -207,12 +213,14 @@ export class AppState {
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null
 
   private scheduleAutosave() {
+    if (!this.persist) return
     if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
     this.autosaveTimer = setTimeout(() => this.autosaveNow(), AUTOSAVE_DELAY_MS)
   }
 
   /** Write the current grammar to localStorage now (best effort). */
   autosaveNow() {
+    if (!this.persist) return
     if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
     this.autosaveTimer = null
     try {
@@ -272,6 +280,7 @@ export class AppState {
 
   /** Best-effort write-through to localStorage (no-op outside the browser). */
   private persistSettings() {
+    if (!this.persist) return
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_KEY, serializeSettings(this.settings))
     } catch {

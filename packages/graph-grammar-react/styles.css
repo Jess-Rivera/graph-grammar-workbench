@@ -3014,3 +3014,136 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* ---- Populate tab: working-copy canvas on the left, Inspector / Console pane on the right ---- */
+.gg-root .populate {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.gg-root .populate-canvas {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+}
+.gg-root .populate-empty {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+}
+.gg-root .populate-pane {
+  flex: none;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+}
+.gg-root .pp-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gg-root .pp-buttons {
+  display: flex;
+  gap: 6px;
+}
+.gg-root .pp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gg-root .populate-inspector {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gg-root .populate-inspector[hidden] {
+  display: none;
+}
+.gg-root .populate-inspector:empty::before {
+  content: 'Select a node or link on the map.';
+  color: var(--text-faint);
+}
+.gg-root .populate-inspector .node-inspector {
+  width: auto;
+  max-height: none;
+  box-shadow: none;
+  background: var(--bg-1);
+}
+.gg-root .pp-story {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.gg-root .populate-console {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gg-root .pc-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gg-root .pc-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.gg-root .pc-run {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.gg-root .pc-log {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.gg-root .pc-warn {
+  color: var(--warn);
+}
+.gg-root .pc-error {
+  color: var(--danger);
+}
+.gg-root .pc-at {
+  color: var(--text-faint);
+  margin-right: 6px;
+}
+.gg-root .pc-code {
+  display: block;
+  margin: 2px 0;
+  padding: 2px 6px;
+  background: var(--bg-2);
+  border-radius: 4px;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.gg-root .pc-frame {
+  color: var(--text-faint);
+  padding-left: 12px;
+}
+.gg-root .pc-summary {
+  color: var(--good);
+}
+.gg-root .pc-node {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}

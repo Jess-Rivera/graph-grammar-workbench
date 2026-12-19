@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { GNode, GEdge } from 'graph-grammar'
 import { useAppEvent } from '../../AppContext.tsx'
 import { useContextMenu } from '../ContextMenu.tsx'
@@ -12,13 +13,22 @@ import { GraphEdgeInspector } from './GraphEdgeInspector.tsx'
 import { GraphShortcuts } from './GraphShortcuts.tsx'
 import { GraphRouteReadout } from './GraphRouteReadout.tsx'
 
+interface GraphCanvasProps {
+  active: boolean
+  nodeStyle?: NodeStyleResolver
+  /** Draw the node / edge inspector into this element instead of over the canvas. */
+  inspectorHost?: HTMLElement | null
+  /** Receives the renderer once it exists, and null when it goes away. */
+  onRenderer?: (renderer: GraphRenderer | null) => void
+}
+
 /**
  * React wrapper around the imperative GraphRenderer. React owns the chrome
  * (toolbar, node inspector, context menu); the renderer owns the canvas, the
  * d3-force layout, and pointer interaction. `active` is true when the graph tab
  * is visible , used to (re)frame after the canvas gains real dimensions.
  */
-export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?: NodeStyleResolver }) {
+export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer }: GraphCanvasProps) {
   // Revalidate selection when the graph changes; re-read display toggles when the
   // (persisted, serialisable) view settings change.
   const app = useAppEvent('graph', 'settings')
@@ -129,10 +139,12 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
       onRoutes: setRoutes,
     })
     rendererRef.current = r
+    onRenderer?.(r)
     r.mounted()
     return () => {
       r.destroy()
       rendererRef.current = null
+      onRenderer?.(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app])
@@ -184,6 +196,18 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
   const liveSelected = selected && idx.nodes.has(selected.id) ? selected : null
   const liveEdge = selectedEdge && idx.edges.has(selectedEdge.id) ? selectedEdge : null
 
+  const renderer = rendererRef.current
+  const inspector = !renderer ? null : liveSelected ? (
+    <GraphNodeInspector
+      key={liveSelected.id}
+      node={liveSelected}
+      renderer={renderer}
+      onClose={() => setSelected(null)}
+    />
+  ) : liveEdge ? (
+    <GraphEdgeInspector key={liveEdge.id} edge={liveEdge} renderer={renderer} onClose={() => setSelectedEdge(null)} />
+  ) : null
+
   return (
     <div className="graph-view">
       <canvas ref={canvasRef} className="graph-canvas" />
@@ -216,25 +240,8 @@ export function GraphCanvas({ active, nodeStyle }: { active: boolean; nodeStyle?
       />
       <GraphRouteReadout routes={routes} />
       <GraphShortcuts />
-      {rendererRef.current && (liveSelected || liveEdge) && (
-        <div className="graph-overlay">
-          {liveSelected ? (
-            <GraphNodeInspector
-              key={liveSelected.id}
-              node={liveSelected}
-              renderer={rendererRef.current}
-              onClose={() => setSelected(null)}
-            />
-          ) : liveEdge ? (
-            <GraphEdgeInspector
-              key={liveEdge.id}
-              edge={liveEdge}
-              renderer={rendererRef.current}
-              onClose={() => setSelectedEdge(null)}
-            />
-          ) : null}
-        </div>
-      )}
+      {inspector &&
+        (inspectorHost ? createPortal(inspector, inspectorHost) : <div className="graph-overlay">{inspector}</div>)}
     </div>
   )
 }

@@ -21,6 +21,9 @@
 export { Workbench } from './Workbench.tsx'
 export type { WorkbenchProps } from './Workbench.tsx'
 
+// --- Populate tab (run a script over a copy of the generated graph) -----------
+export type { PopulateIO, PopulateSource } from './populate.ts'
+
 // --- examples (for the `examples` prop; build a custom set or drop them) -----
 export { EXAMPLES, buildExample, type ExampleEntry } from 'graph-grammar/examples'
 

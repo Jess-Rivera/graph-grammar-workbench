@@ -4,6 +4,7 @@ import { useRef } from 'react'
  * A thin vertical drag handle that resizes the panel to its LEFT. Dragging right
  * widens it, left narrows it; the new width is clamped to [min, max] and pushed
  * up via `onChange`. Pointer capture keeps the drag alive over the canvas.
+ * `reverse` is for a panel to its RIGHT: dragging left widens it.
  */
 export function ResizeHandle({
   value,
@@ -11,12 +12,14 @@ export function ResizeHandle({
   max,
   onChange,
   hidden,
+  reverse,
 }: {
   value: number
   min: number
   max: number
   onChange: (next: number) => void
   hidden?: boolean
+  reverse?: boolean
 }) {
   const drag = useRef<{ startX: number; startW: number } | null>(null)
 
@@ -31,7 +34,8 @@ export function ResizeHandle({
   }
   const onPointerMove = (e: React.PointerEvent) => {
     if (!drag.current) return
-    const next = drag.current.startW + (e.clientX - drag.current.startX)
+    const dx = e.clientX - drag.current.startX
+    const next = drag.current.startW + (reverse ? -dx : dx)
     onChange(Math.max(min, Math.min(max, next)))
   }
   const end = (e: React.PointerEvent) => {

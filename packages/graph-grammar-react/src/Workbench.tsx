@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Workflow, SquarePen } from 'lucide-react'
+import { Workflow, SquarePen, Sprout } from 'lucide-react'
 import { EXAMPLES, type ExampleEntry } from 'graph-grammar/examples'
 import type { AppState } from './state.ts'
 import type { NodeStyleResolver } from './nodeStyle.ts'
@@ -13,8 +13,10 @@ import { ModulesSidebar } from './components/controls/ModulesSidebar.tsx'
 import { RuleList } from './components/rules/RuleList.tsx'
 import { GraphCanvas } from './components/graph/GraphCanvas.tsx'
 import { RuleEditor } from './components/editor/RuleEditor.tsx'
+import { PopulateView } from './components/populate/PopulateView.tsx'
+import type { PopulateIO } from './populate.ts'
 
-type Tab = 'graph' | 'editor'
+type Tab = 'graph' | 'editor' | 'populate'
 
 // rail width bounds (px)
 const RAIL_MIN = 190
@@ -44,11 +46,16 @@ export interface WorkbenchProps {
   examples?: boolean | ExampleEntry[]
   /**
    * Controlled view selection. Omit for normal interactive switching (the
-   * default); pass `'graph'` or `'editor'` to drive the tab from outside ,
+   * default); pass `'graph'`, `'editor'` or `'populate'` to drive the tab from outside ,
    * e.g. a scripted walkthrough that flips between the canvas and the rule
    * editor. While controlled, the header's switcher buttons have no effect.
    */
-  view?: 'graph' | 'editor'
+  view?: Tab
+  /**
+   * Turns on the Populate tab: where its script is read from on each Run, and
+   * where a finished run goes. Omit to leave the tab out.
+   */
+  populate?: PopulateIO
 }
 
 /**
@@ -62,8 +69,10 @@ export interface WorkbenchProps {
  * For finer-grained embedding, compose the building blocks directly
  * (`AppProvider` + `GraphCanvas` / `RuleEditor` / `RuleList` / `ControlPanel`).
  */
-export function Workbench({ app, header = true, nodeStyle, examples = false, view }: WorkbenchProps) {
+export function Workbench({ app, header = true, nodeStyle, examples = false, view, populate }: WorkbenchProps) {
   const [ownTab, setTab] = useState<Tab>('graph')
+  // Bumped on each click of the Populate tab, which asks to import the graph again.
+  const [askImport, setAskImport] = useState(0)
   // Controlled-or-uncontrolled: an explicit `view` prop wins over the local tab.
   const tab = view ?? ownTab
   const [leftW, setLeftW] = useState(290)
@@ -91,6 +100,18 @@ export function Workbench({ app, header = true, nodeStyle, examples = false, vie
         >
           <SquarePen size={15} /> Rule editor
         </button>
+        {populate && (
+          <button
+            className={'tab' + (tab === 'populate' ? ' active' : '')}
+            title="Import the generated graph and run populate.js on it"
+            onClick={() => {
+              setTab('populate')
+              setAskImport((n) => n + 1)
+            }}
+          >
+            <Sprout size={15} /> Populate
+          </button>
+        )}
       </div>
     </div>
   )
@@ -110,19 +131,20 @@ export function Workbench({ app, header = true, nodeStyle, examples = false, vie
               <ControlPanel />
             </aside>
             <ResizeHandle value={leftW} min={RAIL_MIN} max={RAIL_MAX} onChange={setLeftW} hidden={tab !== 'graph'} />
-            <aside className="rail mid" style={{ width: midW }}>
+            <aside className="rail mid" style={{ width: midW, display: tab === 'populate' ? 'none' : undefined }}>
               {/* Loaded modules sit on top (collapsible) as the "what's composed
                   in" control, with the resulting rules below. */}
               <ModulesSidebar />
               <RuleList />
             </aside>
-            <ResizeHandle value={midW} min={RAIL_MIN} max={RAIL_MAX} onChange={setMidW} />
+            <ResizeHandle value={midW} min={RAIL_MIN} max={RAIL_MAX} onChange={setMidW} hidden={tab === 'populate'} />
             <section className="right">
               <div className="right-content">
                 <div style={{ flex: 1, minWidth: 0, display: tab === 'graph' ? 'flex' : 'none' }}>
                   <GraphCanvas active={tab === 'graph'} nodeStyle={nodeStyle} />
                 </div>
                 {tab === 'editor' && <RuleEditor />}
+                {populate && <PopulateView io={populate} active={tab === 'populate'} askTick={askImport} />}
               </div>
             </section>
           </div>

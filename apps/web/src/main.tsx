@@ -1,7 +1,7 @@
 import './index.css'
 import 'graph-grammar-react/styles.css'
 import { createRoot } from 'react-dom/client'
-import { AppState, Workbench, type NodeStyleResolver } from 'graph-grammar-react'
+import { AppState, Workbench, type NodeStyleResolver, type PopulateIO } from 'graph-grammar-react'
 import { initAnalytics } from './analytics'
 
 initAnalytics()
@@ -107,7 +107,26 @@ const root = document.getElementById('app')
 if (root) {
   const app = new AppState()
   if (import.meta.env.DEV) mirrorToWorkingFolder(app)
-  createRoot(root).render(<Workbench app={app} nodeStyle={nodeStyle} examples />)
+  const populate = import.meta.env.DEV ? populateFromWorkingFolder() : undefined
+  createRoot(root).render(<Workbench app={app} nodeStyle={nodeStyle} examples populate={populate} />)
+}
+
+/** Dev server only: the Populate tab reads working/populate.js on each Run and
+ *  sends each finished run to working/live.populated.json (apps/web/vite.config.ts). */
+function populateFromWorkingFolder(): PopulateIO {
+  return {
+    async load() {
+      const res = await fetch('/__mirror/populate', { cache: 'no-store' })
+      if (!res.ok) return null
+      const savedAt = Number(res.headers.get('X-Saved-At'))
+      return { source: await res.text(), savedAt: savedAt > 0 ? savedAt : undefined }
+    },
+    save(result) {
+      fetch('/__mirror/populated', { method: 'POST', body: JSON.stringify(result, null, 2) }).catch(() => {
+        /* dev server gone: the mirror is best effort */
+      })
+    },
+  }
 }
 
 /** Dev server only: send the grammar and the host graph to the live-mirror
