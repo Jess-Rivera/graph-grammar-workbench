@@ -1,0 +1,2734 @@
+{
+  "id": "grmxugthex_2_fc0z",
+  "name": "grid-cycle",
+  "rules": [
+    {
+      "id": "rulemxukjkro_1c5_amgv",
+      "name": "B1 Grid Generation",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 1000,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxukjsel_1c6_4eho",
+            "label": "seed",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "seed1",
+            "refAuto": true
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [],
+        "edges": []
+      },
+      "morphism": [],
+      "embedding": [],
+      "script": "on:\n  progress = ((loop - 1) * gymMax + gym - 1) / (loopMax * gymMax - 1)\n  mapWidth = max(round(sizeMin + progress * (sizeMax - sizeMin)) + randInt(-sizeJitter, sizeJitter), sizeMin)\n  mapHeight = max(round(sizeMin + progress * (sizeMax - sizeMin)) + randInt(-sizeJitter, sizeJitter), sizeMin)\n  grid(-mapWidth, mapWidth, -mapHeight, mapHeight, \"base\")",
+      "refSeq": {
+        "seed": 1
+      },
+      "group": "Base Map 1000-901/Birth 1000"
+    },
+    {
+      "id": "rulemxukn73w_30_1w4m",
+      "name": "PSG1 Start Placement",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 953,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuknqrg_31_b8my",
+            "label": "base",
+            "props": {},
+            "x": 198,
+            "y": 264,
+            "ref": "base1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "abs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.9 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.9 * mapHeight"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxukns78_32_2t19",
+            "label": "start",
+            "props": {},
+            "x": 88,
+            "y": 264,
+            "mapFrom": "lmxuknqrg_31_b8my"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuknqrg_31_b8my",
+          "rhsNodeId": "rmxukns78_32_2t19"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  startX = base1.gx\n  startY = base1.gy\n  base1.cycleSet = false",
+      "refSeq": {
+        "base": 1
+      },
+      "group": "Base Map 1000-901/Place Start and Gym 953-950"
+    },
+    {
+      "id": "rulemxul0xal_c0_ibq5",
+      "name": "PSG2a Goal Placement",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 952,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxul15j2_c1_3slz",
+            "label": "base",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "base1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth\nabs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap  "
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxul16m7_c2_55k2",
+            "label": "goal",
+            "props": {},
+            "x": 110,
+            "y": 242,
+            "mapFrom": "lmxul15j2_c1_3slz"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxul15j2_c1_3slz",
+          "rhsNodeId": "rmxul16m7_c2_55k2"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  goalX = base1.gx\n  goalY = base1.gy\n  goalSet = true",
+      "refSeq": {
+        "base": 1
+      },
+      "group": "Base Map 1000-901/Place Start and Gym 953-950",
+      "link": 2
+    },
+    {
+      "id": "rulemxuln24t_f2_b6de",
+      "name": "CT1 LL",
+      "enabled": true,
+      "weight": 6,
+      "probability": 1,
+      "priority": 949,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxulqg16_f6_b093",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!start1.cycleSet\n"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxulqh5s_f7_d5k",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxulqg16_f6_b093"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxulqg16_f6_b093",
+          "rhsNodeId": "rmxulqh5s_f7_d5k"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.cycleSet = true\n  start1.routeALong = true\n  start1.routeBLong = true\n  start1.aMin = longMin\n  start1.aMax = longMax\n  start1.bMin = longMin\n  start1.bMax = longMax",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Base Map 1000-901/Set Cycle Type 949"
+    },
+    {
+      "id": "rulemxulquqv_f8_553s",
+      "name": "CT2 LS",
+      "enabled": true,
+      "weight": 6,
+      "probability": 1,
+      "priority": 949,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxulqg16_f6_b093",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!start1.cycleSet\n"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxulqh5s_f7_d5k",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxulqg16_f6_b093"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxulqg16_f6_b093",
+          "rhsNodeId": "rmxulqh5s_f7_d5k"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.cycleSet = true\n  start1.routeALong = true\n  start1.routeBLong = false\n  start1.aMin = longMin\n  start1.aMax = longMax\n  start1.bMin = shortMin\n  start1.bMax = shortMax",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Base Map 1000-901/Set Cycle Type 949"
+    },
+    {
+      "id": "rulemxulqvf5_fa_7gkn",
+      "name": "CT4 SS",
+      "enabled": true,
+      "weight": 4,
+      "probability": 1,
+      "priority": 949,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxulqg16_f6_b093",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!start1.cycleSet\n"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxulqh5s_f7_d5k",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxulqg16_f6_b093"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxulqg16_f6_b093",
+          "rhsNodeId": "rmxulqh5s_f7_d5k"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.cycleSet = true\n  start1.routeALong = false\n  start1.routeBLong = false\n  start1.aMin = shortMin\n  start1.aMax = shortMax\n  start1.bMin = shortMin\n  start1.bMax = shortMax",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Base Map 1000-901/Set Cycle Type 949"
+    },
+    {
+      "id": "rulemxumko3t_3c8_8agp",
+      "name": "R1 Open Routes",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 948,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuml0tz_3c9_9qzp",
+            "label": "start",
+            "props": {},
+            "x": 220,
+            "y": 242,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxumlgyw_3ca_hn4y",
+            "label": "base",
+            "props": {},
+            "x": 220,
+            "y": 110,
+            "ref": "xNext",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumljar_3cc_9e5f",
+            "label": "base",
+            "props": {},
+            "x": 220,
+            "y": 352,
+            "ref": "yNext",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumlgyw_3cb_8g6",
+            "source": "lmxuml0tz_3c9_9qzp",
+            "target": "lmxumlgyw_3ca_hn4y",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumljar_3cd_f559",
+            "source": "lmxuml0tz_3c9_9qzp",
+            "target": "lmxumljar_3cc_9e5f",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "start1.cycleSet\nxNext.gx == start1.gx + sign(goalX - startX)\nxNext.gy == start1.gy\nyNext.gx == start1.gx\nyNext.gy == start1.gy + sign(goalY - startY)"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxummyzu_3ce_exle",
+            "label": "tip",
+            "props": {},
+            "x": 110,
+            "y": 110,
+            "mapFrom": "lmxumlgyw_3ca_hn4y"
+          },
+          {
+            "id": "rmxumn1w4_3cf_dfpg",
+            "label": "start",
+            "props": {},
+            "x": 110,
+            "y": 242,
+            "mapFrom": "lmxuml0tz_3c9_9qzp"
+          },
+          {
+            "id": "rmxumn3s6_3cg_fuga",
+            "label": "tip",
+            "props": {},
+            "x": 110,
+            "y": 352,
+            "mapFrom": "lmxumljar_3cc_9e5f"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumn6he_3ch_dq5x",
+            "source": "rmxumn1w4_3cf_dfpg",
+            "target": "rmxumn3s6_3cg_fuga",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          },
+          {
+            "id": "emxumn84i_3ci_1luv",
+            "source": "rmxummyzu_3ce_exle",
+            "target": "rmxumn1w4_3cf_dfpg",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxumlgyw_3ca_hn4y",
+          "rhsNodeId": "rmxummyzu_3ce_exle"
+        },
+        {
+          "lhsNodeId": "lmxuml0tz_3c9_9qzp",
+          "rhsNodeId": "rmxumn1w4_3cf_dfpg"
+        },
+        {
+          "lhsNodeId": "lmxumljar_3cc_9e5f",
+          "rhsNodeId": "rmxumn3s6_3cg_fuga"
+        }
+      ],
+      "embedding": [],
+      "script": "before:\n  len = abs(goalX - startX) + abs(goalY - startY)\non:\n  start1.routeASide = randInt(0, 1) * 2 - 1\n  xNext.side = sign(goalX - startX) * sign(goalY - startY)\n  yNext.side = -sign(goalX - startX) * sign(goalY - startY)\n  start1.bulgesA = 0\n  start1.bulgesB = 0\n  start1.bulgeTargetA = randInt(len * (start1.aMin - 1) / 2, len * (start1.aMax - 1) / 2)\n  start1.bulgeTargetB = randInt(len * (start1.bMin - 1) / 2, len * (start1.bMax - 1) / 2)",
+      "refSeq": {
+        "start": 3,
+        "base": 2,
+        "east": 1,
+        "south": 1
+      },
+      "group": "Base Map 1000-901/Route Placement 948-945"
+    },
+    {
+      "id": "rulemxumqtzz_3cj_xko",
+      "name": "R2 Walk",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 947,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxumr8df_3ck_f9ns",
+            "label": "tip",
+            "props": {},
+            "x": 198,
+            "y": 132,
+            "ref": "tip1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxumrb97_3cl_4i61",
+            "label": "base",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "next1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumrcdd_3cm_hjh",
+            "source": "lmxumr8df_3ck_f9ns",
+            "target": "lmxumrb97_3cl_4i61",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "abs(next1.gx - goalX) + abs(next1.gy - goalY) == abs(tip1.gx - goalX) + abs(tip1.gy - goalY) - 1\ntip1.side * ((next1.gx - startX) * (goalY - startY) - (next1.gy - startY) * (goalX - startX)) > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxumrkes_3cn_id2k",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 132,
+            "mapFrom": "lmxumr8df_3ck_f9ns"
+          },
+          {
+            "id": "rmxumrmkt_3co_ad1s",
+            "label": "tip",
+            "props": {},
+            "x": 88,
+            "y": 242,
+            "mapFrom": "lmxumrb97_3cl_4i61"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumrnt2_3cp_991w",
+            "source": "rmxumrkes_3cn_id2k",
+            "target": "rmxumrmkt_3co_ad1s",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxumr8df_3ck_f9ns",
+          "rhsNodeId": "rmxumrkes_3cn_id2k"
+        },
+        {
+          "lhsNodeId": "lmxumrb97_3cl_4i61",
+          "rhsNodeId": "rmxumrmkt_3co_ad1s"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  next1.side = tip1.side",
+      "refSeq": {
+        "tip": 1,
+        "base": 1,
+        "next": 1
+      },
+      "group": "Base Map 1000-901/Route Placement 948-945"
+    },
+    {
+      "id": "rulemxumsexw_3cq_6mqn",
+      "name": "R3 Close Routes",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 946,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxumt028_3cr_6xen",
+            "label": "tip",
+            "props": {},
+            "x": 220,
+            "y": 132,
+            "ref": "tip1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxumt2aw_3cs_dwbz",
+            "label": "goal",
+            "props": {},
+            "x": 220,
+            "y": 242,
+            "ref": "goal1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumt2aw_3ct_9dzh",
+            "source": "lmxumt028_3cr_6xen",
+            "target": "lmxumt2aw_3cs_dwbz",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ]
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxumthdx_3cu_66i8",
+            "label": "loop",
+            "props": {},
+            "x": 66,
+            "y": 132,
+            "mapFrom": "lmxumt028_3cr_6xen"
+          },
+          {
+            "id": "rmxumtm3s_3cv_5925",
+            "label": "goal",
+            "props": {},
+            "x": 66,
+            "y": 242,
+            "mapFrom": "lmxumt2aw_3cs_dwbz"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumtngw_3cw_ebbh",
+            "source": "rmxumthdx_3cu_66i8",
+            "target": "rmxumtm3s_3cv_5925",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxumt028_3cr_6xen",
+          "rhsNodeId": "rmxumthdx_3cu_66i8"
+        },
+        {
+          "lhsNodeId": "lmxumt2aw_3cs_dwbz",
+          "rhsNodeId": "rmxumtm3s_3cv_5925"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "tip": 2,
+        "goal": 1
+      },
+      "group": "Base Map 1000-901/Route Placement 948-945"
+    },
+    {
+      "id": "rulemxumv1xv_3hi_hzbg",
+      "name": "R4a Bulge A",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 945,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxumvfc0_3hj_5eui",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 66,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxumvil5_3hk_7wru",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 220,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumvqgl_3hl_1v7n",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 374,
+            "ref": "b1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumwizy_3hn_6b0s",
+            "label": "base",
+            "props": {},
+            "x": 88,
+            "y": 132,
+            "ref": "c1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumx0zy_3hp_7z27",
+            "label": "base",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "ref": "d1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumvqgl_3hm_8o6i",
+            "source": "lmxumvil5_3hk_7wru",
+            "target": "lmxumvqgl_3hl_1v7n",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumwsul_3ho_3yxm",
+            "source": "lmxumwizy_3hn_6b0s",
+            "target": "lmxumvil5_3hk_7wru",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumx91f_3hq_d76i",
+            "source": "lmxumx0zy_3hp_7z27",
+            "target": "lmxumvqgl_3hl_1v7n",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumxbe9_3hr_jiks",
+            "source": "lmxumx0zy_3hp_7z27",
+            "target": "lmxumwizy_3hn_6b0s",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "start1.bulgesA < start1.bulgeTargetA\na1.side == start1.routeASide\na1.side * ((c1.gx - startX) * (goalY - startY) - (c1.gy - startY) * (goalX - startX)) > 0\na1.side * ((d1.gx - startX) * (goalY - startY) - (d1.gy - startY) * (goalX - startX)) > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxumxm9t_3hs_jcxl",
+            "label": "start",
+            "props": {},
+            "x": 88,
+            "y": 66,
+            "mapFrom": "lmxumvfc0_3hj_5eui"
+          },
+          {
+            "id": "rmxumxoaz_3ht_k5g",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 132,
+            "mapFrom": "lmxumwizy_3hn_6b0s"
+          },
+          {
+            "id": "rmxumxq54_3hu_an5g",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 220,
+            "mapFrom": "lmxumvil5_3hk_7wru"
+          },
+          {
+            "id": "rmxumxv1k_3hv_3y5g",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 374,
+            "mapFrom": "lmxumvqgl_3hl_1v7n"
+          },
+          {
+            "id": "rmxumxydd_3hw_4475",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "mapFrom": "lmxumx0zy_3hp_7z27"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumydc1_3hx_fe4h",
+            "source": "rmxumxoaz_3ht_k5g",
+            "target": "rmxumxq54_3hu_an5g",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumwsul_3ho_3yxm",
+            "setProps": {}
+          },
+          {
+            "id": "emxumyeli_3hy_8td1",
+            "source": "rmxumxoaz_3ht_k5g",
+            "target": "rmxumxydd_3hw_4475",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumxbe9_3hr_jiks",
+            "setProps": {}
+          },
+          {
+            "id": "emxumyffv_3hz_5r81",
+            "source": "rmxumxydd_3hw_4475",
+            "target": "rmxumxv1k_3hv_3y5g",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumx91f_3hq_d76i",
+            "setProps": {}
+          },
+          {
+            "id": "emxumygjh_3i0_19y5",
+            "source": "rmxumxv1k_3hv_3y5g",
+            "target": "rmxumxq54_3hu_an5g",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxumvfc0_3hj_5eui",
+          "rhsNodeId": "rmxumxm9t_3hs_jcxl"
+        },
+        {
+          "lhsNodeId": "lmxumwizy_3hn_6b0s",
+          "rhsNodeId": "rmxumxoaz_3ht_k5g"
+        },
+        {
+          "lhsNodeId": "lmxumvil5_3hk_7wru",
+          "rhsNodeId": "rmxumxq54_3hu_an5g"
+        },
+        {
+          "lhsNodeId": "lmxumvqgl_3hl_1v7n",
+          "rhsNodeId": "rmxumxv1k_3hv_3y5g"
+        },
+        {
+          "lhsNodeId": "lmxumx0zy_3hp_7z27",
+          "rhsNodeId": "rmxumxydd_3hw_4475"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  c1.side = d1.side = a1.side\n  start1.bulgesA++",
+      "refSeq": {
+        "start": 1,
+        "loop": 3,
+        "a": 1,
+        "b": 1,
+        "base": 2,
+        "c": 1,
+        "d": 1
+      },
+      "group": "Base Map 1000-901/Route Placement 948-945",
+      "link": 1
+    },
+    {
+      "id": "rulemxumzm32_3i1_alqw",
+      "name": "R4b Bulge B",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 945,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxumvfc0_3hj_5eui",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 66,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxumvil5_3hk_7wru",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 220,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumvqgl_3hl_1v7n",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 374,
+            "ref": "b1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumwizy_3hn_6b0s",
+            "label": "base",
+            "props": {},
+            "x": 88,
+            "y": 132,
+            "ref": "c1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxumx0zy_3hp_7z27",
+            "label": "base",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "ref": "d1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumvqgl_3hm_8o6i",
+            "source": "lmxumvil5_3hk_7wru",
+            "target": "lmxumvqgl_3hl_1v7n",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumwsul_3ho_3yxm",
+            "source": "lmxumwizy_3hn_6b0s",
+            "target": "lmxumvil5_3hk_7wru",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumx91f_3hq_d76i",
+            "source": "lmxumx0zy_3hp_7z27",
+            "target": "lmxumvqgl_3hl_1v7n",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxumxbe9_3hr_jiks",
+            "source": "lmxumx0zy_3hp_7z27",
+            "target": "lmxumwizy_3hn_6b0s",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "start1.bulgesB < start1.bulgeTargetB\na1.side == -start1.routeASide\na1.side * ((c1.gx - startX) * (goalY - startY) - (c1.gy - startY) * (goalX - startX)) > 0\na1.side * ((d1.gx - startX) * (goalY - startY) - (d1.gy - startY) * (goalX - startX)) > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxumxm9t_3hs_jcxl",
+            "label": "start",
+            "props": {},
+            "x": 88,
+            "y": 66,
+            "mapFrom": "lmxumvfc0_3hj_5eui"
+          },
+          {
+            "id": "rmxumxoaz_3ht_k5g",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 132,
+            "mapFrom": "lmxumwizy_3hn_6b0s"
+          },
+          {
+            "id": "rmxumxq54_3hu_an5g",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 220,
+            "mapFrom": "lmxumvil5_3hk_7wru"
+          },
+          {
+            "id": "rmxumxv1k_3hv_3y5g",
+            "label": "loop",
+            "props": {},
+            "x": 220,
+            "y": 374,
+            "mapFrom": "lmxumvqgl_3hl_1v7n"
+          },
+          {
+            "id": "rmxumxydd_3hw_4475",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "mapFrom": "lmxumx0zy_3hp_7z27"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxumydc1_3hx_fe4h",
+            "source": "rmxumxoaz_3ht_k5g",
+            "target": "rmxumxq54_3hu_an5g",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumwsul_3ho_3yxm",
+            "setProps": {}
+          },
+          {
+            "id": "emxumyeli_3hy_8td1",
+            "source": "rmxumxoaz_3ht_k5g",
+            "target": "rmxumxydd_3hw_4475",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumxbe9_3hr_jiks",
+            "setProps": {}
+          },
+          {
+            "id": "emxumyffv_3hz_5r81",
+            "source": "rmxumxydd_3hw_4475",
+            "target": "rmxumxv1k_3hv_3y5g",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxumx91f_3hq_d76i",
+            "setProps": {}
+          },
+          {
+            "id": "emxumygjh_3i0_19y5",
+            "source": "rmxumxv1k_3hv_3y5g",
+            "target": "rmxumxq54_3hu_an5g",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxumvfc0_3hj_5eui",
+          "rhsNodeId": "rmxumxm9t_3hs_jcxl"
+        },
+        {
+          "lhsNodeId": "lmxumwizy_3hn_6b0s",
+          "rhsNodeId": "rmxumxoaz_3ht_k5g"
+        },
+        {
+          "lhsNodeId": "lmxumvil5_3hk_7wru",
+          "rhsNodeId": "rmxumxq54_3hu_an5g"
+        },
+        {
+          "lhsNodeId": "lmxumvqgl_3hl_1v7n",
+          "rhsNodeId": "rmxumxv1k_3hv_3y5g"
+        },
+        {
+          "lhsNodeId": "lmxumx0zy_3hp_7z27",
+          "rhsNodeId": "rmxumxydd_3hw_4475"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  c1.side = d1.side = a1.side\n  start1.bulgesB++",
+      "refSeq": {
+        "start": 1,
+        "loop": 3,
+        "a": 1,
+        "b": 1,
+        "base": 2,
+        "c": 1,
+        "d": 1
+      },
+      "group": "Base Map 1000-901/Route Placement 948-945",
+      "link": 1
+    },
+    {
+      "id": "rulemxup06b1_1_52s2",
+      "name": "PSG2b Goal Placement loose",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 951,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxul15j2_c1_3slz",
+            "label": "base",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "base1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth || abs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxul16m7_c2_55k2",
+            "label": "goal",
+            "props": {},
+            "x": 110,
+            "y": 242,
+            "mapFrom": "lmxul15j2_c1_3slz"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxul15j2_c1_3slz",
+          "rhsNodeId": "rmxul16m7_c2_55k2"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  goalX = base1.gx\n  goalY = base1.gy\n  goalSet = true",
+      "refSeq": {
+        "base": 1
+      },
+      "group": "Base Map 1000-901/Place Start and Gym 953-950",
+      "link": 2
+    },
+    {
+      "id": "rulemxupro36_148v_oki",
+      "name": "PSG2c Goal Placement fallback",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 950,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxul15j2_c1_3slz",
+            "label": "base",
+            "props": {},
+            "x": 198,
+            "y": 242,
+            "ref": "base1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth || abs(base1.gy - startY) <= mapHeight\nbase1.gx != startX\nbase1.gy != startY"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxul16m7_c2_55k2",
+            "label": "goal",
+            "props": {},
+            "x": 110,
+            "y": 242,
+            "mapFrom": "lmxul15j2_c1_3slz"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxul15j2_c1_3slz",
+          "rhsNodeId": "rmxul16m7_c2_55k2"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  goalX = base1.gx\n  goalY = base1.gy\n  goalSet = true",
+      "refSeq": {
+        "base": 1
+      },
+      "group": "Base Map 1000-901/Place Start and Gym 953-950",
+      "link": 2
+    },
+    {
+      "id": "rulemxuqjbjz_2kwd_4sm8",
+      "name": "LL1 Brawn or Brain",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqkg95_2kwe_a7o5",
+            "label": "start",
+            "props": {},
+            "x": 220,
+            "y": 198,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "start1.cycleSet\n!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqkh76_2kwf_ak24",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 198,
+            "mapFrom": "lmxuqkg95_2kwe_a7o5"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqkg95_2kwe_a7o5",
+          "rhsNodeId": "rmxuqkh76_2kwf_ak24"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"brawnOrBrain\"\n  start1.forkHint = true",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Long"
+    },
+    {
+      "id": "rulemxuqmma6_2kwg_jlnt",
+      "name": "LL2 Hub",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqkg95_2kwe_a7o5",
+            "label": "start",
+            "props": {},
+            "x": 220,
+            "y": 198,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqkh76_2kwf_ak24",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 198,
+            "mapFrom": "lmxuqkg95_2kwe_a7o5"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqkg95_2kwe_a7o5",
+          "rhsNodeId": "rmxuqkh76_2kwf_ak24"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"hub\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Long"
+    },
+    {
+      "id": "rulemxuqn9wx_2kwh_3gay",
+      "name": "LS1 Hidden Shortcut",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"hiddenShortcut\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Short"
+    },
+    {
+      "id": "rulemxuqongy_2kwk_bumf",
+      "name": "LS2 Extreme Danger",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"extremeDanger\"\n  start1.forkHint = false\n",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Short"
+    },
+    {
+      "id": "rulemxuqoo7p_2kwl_jp80",
+      "name": "LS3 Lock and Key",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"lockKey\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Short"
+    },
+    {
+      "id": "rulemxuqook3_2kwm_k8s0",
+      "name": "LS4 Red Herring Boss",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"redHerringBoss\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Short"
+    },
+    {
+      "id": "rulemxuqoowy_2kwn_4sp3",
+      "name": "LS5 One Way Shortcut",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"oneWayShortcut\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Long-Short"
+    },
+    {
+      "id": "rulemxuqqi53_2kwp_5dcy",
+      "name": "SS1 Open Field",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"openField\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Short-short"
+    },
+    {
+      "id": "rulemxuqr5t4_2kwq_j2im",
+      "name": "SS2 Puzzle Chase",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"puzzleChase\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Short-short"
+    },
+    {
+      "id": "rulemxuqr89u_2kwr_i0c",
+      "name": "SS3 Simple Lock and Key",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuqnvjf_2kwi_1wix",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 220,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuqnwn1_2kwj_60t8",
+            "label": "start",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxuqnvjf_2kwi_1wix"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuqnvjf_2kwi_1wix",
+          "rhsNodeId": "rmxuqnwn1_2kwj_60t8"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  start1.story = \"simpleLockKey\"\n  start1.forkHint = false",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Set Story 900/Short-short"
+    },
+    {
+      "id": "rulemxurmiqx_4n7v_2z6t",
+      "name": "E0 Setup",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxurmtz3_4n7w_2jrs",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 264,
+            "ref": "start1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "exists(start1.story)\n!exists(start1.detourTarget)"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxurmvf0_4n7x_6i4c",
+            "label": "start",
+            "props": {},
+            "x": 110,
+            "y": 264,
+            "mapFrom": "lmxurmtz3_4n7w_2jrs"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxurmtz3_4n7w_2jrs",
+          "rhsNodeId": "rmxurmvf0_4n7x_6i4c"
+        }
+      ],
+      "embedding": [],
+      "script": "before:\n  detourMid = detourMin + progress * (detourMax - detourMin)\n  deadEndMid = deadEndMin + progress * (deadEndMax - deadEndMin)\non:\n  start1.detours = 0\n  start1.deadEnds = 0\n  start1.detourTarget = max(0, round(detourMid) + randInt(-budgetJitter, budgetJitter))\n  start1.deadEndTarget = max(0, round(deadEndMid) + randInt(-budgetJitter, budgetJitter))\n  start1.deadLenMid = deadLenMin + progress * (deadLenMax - deadLenMin)\n  start1.detourDeepMid = detourDeepMin + progress * (detourDeepMax - detourDeepMin)",
+      "refSeq": {
+        "start": 1
+      },
+      "group": "Embellishment 899-894"
+    },
+    {
+      "id": "rulemxurpmsn_4n7y_9oos",
+      "name": "E1 Detour",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 890,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxurqqp3_4n7z_b709",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxurqx6w_4n81_5zgd",
+            "label": "base",
+            "props": {},
+            "x": 66,
+            "y": 132,
+            "ref": "c1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr1cn_4n82_8fqg",
+            "label": "base",
+            "props": {},
+            "x": 66,
+            "y": 286,
+            "ref": "d1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr4k3_4n83_fgr0",
+            "label": "loop",
+            "props": {},
+            "x": 286,
+            "y": 242,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr5av_4n84_4aim",
+            "label": "loop",
+            "props": {},
+            "x": 286,
+            "y": 418,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxurrwur_4n85_95c0",
+            "source": "lmxurr4k3_4n83_fgr0",
+            "target": "lmxurr5av_4n84_4aim",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurs631_4n86_ht0k",
+            "source": "lmxurqx6w_4n81_5zgd",
+            "target": "lmxurr4k3_4n83_fgr0",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurscy8_4n87_256d",
+            "source": "lmxurr5av_4n84_4aim",
+            "target": "lmxurr1cn_4n82_8fqg",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurse2t_4n88_8t00",
+            "source": "lmxurr1cn_4n82_8fqg",
+            "target": "lmxurqx6w_4n81_5zgd",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "start1.detours < start1.detourTarget\n!a1.branched\n!b1.branched"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxurqst6_4n80_ahbd",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxurqqp3_4n7z_b709"
+          },
+          {
+            "id": "rmxursn0n_4n89_6agv",
+            "label": "loop",
+            "props": {},
+            "x": 308,
+            "y": 242,
+            "mapFrom": "lmxurr4k3_4n83_fgr0"
+          },
+          {
+            "id": "rmxursono_4n8a_bp62",
+            "label": "loop",
+            "props": {},
+            "x": 308,
+            "y": 418,
+            "mapFrom": "lmxurr5av_4n84_4aim"
+          },
+          {
+            "id": "rmxursz3p_4n8c_hqz7",
+            "label": "detour",
+            "props": {},
+            "x": 66,
+            "y": 132,
+            "mapFrom": "lmxurqx6w_4n81_5zgd"
+          },
+          {
+            "id": "rmxurt1e3_4n8d_ajbi",
+            "label": "detour",
+            "props": {},
+            "x": 66,
+            "y": 286,
+            "mapFrom": "lmxurr1cn_4n82_8fqg"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxursrd6_4n8b_hol9",
+            "source": "rmxursn0n_4n89_6agv",
+            "target": "rmxursono_4n8a_bp62",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurrwur_4n85_95c0",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt423_4n8e_bve4",
+            "source": "rmxurt1e3_4n8d_ajbi",
+            "target": "rmxursono_4n8a_bp62",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurscy8_4n87_256d",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt5au_4n8f_kj4z",
+            "source": "rmxursz3p_4n8c_hqz7",
+            "target": "rmxursn0n_4n89_6agv",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurs631_4n86_ht0k",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt6dy_4n8g_6fry",
+            "source": "rmxursz3p_4n8c_hqz7",
+            "target": "rmxurt1e3_4n8d_ajbi",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurse2t_4n88_8t00",
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxurqqp3_4n7z_b709",
+          "rhsNodeId": "rmxurqst6_4n80_ahbd"
+        },
+        {
+          "lhsNodeId": "lmxurr4k3_4n83_fgr0",
+          "rhsNodeId": "rmxursn0n_4n89_6agv"
+        },
+        {
+          "lhsNodeId": "lmxurr5av_4n84_4aim",
+          "rhsNodeId": "rmxursono_4n8a_bp62"
+        },
+        {
+          "lhsNodeId": "lmxurqx6w_4n81_5zgd",
+          "rhsNodeId": "rmxursz3p_4n8c_hqz7"
+        },
+        {
+          "lhsNodeId": "lmxurr1cn_4n82_8fqg",
+          "rhsNodeId": "rmxurt1e3_4n8d_ajbi"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  c1.side = d1.side = a1.side\n  a1.branched = b1.branched = true\n  start1.detours++\n  c1.deepLeft = d1.deepLeft = clamp(round(start1.detourDeepMid) + randInt(-budgetJitter, budgetJitter), detourDeepMin, detourDeepMax)",
+      "refSeq": {
+        "start": 1,
+        "base": 2,
+        "loop": 2,
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "d": 1
+      },
+      "group": "Embellishment 899-894",
+      "link": 3
+    },
+    {
+      "id": "rulemxut5pcj_skz5_i83s",
+      "name": "E1b Detour Deepen",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 889,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxurqqp3_4n7z_b709",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxurqx6w_4n81_5zgd",
+            "label": "base",
+            "props": {},
+            "x": 66,
+            "y": 132,
+            "ref": "c1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr1cn_4n82_8fqg",
+            "label": "base",
+            "props": {},
+            "x": 66,
+            "y": 286,
+            "ref": "d1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr4k3_4n83_fgr0",
+            "label": "detour",
+            "props": {},
+            "x": 286,
+            "y": 242,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurr5av_4n84_4aim",
+            "label": "detour",
+            "props": {},
+            "x": 286,
+            "y": 418,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxurrwur_4n85_95c0",
+            "source": "lmxurr4k3_4n83_fgr0",
+            "target": "lmxurr5av_4n84_4aim",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurs631_4n86_ht0k",
+            "source": "lmxurqx6w_4n81_5zgd",
+            "target": "lmxurr4k3_4n83_fgr0",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurscy8_4n87_256d",
+            "source": "lmxurr5av_4n84_4aim",
+            "target": "lmxurr1cn_4n82_8fqg",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxurse2t_4n88_8t00",
+            "source": "lmxurr1cn_4n82_8fqg",
+            "target": "lmxurqx6w_4n81_5zgd",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "a1.deepLeft > 0\nb1.deepLeft > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxurqst6_4n80_ahbd",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxurqqp3_4n7z_b709"
+          },
+          {
+            "id": "rmxursn0n_4n89_6agv",
+            "label": "detour",
+            "props": {},
+            "x": 308,
+            "y": 242,
+            "mapFrom": "lmxurr4k3_4n83_fgr0"
+          },
+          {
+            "id": "rmxursono_4n8a_bp62",
+            "label": "detour",
+            "props": {},
+            "x": 308,
+            "y": 418,
+            "mapFrom": "lmxurr5av_4n84_4aim"
+          },
+          {
+            "id": "rmxursz3p_4n8c_hqz7",
+            "label": "detour",
+            "props": {},
+            "x": 66,
+            "y": 132,
+            "mapFrom": "lmxurqx6w_4n81_5zgd"
+          },
+          {
+            "id": "rmxurt1e3_4n8d_ajbi",
+            "label": "detour",
+            "props": {},
+            "x": 66,
+            "y": 286,
+            "mapFrom": "lmxurr1cn_4n82_8fqg"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxursrd6_4n8b_hol9",
+            "source": "rmxursn0n_4n89_6agv",
+            "target": "rmxursono_4n8a_bp62",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurrwur_4n85_95c0",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt423_4n8e_bve4",
+            "source": "rmxurt1e3_4n8d_ajbi",
+            "target": "rmxursono_4n8a_bp62",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurscy8_4n87_256d",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt5au_4n8f_kj4z",
+            "source": "rmxursz3p_4n8c_hqz7",
+            "target": "rmxursn0n_4n89_6agv",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurs631_4n86_ht0k",
+            "setProps": {}
+          },
+          {
+            "id": "emxurt6dy_4n8g_6fry",
+            "source": "rmxursz3p_4n8c_hqz7",
+            "target": "rmxurt1e3_4n8d_ajbi",
+            "label": "detour",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxurse2t_4n88_8t00",
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxurqqp3_4n7z_b709",
+          "rhsNodeId": "rmxurqst6_4n80_ahbd"
+        },
+        {
+          "lhsNodeId": "lmxurr4k3_4n83_fgr0",
+          "rhsNodeId": "rmxursn0n_4n89_6agv"
+        },
+        {
+          "lhsNodeId": "lmxurr5av_4n84_4aim",
+          "rhsNodeId": "rmxursono_4n8a_bp62"
+        },
+        {
+          "lhsNodeId": "lmxurqx6w_4n81_5zgd",
+          "rhsNodeId": "rmxursz3p_4n8c_hqz7"
+        },
+        {
+          "lhsNodeId": "lmxurr1cn_4n82_8fqg",
+          "rhsNodeId": "rmxurt1e3_4n8d_ajbi"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  c1.turn = randInt(0, 2)   // 0 straight, 1 turn on the a1 side, 2 turn on the b1 side\n  c1.deepLeft = (a1.deepLeft - 1) * (max(0, 1 - c1.turn) + max(0, 1 - abs(c1.turn - 1)))\n  d1.deepLeft = (a1.deepLeft - 1) * (max(0, 1 - c1.turn) + max(0, c1.turn - 1))\n  a1.deepLeft = c1.deepLeft * max(0, 1 - abs(c1.turn - 1))\n  b1.deepLeft = d1.deepLeft * max(0, c1.turn - 1)\n  c1.side = d1.side = a1.side",
+      "refSeq": {
+        "start": 1,
+        "base": 2,
+        "loop": 2,
+        "a": 1,
+        "b": 1,
+        "c": 1,
+        "d": 1
+      },
+      "group": "Embellishment 899-894",
+      "link": 3
+    },
+    {
+      "id": "rulemxurvl62_4n8h_31dk",
+      "name": "E2 Dead-end Grow",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 885,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxurw9dd_4n8i_ckdz",
+            "label": "deadTip",
+            "props": {},
+            "x": 176,
+            "y": 154,
+            "ref": "t1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxurwwpf_4n8j_8k1f",
+            "label": "base",
+            "props": {},
+            "x": 264,
+            "y": 286,
+            "ref": "n1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxurwwpf_4n8k_cvkn",
+            "source": "lmxurw9dd_4n8i_ckdz",
+            "target": "lmxurwwpf_4n8j_8k1f",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "t1.deadLeft > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxurxd41_4n8l_gndu",
+            "label": "deadTip",
+            "props": {},
+            "x": 198,
+            "y": 286,
+            "mapFrom": "lmxurwwpf_4n8j_8k1f"
+          },
+          {
+            "id": "rmxurxfak_4n8m_fz3w",
+            "label": "dead",
+            "props": {},
+            "x": 110,
+            "y": 154,
+            "mapFrom": "lmxurw9dd_4n8i_ckdz"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxus1uu2_5odi_dz6q",
+            "source": "rmxurxfak_4n8m_fz3w",
+            "target": "rmxurxd41_4n8l_gndu",
+            "label": "spur",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxurwwpf_4n8j_8k1f",
+          "rhsNodeId": "rmxurxd41_4n8l_gndu"
+        },
+        {
+          "lhsNodeId": "lmxurw9dd_4n8i_ckdz",
+          "rhsNodeId": "rmxurxfak_4n8m_fz3w"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  n1.deadLeft = t1.deadLeft - 1\n  n1.side = t1.side",
+      "refSeq": {
+        "loop": 1,
+        "deadTip": 2,
+        "t": 1,
+        "base": 1,
+        "n": 1
+      },
+      "group": "Embellishment 899-894"
+    },
+    {
+      "id": "rulemxus16yv_5odh_1dsj",
+      "name": "E3 Dead-end Open",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 884,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxus2gbz_5odj_cyws",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxus2vnp_5odl_ea7t",
+            "label": "loop",
+            "props": {},
+            "x": 132,
+            "y": 154,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxus33sd_5odm_8ewm",
+            "label": "base",
+            "props": {},
+            "x": 220,
+            "y": 308,
+            "ref": "c1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxus33sd_5odn_5c04",
+            "source": "lmxus2vnp_5odl_ea7t",
+            "target": "lmxus33sd_5odm_8ewm",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "start1.deadEnds < start1.deadEndTarget\n!a1.branched"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxus2hhj_5odk_4z9i",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxus2gbz_5odj_cyws"
+          },
+          {
+            "id": "rmxus3q1i_5odo_4nhi",
+            "label": "deadTip",
+            "props": {},
+            "x": 154,
+            "y": 308,
+            "mapFrom": "lmxus33sd_5odm_8ewm"
+          },
+          {
+            "id": "rmxus3rpj_5odp_kvrn",
+            "label": "loop",
+            "props": {},
+            "x": 88,
+            "y": 154,
+            "mapFrom": "lmxus2vnp_5odl_ea7t"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxus3t2v_5odq_vm4",
+            "source": "rmxus3rpj_5odp_kvrn",
+            "target": "rmxus3q1i_5odo_4nhi",
+            "label": "spur",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxus2gbz_5odj_cyws",
+          "rhsNodeId": "rmxus2hhj_5odk_4z9i"
+        },
+        {
+          "lhsNodeId": "lmxus33sd_5odm_8ewm",
+          "rhsNodeId": "rmxus3q1i_5odo_4nhi"
+        },
+        {
+          "lhsNodeId": "lmxus2vnp_5odl_ea7t",
+          "rhsNodeId": "rmxus3rpj_5odp_kvrn"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  c1.side = a1.side\n  c1.deadLeft = max(1, round(start1.deadLenMid) + randInt(-budgetJitter, budgetJitter)) - 1\n  a1.branched = true\n  start1.deadEnds++",
+      "refSeq": {
+        "start": 1,
+        "loop": 1,
+        "a": 1,
+        "base": 1,
+        "b": 1,
+        "c": 1
+      },
+      "group": "Embellishment 899-894"
+    },
+    {
+      "id": "rulemxuudzzs_iy_iw84",
+      "name": "RE1 Rename Route A",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 100,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuuf24u_iz_68ur",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxuuf6fp_j1_6eia",
+            "label": "*",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxuufayl_j2_34jf",
+            "label": "*",
+            "props": {},
+            "x": 242,
+            "y": 352,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuufhji_j3_l6yw",
+            "source": "lmxuuf6fp_j1_6eia",
+            "target": "lmxuufayl_j2_34jf",
+            "label": "cycle",
+            "directed": false,
+            "props": {},
+            "predicates": []
+          }
+        ],
+        "checks": "a1.side == start1.routeASide"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuuf38q_j0_6aav",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxuuf24u_iz_68ur"
+          },
+          {
+            "id": "rmxuufzx6_j4_858",
+            "label": "*",
+            "props": {},
+            "x": 198,
+            "y": 352,
+            "mapFrom": "lmxuufayl_j2_34jf"
+          },
+          {
+            "id": "rmxuug30x_j5_1o9a",
+            "label": "*",
+            "props": {},
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxuuf6fp_j1_6eia"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuug51v_j6_fcx0",
+            "source": "rmxuug30x_j5_1o9a",
+            "target": "rmxuufzx6_j4_858",
+            "label": "routeA",
+            "directed": false,
+            "props": {},
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuuf24u_iz_68ur",
+          "rhsNodeId": "rmxuuf38q_j0_6aav"
+        },
+        {
+          "lhsNodeId": "lmxuufayl_j2_34jf",
+          "rhsNodeId": "rmxuufzx6_j4_858"
+        },
+        {
+          "lhsNodeId": "lmxuuf6fp_j1_6eia",
+          "rhsNodeId": "rmxuug30x_j5_1o9a"
+        }
+      ],
+      "embedding": [],
+      "group": "Renames 100",
+      "refSeq": {
+        "start": 1,
+        "loop": 1,
+        "a": 1,
+        "any": 2,
+        "v": 1,
+        "b": 1
+      }
+    },
+    {
+      "id": "rulemxuuggh5_j7_4h2t",
+      "name": "RE2 Rename Route B",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 100,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuuf24u_iz_68ur",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxuuf6fp_j1_6eia",
+            "label": "*",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxuufayl_j2_34jf",
+            "label": "*",
+            "props": {},
+            "x": 242,
+            "y": 352,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuufhji_j3_l6yw",
+            "source": "lmxuuf6fp_j1_6eia",
+            "target": "lmxuufayl_j2_34jf",
+            "label": "cycle",
+            "directed": false,
+            "props": {},
+            "predicates": []
+          }
+        ],
+        "checks": "a1.side == -start1.routeASide"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuuf38q_j0_6aav",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxuuf24u_iz_68ur"
+          },
+          {
+            "id": "rmxuufzx6_j4_858",
+            "label": "*",
+            "props": {},
+            "x": 198,
+            "y": 352,
+            "mapFrom": "lmxuufayl_j2_34jf"
+          },
+          {
+            "id": "rmxuug30x_j5_1o9a",
+            "label": "*",
+            "props": {},
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxuuf6fp_j1_6eia"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuug51v_j6_fcx0",
+            "source": "rmxuug30x_j5_1o9a",
+            "target": "rmxuufzx6_j4_858",
+            "label": "routeB",
+            "directed": false,
+            "props": {},
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuuf24u_iz_68ur",
+          "rhsNodeId": "rmxuuf38q_j0_6aav"
+        },
+        {
+          "lhsNodeId": "lmxuufayl_j2_34jf",
+          "rhsNodeId": "rmxuufzx6_j4_858"
+        },
+        {
+          "lhsNodeId": "lmxuuf6fp_j1_6eia",
+          "rhsNodeId": "rmxuug30x_j5_1o9a"
+        }
+      ],
+      "embedding": [],
+      "group": "Renames 100",
+      "refSeq": {
+        "start": 1,
+        "loop": 1,
+        "a": 1,
+        "any": 2,
+        "v": 1,
+        "b": 1
+      }
+    }
+  ],
+  "config": {
+    "strategy": "priority",
+    "seed": 12358,
+    "maxSteps": 1000,
+    "maxNodes": 0,
+    "descendOnly": false
+  },
+  "start": {
+    "nodes": [
+      {
+        "id": "nmxugthex_1_fdie",
+        "label": "seed",
+        "props": {},
+        "x": 0,
+        "y": 0,
+        "fx": null,
+        "fy": null
+      }
+    ],
+    "edges": []
+  },
+  "globals": [
+    {
+      "name": "difficulty",
+      "value": 5,
+      "writable": false
+    },
+    {
+      "name": "loop",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "gym",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "mapWidth",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "mapHeight",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "startX",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "startY",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "goalX",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "goalY",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "longMin",
+      "value": 1.5,
+      "writable": false
+    },
+    {
+      "name": "longMax",
+      "value": 2,
+      "writable": false
+    },
+    {
+      "name": "goalSet",
+      "value": false,
+      "writable": true
+    },
+    {
+      "name": "minGap",
+      "value": 3,
+      "writable": false
+    },
+    {
+      "name": "shortMin",
+      "value": 1.1,
+      "writable": false
+    },
+    {
+      "name": "shortMax",
+      "value": 1.25,
+      "writable": false
+    },
+    {
+      "name": "detourMin",
+      "value": 3,
+      "writable": false
+    },
+    {
+      "name": "detourMax",
+      "value": 10,
+      "writable": false
+    },
+    {
+      "name": "deadEndMin",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "deadEndMax",
+      "value": 4,
+      "writable": false
+    },
+    {
+      "name": "deadLenMin",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "deadLenMax",
+      "value": 3,
+      "writable": false
+    },
+    {
+      "name": "loopMax",
+      "value": 6,
+      "writable": false
+    },
+    {
+      "name": "gymMax",
+      "value": 12,
+      "writable": false
+    },
+    {
+      "name": "sizeMin",
+      "value": 7,
+      "writable": false
+    },
+    {
+      "name": "sizeMax",
+      "value": 23,
+      "writable": false
+    },
+    {
+      "name": "sizeJitter",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "progress",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "budgetJitter",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "detourDeepMin",
+      "value": 0,
+      "writable": false
+    },
+    {
+      "name": "detourDeepMax",
+      "value": 2,
+      "writable": false
+    }
+  ],
+  "folders": [
+    "Base Map 1000-901/Birth 1000",
+    "Base Map 1000-901/Place Start and Gym 953-950",
+    "Base Map 1000-901/Set Cycle Type 949",
+    "Base Map 1000-901/Route Placement 948-945",
+    "Base Map 1000-901",
+    "Set Story 900",
+    "Set Story 900/Long-Long",
+    "Set Story 900/Long-Short",
+    "Set Story 900/Short-short",
+    "Embellishment 899-894",
+    "Renames 100"
+  ]
+}
