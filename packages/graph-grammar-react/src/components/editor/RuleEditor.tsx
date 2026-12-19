@@ -65,6 +65,21 @@ function saveJson(key: string, v: unknown) {
 /** Total height of a rule on the canvas, bar and header included. */
 const sheetHeight = (rule: Rule) => TOP + viewSize(rule).h
 
+type Rect = { x: number; y: number; w: number; h: number }
+
+/**
+ * The box a rule really takes on the canvas when its card sits at `at`: its panels
+ * and text boxes as they are now (the LHS can widen to the left, the RHS and NACs
+ * to the right, the text boxes downward), plus the bar and header above.
+ */
+function cardBox(rule: Rule, at: { x: number; y: number }): Rect {
+  const e = ruleExtent(rule)
+  return { x: at.x + e.x0, y: at.y, w: e.x1 - e.x0, h: Math.max(sheetHeight(rule), TOP + e.bottom) }
+}
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.w + GAP && a.x + a.w + GAP > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
 /**
  * The rule authoring view: one infinite canvas holding every open rule. A rule is
  * a set of objects on that canvas: a bar and title / toolbar above, the LHS and
@@ -148,10 +163,11 @@ export function RuleEditor() {
     for (const r of app.openRules) {
       const p = app.cardPos[r.id]
       if (!p) continue
-      x0 = Math.min(x0, p.x)
-      y0 = Math.min(y0, p.y)
-      x1 = Math.max(x1, p.x + viewSize(r).w)
-      y1 = Math.max(y1, p.y + sheetHeight(r))
+      const b = cardBox(r, p)
+      x0 = Math.min(x0, b.x)
+      y0 = Math.min(y0, b.y)
+      x1 = Math.max(x1, b.x + b.w)
+      y1 = Math.max(y1, b.y + b.h)
     }
     if (x0 === Infinity) return
     const pad = 24
@@ -165,6 +181,40 @@ export function RuleEditor() {
       x: (host.clientWidth - (x1 - x0) * k) / 2 - x0 * k,
       y: (host.clientHeight - (y1 - y0) * k) / 2 - y0 * k,
     })
+  }
+
+  // Cards placed by the last open. A card's text boxes are only measured once it
+  // renders, so its real width (an LHS that widens left, a long text line) can grow
+  // after it was placed; until the user moves a card, push fresh cards clear again.
+  const fresh = useRef(new Set<string>())
+  const freshTimer = useRef(0)
+  const markFresh = (ids: string[]) => {
+    ids.forEach((id) => fresh.current.add(id))
+    window.clearTimeout(freshTimer.current)
+    freshTimer.current = window.setTimeout(() => fresh.current.clear(), 1500)
+  }
+  /** Move each fresh card right until it overlaps no other card. True when one moved. */
+  const settleFresh = (): boolean => {
+    if (!fresh.current.size) return false
+    let moved = false
+    for (const id of fresh.current) {
+      const r = app.openRules.find((x) => x.id === id)
+      const at = r && app.cardPos[id]
+      if (!r || !at) continue
+      const others = app.openRules
+        .filter((x) => x.id !== id && app.cardPos[x.id])
+        .map((x) => cardBox(x, app.cardPos[x.id]))
+      let box = cardBox(r, at)
+      for (let guard = 0; guard < 50; guard++) {
+        const hit = others.find((o) => overlaps(box, o))
+        if (!hit) break
+        const dx = hit.x + hit.w + GAP - box.x
+        app.cardPos[id] = { x: app.cardPos[id].x + dx, y: app.cardPos[id].y }
+        box = cardBox(r, app.cardPos[id])
+        moved = true
+      }
+    }
+    return moved
   }
 
   // Give each newly opened rule a spot to the right of the others.
@@ -183,48 +233,56 @@ export function RuleEditor() {
       const set = app.gather.map((id) => open.find((r) => r.id === id)).filter((r): r is Rule => !!r)
       app.gather = null
       const origin = app.cardPos[set[0]?.id] ?? { x: 0, y: 0 }
+      // the set's left edge is where the first rule's real left edge is now
+      const left = set[0] ? cardBox(set[0], origin).x : origin.x
       const colW: number[] = []
       const rowH: number[] = []
       set.forEach((r, i) => {
-        colW[i % COLS] = Math.max(colW[i % COLS] ?? 0, viewSize(r).w)
-        rowH[Math.floor(i / COLS)] = Math.max(rowH[Math.floor(i / COLS)] ?? 0, sheetHeight(r))
+        const b = cardBox(r, { x: 0, y: 0 })
+        colW[i % COLS] = Math.max(colW[i % COLS] ?? 0, b.w)
+        rowH[Math.floor(i / COLS)] = Math.max(rowH[Math.floor(i / COLS)] ?? 0, b.h)
       })
       const sum = (a: number[], n: number) => a.slice(0, n).reduce((t, v) => t + v + GAP, 0)
       for (const [i, r] of set.entries()) {
-        app.cardPos[r.id] = { x: origin.x + sum(colW, i % COLS), y: origin.y + sum(rowH, Math.floor(i / COLS)) }
+        // put each rule's real left edge at its column's edge
+        const x0 = ruleExtent(r).x0
+        app.cardPos[r.id] = { x: left + sum(colW, i % COLS) - x0, y: origin.y + sum(rowH, Math.floor(i / COLS)) }
       }
-      const box = { x: origin.x, y: origin.y, w: sum(colW, colW.length) - GAP, h: sum(rowH, rowH.length) - GAP }
+      const box = { x: left, y: origin.y, w: sum(colW, colW.length) - GAP, h: sum(rowH, rowH.length) - GAP }
       const inSet = new Set(set.map((r) => r.id))
-      const moved: { x: number; y: number; w: number; h: number }[] = [box]
+      const moved: Rect[] = [box]
       const others = open.filter((r) => !inSet.has(r.id) && app.cardPos[r.id])
       others.sort((a, b) => app.cardPos[a.id].x - app.cardPos[b.id].x)
       for (const r of others) {
-        const w = viewSize(r).w
-        const h = sheetHeight(r)
         const p = app.cardPos[r.id]
-        let x = p.x
+        let b = cardBox(r, p)
         for (let guard = 0; guard < 50; guard++) {
-          const hit = moved.find((m) => x < m.x + m.w + GAP && x + w + GAP > m.x && p.y < m.y + m.h && p.y + h > m.y)
+          const hit = moved.find((m) => overlaps(b, m))
           if (!hit) break
-          x = hit.x + hit.w + GAP
+          b = { ...b, x: hit.x + hit.w + GAP }
         }
-        app.cardPos[r.id] = { x, y: p.y }
-        moved.push({ x, y: p.y, w, h })
+        app.cardPos[r.id] = { x: p.x + (b.x - cardBox(r, p).x), y: p.y }
+        moved.push(b)
       }
+      markFresh(set.map((r) => r.id))
       tick()
-      requestAnimationFrame(fit)
+      requestAnimationFrame(() => {
+        if (settleFresh()) tick()
+        fit()
+      })
       return
     }
     // Newly opened rules go beside the rule they were opened from, in the first
     // free spot to its right, so a decision set fills the area around it.
-    const rects = () =>
-      open.filter((r) => app.cardPos[r.id]).map((r) => ({ ...app.cardPos[r.id], w: viewSize(r).w, h: sheetHeight(r) }))
+    // Positions here are real edges (cardBox), so a wide rule is never overlapped.
+    const rects = () => open.filter((r) => app.cardPos[r.id]).map((r) => cardBox(r, app.cardPos[r.id]))
     const anchor = open.find((r) => r.id === app.placeNextTo && app.cardPos[r.id])
-    let fresh = 0
+    const placedNow: string[] = []
     for (const r of open) {
       if (app.cardPos[r.id]) continue
-      const w = viewSize(r).w
-      const h = sheetHeight(r)
+      const own = cardBox(r, { x: 0, y: 0 }) // own.x is how far its left edge sits from its card x
+      const w = own.w
+      const h = own.h
       const placed = rects()
       let x = Math.max(-GAP, ...placed.map((p) => p.x + p.w)) + GAP
       let y = 0
@@ -241,16 +299,21 @@ export function RuleEditor() {
         }
       }
       for (let guard = 0; guard < 50; guard++) {
-        const hit = placed.find((p) => x < p.x + p.w + GAP && x + w + GAP > p.x && y < p.y + p.h && y + h > p.y)
+        const hit = placed.find((p) => overlaps({ x, y, w, h }, p))
         if (!hit) break
         x = hit.x + hit.w + GAP
       }
-      app.cardPos[r.id] = { x, y }
-      fresh++
+      // x is the left edge the rule should have; its card x is that minus its own offset
+      app.cardPos[r.id] = { x: x - own.x, y }
+      placedNow.push(r.id)
     }
-    if (fresh > 0) {
+    if (placedNow.length > 0) {
+      markFresh(placedNow)
       tick()
-      requestAnimationFrame(fit)
+      requestAnimationFrame(() => {
+        if (settleFresh()) tick()
+        fit()
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, app.gatherTick])
@@ -306,6 +369,7 @@ export function RuleEditor() {
   const startRuleMove = (e: React.PointerEvent, id: string) => {
     if (e.button !== 0 || (e.target as Element).closest('button')) return
     app.focusRule(id)
+    fresh.current.clear() // the user places cards by hand from here
     const p0 = app.cardPos[id] ?? { x: 0, y: 0 }
     const k = viewRef.current.k
     trackDrag(e, (dx, dy) => {
@@ -321,6 +385,7 @@ export function RuleEditor() {
     const sig = [e.x0, e.x1, e.bottom].join()
     if (extents.current.get(rule.id) === sig) return
     extents.current.set(rule.id, sig)
+    settleFresh()
     tick()
   }
 
