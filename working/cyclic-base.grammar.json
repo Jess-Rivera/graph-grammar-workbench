@@ -1,0 +1,1383 @@
+{
+  "id": "grmxlqjslt_hg_jvp0",
+  "name": "cyclic-base",
+  "rules": [
+    {
+      "id": "rulemxlqpmea_hq_1kp1",
+      "name": "R0.0 Set Path Globals",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 1000,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxlqqh0p_hr_cbb1",
+            "label": "Start",
+            "props": {},
+            "x": 44,
+            "y": 44,
+            "predicates": [],
+            "ref": "Start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlqqk21_hs_64ex",
+            "label": "Path",
+            "props": {},
+            "x": 44,
+            "y": 198,
+            "predicates": [],
+            "ref": "Path1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlqqkr8_ht_9560",
+            "label": "Path",
+            "props": {},
+            "x": 132,
+            "y": 88,
+            "predicates": [],
+            "ref": "Path2",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlqqmp8_hu_c6yd",
+            "label": "Tip",
+            "props": {},
+            "x": 132,
+            "y": 242,
+            "predicates": [],
+            "ref": "Tip1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlqr2s9_hv_8h9y",
+            "source": "lmxlqqh0p_hr_cbb1",
+            "target": "lmxlqqkr8_ht_9560",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          },
+          {
+            "id": "emxlqr3ya_hw_1le4",
+            "source": "lmxlqqh0p_hr_cbb1",
+            "target": "lmxlqqk21_hs_64ex",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          },
+          {
+            "id": "emxlqr5mb_hx_1ceq",
+            "source": "lmxlqqk21_hs_64ex",
+            "target": "lmxlqqmp8_hu_c6yd",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          },
+          {
+            "id": "emxlqr6o1_hy_85ku",
+            "source": "lmxlqqkr8_ht_9560",
+            "target": "lmxlqqmp8_hu_c6yd",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ]
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxlqs4ci_hz_g6yr",
+            "label": "Start",
+            "props": {},
+            "x": 44,
+            "y": 44,
+            "mapFrom": "lmxlqqh0p_hr_cbb1",
+            "predicates": []
+          },
+          {
+            "id": "rmxlqs4ci_i0_8a7k",
+            "label": "nPath",
+            "props": {},
+            "x": 44,
+            "y": 198,
+            "mapFrom": "lmxlqqk21_hs_64ex",
+            "predicates": []
+          },
+          {
+            "id": "rmxlqs4ci_i1_eqcd",
+            "label": "Path",
+            "props": {},
+            "x": 132,
+            "y": 88,
+            "mapFrom": "lmxlqqkr8_ht_9560",
+            "predicates": []
+          },
+          {
+            "id": "rmxlqs4ci_i2_dx1m",
+            "label": "Tip",
+            "props": {},
+            "x": 132,
+            "y": 242,
+            "mapFrom": "lmxlqqmp8_hu_c6yd",
+            "predicates": []
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlqs4ci_i3_cwbf",
+            "source": "rmxlqs4ci_hz_g6yr",
+            "target": "rmxlqs4ci_i1_eqcd",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxlqs4ci_i4_ecoj",
+            "source": "rmxlqs4ci_hz_g6yr",
+            "target": "rmxlqs4ci_i0_8a7k",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxlqs4ci_i5_amk0",
+            "source": "rmxlqs4ci_i0_8a7k",
+            "target": "rmxlqs4ci_i2_dx1m",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxlqs4ci_i6_iewv",
+            "source": "rmxlqs4ci_i1_eqcd",
+            "target": "rmxlqs4ci_i2_dx1m",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxlqqh0p_hr_cbb1",
+          "rhsNodeId": "rmxlqs4ci_hz_g6yr"
+        },
+        {
+          "lhsNodeId": "lmxlqqk21_hs_64ex",
+          "rhsNodeId": "rmxlqs4ci_i0_8a7k"
+        },
+        {
+          "lhsNodeId": "lmxlqqkr8_ht_9560",
+          "rhsNodeId": "rmxlqs4ci_i1_eqcd"
+        },
+        {
+          "lhsNodeId": "lmxlqqmp8_hu_c6yd",
+          "rhsNodeId": "rmxlqs4ci_i2_dx1m"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  Path1.npathPos = 1\n  Path1.npathBranchCount = 0\n  Path2.pathPos = 1\n  Path2.pathBranchCount = 0\n  pathLen = randInt(pathMin, pathMax)\n  npathLen = randInt(pathMax + npathMinAdj, pathMax + npathMaxAdj)\n  ",
+      "refSeq": {
+        "Start": 1,
+        "Path": 2,
+        "Tip": 1
+      },
+      "panelPos": {
+        "rhs": {
+          "x": 502,
+          "y": 49
+        }
+      },
+      "color": "#80ff00",
+      "group": "Central Loop Growth"
+    },
+    {
+      "id": "rulemxlr8li6_3b9_jyek",
+      "name": "R1.1 Grow Path",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 999,
+      "maxApplications": {
+        "global": "pathLen"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxlqzrao_1_5ld8",
+            "label": "Path",
+            "props": {},
+            "x": 220,
+            "y": 176,
+            "predicates": [],
+            "ref": "Path1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlr361p_a_hm44",
+            "label": "Tip",
+            "props": {},
+            "x": 269.2688903808594,
+            "y": 399.72813415527344,
+            "predicates": [],
+            "ref": "Tip1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlr361p_b_j6gn",
+            "source": "lmxlqzrao_1_5ld8",
+            "target": "lmxlr361p_a_hm44",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ]
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxlr2i7u_5_hj51",
+            "label": "Path",
+            "props": {},
+            "x": 128.40484619140625,
+            "y": 197.43203735351562,
+            "mapFrom": "lmxlqzrao_1_5ld8"
+          },
+          {
+            "id": "rmxlr2ivz_6_ahzo",
+            "label": "Path",
+            "props": {},
+            "x": 205.0816650390625,
+            "y": 299.12391662597656,
+            "mapFrom": null,
+            "ref": "Path2",
+            "refAuto": true
+          },
+          {
+            "id": "rmxlr3h6h_e_qlz",
+            "label": "Tip",
+            "props": {},
+            "x": 128.40484619140625,
+            "y": 400.8157501220703,
+            "mapFrom": "lmxlr361p_a_hm44"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlr2ml3_7_2d3y",
+            "source": "rmxlr2i7u_5_hj51",
+            "target": "rmxlr2ivz_6_ahzo",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxlr3h6h_f_e41x",
+            "source": "rmxlr2ivz_6_ahzo",
+            "target": "rmxlr3h6h_e_qlz",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxlqzrao_1_5ld8",
+          "rhsNodeId": "rmxlr2i7u_5_hj51"
+        },
+        {
+          "lhsNodeId": "lmxlr361p_a_hm44",
+          "rhsNodeId": "rmxlr3h6h_e_qlz"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  Path2.pathPos = Path1.pathPos + 1\n  Path2.pathBranchCount = 0",
+      "refSeq": {
+        "Path": 2,
+        "Tip": 1
+      },
+      "panelPos": {
+        "lhs": {
+          "x": 21,
+          "y": 40
+        },
+        "rhs": {
+          "x": 552,
+          "y": 37
+        }
+      },
+      "color": "#80ff80",
+      "group": "Central Loop Growth"
+    },
+    {
+      "id": "rulemxlt0hjh_c6x_kt9n",
+      "name": "R1.2 Grow nPath",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 999,
+      "maxApplications": {
+        "global": "npathLen"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxlt1h5c_c6y_5i17",
+            "label": "nPath",
+            "props": {},
+            "x": 208.36256408691406,
+            "y": 148.8721160888672,
+            "predicates": [],
+            "ref": "nPath1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlt1k75_c6z_h3rb",
+            "label": "Tip",
+            "props": {},
+            "x": 208.90635681152344,
+            "y": 265.4078674316406,
+            "predicates": [],
+            "ref": "Tip1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlt1lx2_c70_fqu",
+            "source": "lmxlt1h5c_c6y_5i17",
+            "target": "lmxlt1k75_c6z_h3rb",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ]
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxlt2fat_1_hbu6",
+            "label": "nPath",
+            "props": {},
+            "x": 126.22967529296875,
+            "y": 149.57704162597656,
+            "mapFrom": "lmxlt1h5c_c6y_5i17"
+          },
+          {
+            "id": "rmxlt2h9b_2_gu5l",
+            "label": "nPath",
+            "props": {},
+            "x": 155.59521484375,
+            "y": 254.53173828125,
+            "mapFrom": null,
+            "ref": "nPath2",
+            "refAuto": true
+          },
+          {
+            "id": "rmxlt2j3n_3_9fhc",
+            "label": "Tip",
+            "props": {},
+            "x": 132.2115478515625,
+            "y": 366.555908203125,
+            "mapFrom": "lmxlt1k75_c6z_h3rb"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlt2kdq_4_8may",
+            "source": "rmxlt2fat_1_hbu6",
+            "target": "rmxlt2h9b_2_gu5l",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxlt2l4q_5_fh0q",
+            "source": "rmxlt2h9b_2_gu5l",
+            "target": "rmxlt2j3n_3_9fhc",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxlt1h5c_c6y_5i17",
+          "rhsNodeId": "rmxlt2fat_1_hbu6"
+        },
+        {
+          "lhsNodeId": "lmxlt1k75_c6z_h3rb",
+          "rhsNodeId": "rmxlt2j3n_3_9fhc"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  nPath2.npathPos = nPath1.npathPos + 1\n  nPath2.npathBranchCount = 0",
+      "refSeq": {
+        "nPath": 2,
+        "Tip": 1
+      },
+      "color": "#80ff00",
+      "group": "Central Loop Growth"
+    },
+    {
+      "id": "rulemxlqxi11_j7_c04",
+      "name": "R1.3 Stop Path → Gym",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 998,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxlqzrao_1_5ld8",
+            "label": "Path",
+            "props": {},
+            "x": 227.232666015625,
+            "y": 88.12687683105469,
+            "predicates": [],
+            "ref": "Path1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxlr9pco_3ba_cosk",
+            "label": "Tip",
+            "props": {},
+            "x": 272.53173828125,
+            "y": 220.815673828125,
+            "predicates": [],
+            "ref": "Tip1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxltar9o_m7y_iifx",
+            "label": "nPath",
+            "props": {},
+            "x": 239.90333557128906,
+            "y": 307.8247985839844,
+            "predicates": [],
+            "ref": "nPath1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlr9pco_3bb_f22h",
+            "source": "lmxlqzrao_1_5ld8",
+            "target": "lmxlr9pco_3ba_cosk",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          },
+          {
+            "id": "emxltar9o_m7z_b2rh",
+            "source": "lmxltar9o_m7y_iifx",
+            "target": "lmxlr9pco_3ba_cosk",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ]
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxlr2i7u_5_hj51",
+            "label": "Path",
+            "props": {},
+            "x": 159.40185546875,
+            "y": 82.68882751464844,
+            "mapFrom": "lmxlqzrao_1_5ld8"
+          },
+          {
+            "id": "rmxlr9qv8_3bc_5hbl",
+            "label": "Pre-Gym",
+            "props": {},
+            "x": 150.15716552734375,
+            "y": 217.00909423828125,
+            "mapFrom": "lmxlr9pco_3ba_cosk"
+          },
+          {
+            "id": "rmxltbx7r_m80_j7hx",
+            "label": "nPath",
+            "props": {},
+            "x": 97.95172119140625,
+            "y": 309.45623779296875,
+            "mapFrom": "lmxltar9o_m7y_iifx"
+          },
+          {
+            "id": "rmxm0yy4q_ds_cqbl",
+            "label": "Gym",
+            "props": {},
+            "x": 294.265869140625,
+            "y": 216.46524047851562,
+            "mapFrom": null,
+            "ref": "Gym1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxlr9qv8_3bd_grbp",
+            "source": "rmxlr2i7u_5_hj51",
+            "target": "rmxlr9qv8_3bc_5hbl",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxltbyom_m81_k97u",
+            "source": "rmxltbx7r_m80_j7hx",
+            "target": "rmxlr9qv8_3bc_5hbl",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxm0yy4q_dt_1kjb",
+            "source": "rmxlr9qv8_3bc_5hbl",
+            "target": "rmxm0yy4q_ds_cqbl",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxlqzrao_1_5ld8",
+          "rhsNodeId": "rmxlr2i7u_5_hj51"
+        },
+        {
+          "lhsNodeId": "lmxlr9pco_3ba_cosk",
+          "rhsNodeId": "rmxlr9qv8_3bc_5hbl"
+        },
+        {
+          "lhsNodeId": "lmxltar9o_m7y_iifx",
+          "rhsNodeId": "rmxltbx7r_m80_j7hx"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "Path": 1,
+        "Tip": 1,
+        "nPath": 1,
+        "Gym": 1
+      },
+      "color": "#80ff00",
+      "group": "Central Loop Growth"
+    },
+    {
+      "id": "rulemxm73ymj_1_ehfl",
+      "name": "R2.1a Path Branch",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": {
+        "global": "pathLen"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxm76gks_2_a2kz",
+            "label": "Path",
+            "props": {},
+            "x": 220,
+            "y": 176,
+            "ref": "Path1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "Path1.pathBranchCount < pathBranchMax"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxm76jbo_3_fxa2",
+            "label": "Path",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "mapFrom": "lmxm76gks_2_a2kz"
+          },
+          {
+            "id": "rmxm76k64_4_6byb",
+            "label": "branch",
+            "props": {},
+            "x": 132,
+            "y": 264,
+            "mapFrom": null,
+            "ref": "branch1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxm76k64_5_8aik",
+            "source": "rmxm76jbo_3_fxa2",
+            "target": "rmxm76k64_4_6byb",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxm76gks_2_a2kz",
+          "rhsNodeId": "rmxm76jbo_3_fxa2"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  Path1.pathBranchCount++\n  branch1.rootPos = Path1.pathPos\n  branch1.pathORnpath = \"path\"\n  branch1.corridorAttempt = false\n  branch1.branchPos = 1\n  branch1.hadChild = false\n  branch1.childMutated = false\n  branch1.branchAlive = true",
+      "refSeq": {
+        "Path": 1,
+        "branch": 1
+      },
+      "group": "Branch",
+      "link": 1
+    },
+    {
+      "id": "rulemxm78640_6_7wgg",
+      "name": "R2.1b nPath Branch",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": {
+        "global": "npathLen"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxm76gks_2_a2kz",
+            "label": "nPath",
+            "props": {},
+            "x": 220,
+            "y": 176,
+            "ref": "nPath1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "nPath1.npathBranchCount < npathBranchMax\n"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxm76jbo_3_fxa2",
+            "label": "nPath",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "mapFrom": "lmxm76gks_2_a2kz"
+          },
+          {
+            "id": "rmxm76k64_4_6byb",
+            "label": "branch",
+            "props": {},
+            "x": 132,
+            "y": 286,
+            "mapFrom": null,
+            "ref": "branch1",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxm76k64_5_8aik",
+            "source": "rmxm76jbo_3_fxa2",
+            "target": "rmxm76k64_4_6byb",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxm76gks_2_a2kz",
+          "rhsNodeId": "rmxm76jbo_3_fxa2"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  nPath1.npathBranchCount++\n  branch1.rootPos = nPath1.npathPos\n  branch1.pathORnpath = \"npath\"\n  branch1.corridorAttempt = false\n  branch1.branchPos = 1\n  branch1.hadChild = false\n  branch1.childMutated = false\n  branch1.branchAlive = true",
+      "refSeq": {
+        "nPath": 2,
+        "branch": 1
+      },
+      "panelPos": {
+        "rhs": {
+          "x": 550,
+          "y": 50
+        }
+      },
+      "group": "Branch",
+      "link": 1
+    },
+    {
+      "id": "rulemxnkh7mo_1_j423",
+      "name": "R2.G1 Grow Branch",
+      "enabled": true,
+      "weight": 50,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnkrmhy_4e_agsh",
+            "label": "branch",
+            "props": {},
+            "x": 242,
+            "y": 242,
+            "ref": "branch1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "branch1.branchPos <= branchMaxLength\nbranch1.branchAlive\n!branch1.hadChild"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnkrpb8_4f_4luj",
+            "label": "branch",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxnkrmhy_4e_agsh"
+          },
+          {
+            "id": "rmxnkvxy7_4i_evt4",
+            "label": "branch",
+            "props": {},
+            "x": 286,
+            "y": 242,
+            "mapFrom": null,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnkvxy7_4j_cg9e",
+            "source": "rmxnkrpb8_4f_4luj",
+            "target": "rmxnkvxy7_4i_evt4",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnkrmhy_4e_agsh",
+          "rhsNodeId": "rmxnkrpb8_4f_4luj"
+        }
+      ],
+      "embedding": [],
+      "script": "on: \n  branch2.branchPos = branch1.branchPos + 1\n  branch2.branchAlive = true\n  branch2.hadChild = false\n  branch2.corridorAttempt = false\n  branch2.rootPos = branch1.rootPos\n  branch2.pathORnpath = branch1.pathORnpath\n  branch2.childMutated = false\n  branch1.hadChild = true\n  ",
+      "refSeq": {
+        "branch": 2
+      },
+      "group": "Branch/Grow",
+      "link": 2
+    },
+    {
+      "id": "rulemxnkv0mb_4g_6ms",
+      "name": "R2.G2 Branch dies",
+      "enabled": true,
+      "weight": 50,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnkrmhy_4e_agsh",
+            "label": "branch",
+            "props": {},
+            "x": 242,
+            "y": 242,
+            "ref": "branch1",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "branch1.branchPos <= branchMaxLength\nbranch1.branchAlive\n!branch1.hadChild"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnkrpb8_4f_4luj",
+            "label": "branch",
+            "props": {},
+            "x": 154,
+            "y": 242,
+            "mapFrom": "lmxnkrmhy_4e_agsh"
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnkrmhy_4e_agsh",
+          "rhsNodeId": "rmxnkrpb8_4f_4luj"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  branch1.branchAlive = false",
+      "refSeq": {
+        "branch": 1
+      },
+      "group": "Branch/Grow",
+      "link": 2
+    },
+    {
+      "id": "rulemxnqttb2_2d9_b2s5",
+      "name": "R2.M1 Mutated Child",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnquap8_2da_275z",
+            "label": "branch",
+            "props": {},
+            "x": 176,
+            "y": 176,
+            "ref": "branch1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxnqub4m_2db_h6f7",
+            "label": "branch",
+            "props": {},
+            "x": 176,
+            "y": 264,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnqulkc_2de_9aut",
+            "source": "lmxnquap8_2da_275z",
+            "target": "lmxnqub4m_2db_h6f7",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ],
+        "checks": "!branch1.childMutated"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnquf19_2dc_9ifd",
+            "label": "branch",
+            "props": {},
+            "x": 110,
+            "y": 176,
+            "mapFrom": "lmxnquap8_2da_275z"
+          },
+          {
+            "id": "rmxnquh7j_2dd_kgvd",
+            "label": "branch",
+            "props": {},
+            "x": 110,
+            "y": 264,
+            "mapFrom": "lmxnqub4m_2db_h6f7"
+          },
+          {
+            "id": "rmxnquvp8_2dg_enx3",
+            "label": "branch",
+            "props": {},
+            "x": 198,
+            "y": 264,
+            "mapFrom": null,
+            "ref": "branch3",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnqutak_2df_2frb",
+            "source": "rmxnquf19_2dc_9ifd",
+            "target": "rmxnquh7j_2dd_kgvd",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          },
+          {
+            "id": "emxnquvp8_2dh_fiof",
+            "source": "rmxnquf19_2dc_9ifd",
+            "target": "rmxnquvp8_2dg_enx3",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnquap8_2da_275z",
+          "rhsNodeId": "rmxnquf19_2dc_9ifd"
+        },
+        {
+          "lhsNodeId": "lmxnqub4m_2db_h6f7",
+          "rhsNodeId": "rmxnquh7j_2dd_kgvd"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  branch1.childMutated = true\n  branch2.childMutated = true\n  branch3.branchPos = branch2.branchPos\n  branch3.pathORnpath = branch1.pathORnpath\n  branch3.corridorAttempt = false\n  branch3.hadChild = false\n  branch3.childMutated = true\n  branch3.branchAlive = false\n  branch3.rootPos = branch1.rootPos",
+      "refSeq": {
+        "branch": 3
+      },
+      "group": "Branch/Mutate",
+      "link": 3
+    },
+    {
+      "id": "rulemxntxf3r_1_iddj",
+      "name": "R2.M2 Dead Child",
+      "enabled": true,
+      "weight": 5,
+      "probability": 1,
+      "priority": 899,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxntypgz_2_5cyx",
+            "label": "branch",
+            "props": {},
+            "x": 286,
+            "y": 176,
+            "ref": "branch1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxntyqes_3_9wop",
+            "label": "branch",
+            "props": {},
+            "x": 286,
+            "y": 286,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxntyref_4_l9yc",
+            "source": "lmxntypgz_2_5cyx",
+            "target": "lmxntyqes_3_9wop",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "predicates": []
+          }
+        ],
+        "checks": "!branch1.childMutated\n"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxntyu9i_5_8mlr",
+            "label": "branch",
+            "props": {},
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxntypgz_2_5cyx"
+          },
+          {
+            "id": "rmxnu9phh_6h_fpi",
+            "label": "branch",
+            "props": {},
+            "x": 88,
+            "y": 286,
+            "mapFrom": "lmxntyqes_3_9wop"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnu9qmd_6i_fjov",
+            "source": "rmxntyu9i_5_8mlr",
+            "target": "rmxnu9phh_6h_fpi",
+            "label": "",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxntypgz_2_5cyx",
+          "rhsNodeId": "rmxntyu9i_5_8mlr"
+        },
+        {
+          "lhsNodeId": "lmxntyqes_3_9wop",
+          "rhsNodeId": "rmxnu9phh_6h_fpi"
+        }
+      ],
+      "embedding": [],
+      "script": "on:\n  branch1.childMutated = true",
+      "refSeq": {
+        "branch": 2,
+        "any": 2
+      },
+      "group": "Branch/Mutate",
+      "link": 3
+    },
+    {
+      "id": "rulemxnv9dr8_34n_3e16",
+      "name": "R3.1 Small Loop",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 800,
+      "maxApplications": 2,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnvjz7l_4c_g8d9",
+            "label": "branch",
+            "props": {},
+            "x": 198,
+            "y": 176,
+            "ref": "branch1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxnvjzyp_4d_k9at",
+            "label": "branch",
+            "props": {},
+            "x": 198,
+            "y": 330,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "branch1.branchPos = 2\nbranch2.branchPos = 2\nabs(branch2.rootPos - branch1.rootPos) < 3\nbranch1.pathORnpath = branch2.pathORnpath\ndegree(branch1) < 3\ndegree(branch2) < 3\ndist(branch1, branch2) > 1"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnvlvq2_4e_2mb0",
+            "label": "branch",
+            "props": {},
+            "x": 110,
+            "y": 176,
+            "mapFrom": "lmxnvjz7l_4c_g8d9"
+          },
+          {
+            "id": "rmxnvlxak_4f_esf8",
+            "label": "branch",
+            "props": {},
+            "x": 110,
+            "y": 330,
+            "mapFrom": "lmxnvjzyp_4d_k9at"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnvlzff_4g_2ov",
+            "source": "rmxnvlvq2_4e_2mb0",
+            "target": "rmxnvlxak_4f_esf8",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnvjz7l_4c_g8d9",
+          "rhsNodeId": "rmxnvlvq2_4e_2mb0"
+        },
+        {
+          "lhsNodeId": "lmxnvjzyp_4d_k9at",
+          "rhsNodeId": "rmxnvlxak_4f_esf8"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "branch": 4
+      },
+      "group": "Connections"
+    },
+    {
+      "id": "rulemxnvszuq_de_l4di",
+      "name": "R3.2 Large Loop",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 800,
+      "maxApplications": 2,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxnvtp0e_df_l839",
+            "label": "branch",
+            "props": {},
+            "x": 242,
+            "y": 198,
+            "ref": "branch1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxnvtpjt_dg_bc66",
+            "label": "branch",
+            "props": {},
+            "x": 242,
+            "y": 374,
+            "ref": "branch2",
+            "refAuto": true
+          }
+        ],
+        "edges": [],
+        "checks": "0 < abs(branch2.rootPos - branch1.rootPos) < 3\nbranch1.pathORnpath = branch2.pathORnpath\n!branch1.hadChild\n!branch2.hadChild\nbranch1.branchPos > 3\nbranch2.branchPos > 3\ndegree(branch1) < 2\ndegree(branch2) < 2"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxnvtrt5_dh_4qt7",
+            "label": "branch",
+            "props": {},
+            "x": 132,
+            "y": 198,
+            "mapFrom": "lmxnvtp0e_df_l839"
+          },
+          {
+            "id": "rmxnvttd8_di_6rcx",
+            "label": "branch",
+            "props": {},
+            "x": 132,
+            "y": 374,
+            "mapFrom": "lmxnvtpjt_dg_bc66"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxnvtvlt_dj_dy7k",
+            "source": "rmxnvttd8_di_6rcx",
+            "target": "rmxnvtrt5_dh_4qt7",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxnvtp0e_df_l839",
+          "rhsNodeId": "rmxnvtrt5_dh_4qt7"
+        },
+        {
+          "lhsNodeId": "lmxnvtpjt_dg_bc66",
+          "rhsNodeId": "rmxnvttd8_di_6rcx"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "branch": 2
+      },
+      "group": "Connections"
+    }
+  ],
+  "config": {
+    "strategy": "priority",
+    "seed": 724845163,
+    "maxSteps": 500,
+    "maxNodes": 0
+  },
+  "start": {
+    "nodes": [
+      {
+        "id": "nmxlqjslt_hf_jh1",
+        "label": "Start",
+        "props": {
+          "DeadEnd": false
+        },
+        "x": -59,
+        "y": -29.5,
+        "index": 0,
+        "vy": -0.0002289154288108202,
+        "vx": -0.00028430824592024087,
+        "fx": null,
+        "fy": null
+      },
+      {
+        "id": "nmxlqlszr_hh_ewq1",
+        "label": "Path",
+        "props": {},
+        "x": 63.5,
+        "y": 62,
+        "index": 1,
+        "vy": -0.0002178386870286559,
+        "vx": -0.0002790228226524002,
+        "fx": null,
+        "fy": null
+      },
+      {
+        "id": "nmxlqm6y4_hi_411r",
+        "label": "Path",
+        "props": {},
+        "x": 60,
+        "y": -120,
+        "index": 2,
+        "vy": -0.00023059232305126025,
+        "vx": -0.00028053523661571313,
+        "fx": null,
+        "fy": null
+      },
+      {
+        "id": "nmxlqm9md_hj_iozk",
+        "label": "Tip",
+        "props": {},
+        "x": 185,
+        "y": -10.5,
+        "index": 3,
+        "vy": -0.00022476346993881302,
+        "vx": -0.0002722144505916752,
+        "fx": null,
+        "fy": null
+      }
+    ],
+    "edges": [
+      {
+        "id": "emxlr6eng_5u_h8r4",
+        "source": "nmxlqjslt_hf_jh1",
+        "target": "nmxlqlszr_hh_ewq1",
+        "label": "",
+        "props": {},
+        "directed": true
+      },
+      {
+        "id": "emxlr6eng_5v_it1o",
+        "source": "nmxlqlszr_hh_ewq1",
+        "target": "nmxlqm9md_hj_iozk",
+        "label": "",
+        "props": {},
+        "directed": true
+      },
+      {
+        "id": "emxlro2c3_3f0_179m",
+        "source": "nmxlqm6y4_hi_411r",
+        "target": "nmxlqm9md_hj_iozk",
+        "label": "",
+        "props": {},
+        "directed": true
+      },
+      {
+        "id": "emxm40ztd_47yg_hnc",
+        "source": "nmxlqjslt_hf_jh1",
+        "target": "nmxlqm6y4_hi_411r",
+        "label": "",
+        "props": {},
+        "directed": true
+      }
+    ]
+  },
+  "globals": [
+    {
+      "name": "pathMin",
+      "value": 5,
+      "writable": false
+    },
+    {
+      "name": "pathMax",
+      "value": 7,
+      "writable": false
+    },
+    {
+      "name": "npathMinAdj",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "npathMaxAdj",
+      "value": 2,
+      "writable": false
+    },
+    {
+      "name": "pathLen",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "npathLen",
+      "value": 0,
+      "writable": true
+    },
+    {
+      "name": "pathBranchMax",
+      "value": 2,
+      "writable": false
+    },
+    {
+      "name": "npathBranchMax",
+      "value": 2,
+      "writable": false
+    },
+    {
+      "name": "branchPercent",
+      "value": 0.9,
+      "writable": false
+    },
+    {
+      "name": "maxJumps",
+      "value": 1,
+      "writable": false
+    },
+    {
+      "name": "branchMaxLength",
+      "value": 4,
+      "writable": false
+    }
+  ],
+  "folders": ["Central Loop Growth", "Branch", "Branch/Grow", "Branch/Mutate", "Connections"]
+}

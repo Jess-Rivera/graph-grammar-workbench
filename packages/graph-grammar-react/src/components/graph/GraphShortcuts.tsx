@@ -7,6 +7,7 @@ const ROWS: { keys: string[]; act: string }[] = [
   { keys: ['Shift', 'drag node'], act: 'Connect / spawn' },
   { keys: ['Shift', 'drag bg'], act: 'Marquee select' },
   { keys: ['Ctrl', 'click'], act: 'Toggle in selection' },
+  { keys: ['Click', 'Ctrl+click'], act: 'Steps between 2 nodes' },
   { keys: ['Ctrl', 'C / V'], act: 'Copy / paste' },
   { keys: ['Del'], act: 'Delete selection' },
   { keys: ['H'], act: 'Dim selection · ⇧H show all' },

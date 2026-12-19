@@ -1,4 +1,4 @@
-import type { Grammar, GrammarConfig, Rule } from 'graph-grammar'
+import type { GlobalVar, Grammar, GrammarConfig, Rule } from 'graph-grammar'
 import { uid } from 'graph-grammar'
 
 // ============================================================================
@@ -27,6 +27,9 @@ import { uid } from 'graph-grammar'
 //               first-loaded module as primary). Composing several rule sets
 //               over a single chosen axiom is the common "modules of rules"
 //               use-case; mashing several axioms together rarely makes sense.
+//
+//  * globals  , union of every module's globals; on a name clash the earlier
+//               module wins (placeholder until module overrides are designed).
 //
 //  * config   , the primary module's config wins for the qualitative knobs
 //               (`strategy`, `seed`). The bound knobs (`maxSteps`, `maxNodes`)
@@ -95,6 +98,7 @@ export function mergeGrammars(modules: GrammarModule[]): Grammar | null {
     maxNodes: mergeBound(modules.map((m) => m.grammar.config.maxNodes)),
   }
 
+  const globals = mergeGlobals(modules)
   return {
     id: uid('gr'),
     name: modules.map((m) => m.title).join(' + '),
@@ -102,5 +106,18 @@ export function mergeGrammars(modules: GrammarModule[]): Grammar | null {
     config,
     // Primary supplies the axiom (deep-cloned so edits don't leak back).
     start: structuredClone(primary.grammar.start),
+    ...(globals.length ? { globals } : {}),
   }
+}
+
+/**
+ * Union of the modules' globals, in module order. On a name clash the earlier
+ * module's global wins (a placeholder until module overrides are designed).
+ */
+function mergeGlobals(modules: GrammarModule[]): GlobalVar[] {
+  const byName = new Map<string, GlobalVar>()
+  for (const mod of modules) {
+    for (const g of mod.grammar.globals ?? []) if (!byName.has(g.name)) byName.set(g.name, structuredClone(g))
+  }
+  return [...byName.values()]
 }

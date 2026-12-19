@@ -1,7 +1,7 @@
 import type { Rule } from 'graph-grammar'
 import { ArrowRight, Minus } from 'lucide-react'
 import { labelColor, textOn } from '../../colors.ts'
-import { useApp } from '../../AppContext.tsx'
+import { useAppEvent } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
 import { hostLabels } from './model.ts'
 
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function EditorToolbar({ rule, brush, setBrush, newEdgeDirected, setNewEdgeDirected }: Props) {
-  const app = useApp()
+  const app = useAppEvent('settings')
   // Quick-pick chips: labels from the example graph + this rule, so new nodes
   // are stamped with real labels rather than typed by hand.
   const fromGraph = hostLabels(app, rule)
@@ -59,6 +59,17 @@ export function EditorToolbar({ rule, brush, setBrush, newEdgeDirected, setNewEd
           </>
         )}
       </button>
+      <label
+        className="snap-toggle"
+        title="Nodes in the LHS, RHS and NAC panels snap to a grid as you drag or add them"
+      >
+        <input
+          type="checkbox"
+          checked={app.settings.snapToGrid}
+          onChange={(e) => app.setSettings({ snapToGrid: e.target.checked })}
+        />
+        Snap to grid
+      </label>
       <span className="tb-spacer" />
       <span className="tb-hint">
         Dbl-click: add · drag ● port: connect/map · Shift-drag bg: marquee · Ctrl-click: multi · Ctrl C/V: copy/paste ·

@@ -15,6 +15,7 @@ import type {
   Grammar,
   GrammarConfig,
   Graph,
+  Offset,
 } from './types.ts'
 import { uid } from './util.ts'
 
@@ -124,10 +125,11 @@ export interface RuleSpec {
   rhs: RhsGraph
   embedding?: EmbeddingRule[]
   nac?: PatternGraph[]
+  setGlobals?: Record<string, PropExpr>
   weight?: number
   probability?: number
   priority?: number
-  maxApplications?: number
+  maxApplications?: Offset
   enabled?: boolean
   description?: string
   color?: string
@@ -152,6 +154,7 @@ export function rule(spec: RuleSpec): Rule {
     morphism,
     embedding: spec.embedding ?? defaultEmbedding(spec.lhs, spec.rhs),
     nac: spec.nac,
+    setGlobals: spec.setGlobals,
     description: spec.description,
     color: spec.color,
     group: spec.group,
@@ -187,6 +190,7 @@ export function grammar(name: string, rules: Rule[], start: Graph, config: Parti
       seed: config.seed ?? 12345,
       maxSteps: config.maxSteps ?? 300,
       maxNodes: config.maxNodes ?? 0,
+      ...(config.descendOnly ? { descendOnly: true } : {}),
     },
   }
 }
@@ -205,3 +209,5 @@ export const incProp = (from: string, key: string, by = 1): PropExpr => ({
   key,
   by,
 })
+/** The value of a grammar global (+ `add` when it is a number). */
+export const globalValue = (name: string, add?: number): PropExpr => ({ kind: 'global', name, add })

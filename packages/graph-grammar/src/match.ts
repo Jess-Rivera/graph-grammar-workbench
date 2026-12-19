@@ -1,6 +1,19 @@
-import type { PatternGraph, PatternNode, PatternEdge, PropPredicate, Props, GNode, GEdge, Match } from './types.ts'
+import type {
+  PatternGraph,
+  PatternNode,
+  PatternEdge,
+  PatternRelation,
+  PropPredicate,
+  Props,
+  GNode,
+  GEdge,
+  Match,
+} from './types.ts'
 import { GraphIndex } from './graph.ts'
 import type { RNG } from './util.ts'
+import { isExprRef, isGlobalRef, readGlobal, resolveOffset } from './globals.ts'
+import { evalExprSrc, exprNames, patternRefs, truthy, type ExprScope } from './expr.ts'
+import { checkSources } from './script.ts'
 
 // ============================================================================
 // Subgraph matching.
@@ -24,7 +37,25 @@ import type { RNG } from './util.ts'
 // O(matches) per rewrite on parallel-growth grammars.
 // ============================================================================
 
-export function evalPredicate(props: Props, p: PropPredicate): boolean {
+/**
+ * Test one prop against a predicate. A predicate whose value is a global
+ * reference compares against that global in `globals`; a missing global fails
+ * every op that needs a value.
+ */
+export function evalPredicate(props: Props, predicate: PropPredicate, globals?: Props, scope?: ExprScope): boolean {
+  let p = predicate
+  if (isExprRef(predicate.value)) {
+    const resolved = evalExprSrc(
+      predicate.value.expr,
+      scope ?? { globals, props: (ref) => (ref === 'this' ? props : undefined) },
+    )
+    if (resolved === null && predicate.op !== 'exists' && predicate.op !== 'absent') return false
+    p = { ...predicate, value: resolved }
+  } else if (isGlobalRef(predicate.value)) {
+    const resolved = readGlobal(predicate.value, globals)
+    if (resolved === undefined && predicate.op !== 'exists' && predicate.op !== 'absent') return false
+    p = { ...predicate, value: resolved }
+  }
   const v = props[p.key]
   switch (p.op) {
     case 'exists':
@@ -62,13 +93,111 @@ function isWildLabel(pn: PatternNode): boolean {
   return !!pn.wildcard || pn.label === '*' || pn.label === ''
 }
 
-function nodeMatches(pn: PatternNode, hn: GNode): boolean {
+/**
+ * Evaluate a cross-node relation on two bound host nodes' props. A global
+ * offset reads `globals`; a missing or non-numeric one fails the relation.
+ */
+export function evalRelation(aProps: Props, bProps: Props, r: PatternRelation, globals?: Props): boolean {
+  const a = aProps[r.aKey]
+  const b = bProps[r.bKey]
+  if ((r.op === 'eq' || r.op === 'neq') && r.value === undefined) return (a === b) === (r.op === 'eq')
+  const offset = resolveOffset(r.value, globals)
+  if (offset === undefined) return false
+  if (typeof a !== 'number' || typeof b !== 'number') return false
+  switch (r.op) {
+    case 'within':
+      return Math.abs(a - b) <= offset
+    case 'beyond':
+      return Math.abs(a - b) > offset
+    case 'eq':
+      return a === b + offset
+    case 'neq':
+      return a !== b + offset
+    case 'lt':
+      return a < b + offset
+    case 'lte':
+      return a <= b + offset
+    case 'gt':
+      return a > b + offset
+    case 'gte':
+      return a >= b + offset
+    default:
+      return false
+  }
+}
+
+/** Does a predicate's value read nodes other than `this`? Then it waits for the full match. */
+function readsOtherNodes(p: PropPredicate): boolean {
+  return isExprRef(p.value) && exprNames(p.value.expr).refs.some((r) => r !== 'this')
+}
+
+function nodeMatches(pn: PatternNode, hn: GNode, globals: Props | undefined): boolean {
   if (!isWildLabel(pn) && pn.label !== hn.label) return false
   const preds = pn.predicates
   if (preds) {
-    for (let i = 0; i < preds.length; i++) if (!evalPredicate(hn.props, preds[i])) return false
+    for (let i = 0; i < preds.length; i++) {
+      if (readsOtherNodes(preds[i])) continue
+      if (!evalPredicate(hn.props, preds[i], globals)) return false
+    }
   }
   return true
+}
+
+export interface DistOptions {
+  /** Only pass through nodes with this label (the end node may be anything). */
+  via?: string
+  /** Follow directed edges source → target only. */
+  directed?: boolean
+  /** Give up beyond this many steps. */
+  maxSteps?: number
+}
+
+/**
+ * Fewest steps from host node `a` to host node `b` (breadth-first), or null
+ * when `b` cannot be reached within the limits. 0 when a = b.
+ */
+export function hostDist(host: GraphIndex, a: string, b: string, opts: DistOptions = {}): number | null {
+  if (a === b) return 0
+  const max = opts.maxSteps ?? Infinity
+  const seen = new Set<string>([a])
+  let frontier = [a]
+  for (let depth = 1; frontier.length && depth <= max; depth++) {
+    const next: string[] = []
+    for (const cur of frontier) {
+      const inc = host.incident.get(cur)
+      if (!inc) continue
+      for (const eid of inc) {
+        const e = host.edges.get(eid)
+        if (!e) continue
+        if (opts.directed && !(e.directed && e.source === cur)) continue
+        const other = e.source === cur ? e.target : e.source
+        if (seen.has(other)) continue
+        if (other === b) return depth
+        seen.add(other)
+        if (opts.via && host.nodes.get(other)?.label !== opts.via) continue
+        next.push(other)
+      }
+    }
+    frontier = next
+  }
+  return null
+}
+
+/** Does a path link hold between two bound host nodes? */
+function pathHolds(
+  pe: PatternEdge,
+  host: GraphIndex,
+  hostSource: string,
+  hostTarget: string,
+  globals: Props | undefined,
+): boolean {
+  const spec = pe.path!
+  const min = spec.min === undefined ? 1 : resolveOffset(spec.min, globals)
+  const max = spec.max === undefined ? Infinity : resolveOffset(spec.max, globals)
+  if (min === undefined || max === undefined) return false
+  const directed = pe.directed && !pe.anyDirection
+  const d = hostDist(host, hostSource, hostTarget, { via: spec.via || undefined, directed, maxSteps: max })
+  return d !== null && d >= min && d <= max
 }
 
 function edgeLabelMatches(pe: PatternEdge, he: GEdge): boolean {
@@ -76,17 +205,23 @@ function edgeLabelMatches(pe: PatternEdge, he: GEdge): boolean {
   return pe.label === he.label
 }
 
-function edgePropsMatch(pe: PatternEdge, he: GEdge): boolean {
+function edgePropsMatch(pe: PatternEdge, he: GEdge, globals: Props | undefined): boolean {
   const preds = pe.predicates
   if (!preds) return true
-  for (let i = 0; i < preds.length; i++) if (!evalPredicate(he.props, preds[i])) return false
+  for (let i = 0; i < preds.length; i++) if (!evalPredicate(he.props, preds[i], globals)) return false
   return true
 }
 
 /** Does host edge `he` satisfy pattern edge `pe` given the bound orientation? */
-function edgeSatisfies(pe: PatternEdge, he: GEdge, hostSource: string, hostTarget: string): boolean {
+function edgeSatisfies(
+  pe: PatternEdge,
+  he: GEdge,
+  hostSource: string,
+  hostTarget: string,
+  globals: Props | undefined,
+): boolean {
   if (!edgeLabelMatches(pe, he)) return false
-  if (!edgePropsMatch(pe, he)) return false
+  if (!edgePropsMatch(pe, he, globals)) return false
   // A *directed* pattern edge is an orientation constraint: the host edge must
   // itself be directed AND run the same way (source→target). An *undirected* (or
   // `anyDirection`) pattern edge is "don't care about direction" , it matches a
@@ -111,11 +246,38 @@ interface BackEdge {
   thisIsSource: boolean
 }
 
+interface PathCheck {
+  pe: PatternEdge
+  otherIdx: number
+  thisIsSource: boolean
+}
+
+interface DeferredPredicate {
+  idx: number
+  pred: PropPredicate
+}
+
+interface CompiledRelation {
+  ai: number
+  bi: number
+  rel: PatternRelation
+}
+
 interface CompiledPattern {
   order: PatternNode[]
   backEdges: BackEdge[][]
   patEdgeIndex: Map<string, number>
   edgeCount: number
+  /** Relations whose two nodes are both in the pattern, as binding positions. */
+  relations: CompiledRelation[]
+  /** Path links to check when the later of their two ends is bound. */
+  pathChecks: PathCheck[][]
+  /** Expression name → binding position. */
+  refIndex: Map<string, number>
+  /** Predicates that read other nodes, checked on the full match. */
+  deferred: DeferredPredicate[]
+  /** Conditions and check lines, by the binding position after which all their nodes are bound. */
+  checksAt: string[][]
 }
 
 /**
@@ -127,7 +289,10 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
   const nodeById = new Map(pat.nodes.map((n) => [n.id, n]))
   const adj = new Map<string, PatternEdge[]>()
   for (const n of pat.nodes) adj.set(n.id, [])
+  // Path links do not join nodes by a host edge, so they take no part in the
+  // binding order or the neighbour-candidate search; they are checked apart.
   for (const e of pat.edges) {
+    if (e.path) continue
     adj.get(e.source)?.push(e)
     adj.get(e.target)?.push(e)
   }
@@ -172,7 +337,51 @@ function compilePattern(pat: PatternGraph, labelCount: (n: PatternNode) => numbe
       if (otherIdx < i) backEdges[i].push({ pe: e, otherIdx, thisIsSource: e.source === n.id })
     }
   }
-  return { order, backEdges, patEdgeIndex, edgeCount: pat.edges.length }
+  const relations: CompiledRelation[] = []
+  for (const rel of pat.relations ?? []) {
+    const ai = indexOf.get(rel.a)
+    const bi = indexOf.get(rel.b)
+    if (ai !== undefined && bi !== undefined) relations.push({ ai, bi, rel })
+  }
+  const pathChecks: PathCheck[][] = order.map(() => [])
+  for (const e of pat.edges) {
+    if (!e.path) continue
+    const si = indexOf.get(e.source)
+    const ti = indexOf.get(e.target)
+    if (si === undefined || ti === undefined) continue
+    if (si > ti) pathChecks[si].push({ pe: e, otherIdx: ti, thisIsSource: true })
+    else pathChecks[ti].push({ pe: e, otherIdx: si, thisIsSource: false })
+  }
+  const refIndex = new Map<string, number>()
+  for (const [name, id] of patternRefs(pat)) refIndex.set(name, indexOf.get(id)!)
+  const deferred: DeferredPredicate[] = []
+  order.forEach((n, idx) => {
+    for (const pred of n.predicates ?? []) if (readsOtherNodes(pred)) deferred.push({ idx, pred })
+  })
+  // Each condition or check line runs as soon as every node it names is
+  // bound, so a check on one node prunes as early as a predicate would. A line
+  // naming a node that is not in the pattern waits for the end (and fails).
+  const checksAt: string[][] = order.map(() => [])
+  const last = order.length - 1
+  for (const src of [...(pat.conditions ?? []).filter((c) => c.trim() !== ''), ...checkSources(pat.checks)]) {
+    let at = 0
+    for (const ref of exprNames(src).refs) {
+      const idx = refIndex.get(ref)
+      at = Math.max(at, idx === undefined ? last : idx)
+    }
+    if (last >= 0) checksAt[at].push(src)
+  }
+  return {
+    order,
+    backEdges,
+    patEdgeIndex,
+    edgeCount: pat.edges.length,
+    relations,
+    pathChecks,
+    refIndex,
+    deferred,
+    checksAt,
+  }
 }
 
 export interface MatchOptions {
@@ -181,6 +390,8 @@ export interface MatchOptions {
   /** When set, candidate order is randomised → a random first match without
    *  enumerating the whole match set. Use with limit:1 for stochastic rewriting. */
   rng?: RNG
+  /** Current grammar global values, for predicates that compare against a global. */
+  globals?: Props
 }
 
 /** Find matches of `pattern` in the indexed host graph. */
@@ -196,6 +407,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
   const cp = compilePattern(pattern, labelCount)
   const limit = opts.limit ?? 0
   const rng = opts.rng
+  const globals = opts.globals
 
   const boundHost: (string | null)[] = new Array(P).fill(null)
   const usedHost = new Set<string>()
@@ -266,7 +478,7 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
         for (const eid of set) {
           const he = host.edges.get(eid)
           if (!he) continue
-          if (edgeSatisfies(be.pe, he, hSource, hTarget)) {
+          if (edgeSatisfies(be.pe, he, hSource, hTarget, globals)) {
             // edge-injectivity within this node's back-edges
             let dup = false
             for (let s = 0; s < satScratch.length; s++) {
@@ -292,9 +504,62 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
     return pn.exactDegree == null || host.degree(hid) === pn.exactDegree
   }
 
+  function pathsOk(pi: number, hid: string): boolean {
+    for (const pc of cp.pathChecks[pi]) {
+      const other = boundHost[pc.otherIdx]!
+      const ok = pc.thisIsSource
+        ? pathHolds(pc.pe, host, hid, other, globals)
+        : pathHolds(pc.pe, host, other, hid, globals)
+      if (!ok) return false
+    }
+    return true
+  }
+
+  /** Expression scope over the current bindings; `self` is the binding position `this` stands for. */
+  function scopeFor(self: number | undefined): ExprScope {
+    const hostIdOf = (ref: string) => {
+      const idx = ref === 'this' ? self : cp.refIndex.get(ref)
+      return idx === undefined ? undefined : (boundHost[idx] ?? undefined)
+    }
+    return {
+      globals,
+      props: (ref) => {
+        const hid = hostIdOf(ref)
+        return hid ? host.nodes.get(hid)?.props : undefined
+      },
+      hostId: hostIdOf,
+      dist: (a, b, via) => hostDist(host, a, b, { via }),
+      degree: (id) => host.degree(id),
+    }
+  }
+
+  // Relations, predicates that read other nodes and conditions need every
+  // node bound, so they gate the full match.
+  function relationsOk(): boolean {
+    for (const { ai, bi, rel } of cp.relations) {
+      if (!evalRelation(host.nodes.get(boundHost[ai]!)!.props, host.nodes.get(boundHost[bi]!)!.props, rel, globals))
+        return false
+    }
+    for (const { idx, pred } of cp.deferred) {
+      const props = host.nodes.get(boundHost[idx]!)!.props
+      if (!evalPredicate(props, pred, globals, scopeFor(idx))) return false
+    }
+    return true
+  }
+
+  /** Conditions and check lines whose nodes are all bound once position `pi` is. */
+  function checksOk(pi: number): boolean {
+    const list = cp.checksAt[pi]
+    if (!list.length) return true
+    const scope = scopeFor(undefined)
+    for (const c of list) if (!truthy(evalExprSrc(c, scope))) return false
+    return true
+  }
+
   function recurse(pi: number): boolean {
     if (limit && results.length >= limit) return true
     if (pi === P) {
+      if (!relationsOk()) return false
       const nodeMap: Record<string, string> = {}
       for (let i = 0; i < P; i++) nodeMap[cp.order[i].id] = boundHost[i]!
       const edgeMap: Record<string, string> = {}
@@ -310,11 +575,16 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
     for (const hid of candidateStream(pi)) {
       if (usedHost.has(hid)) continue
       const hn = host.nodes.get(hid)
-      if (!hn || !nodeMatches(pn, hn)) continue
+      if (!hn || !nodeMatches(pn, hn, globals)) continue
       if (!degreeOk(pn, hid)) continue
       const sat = backEdgesOk(pi, hid)
       if (sat === null) continue
+      if (cp.pathChecks[pi].length && !pathsOk(pi, hid)) continue
       boundHost[pi] = hid
+      if (!checksOk(pi)) {
+        boundHost[pi] = null
+        continue
+      }
       usedHost.add(hid)
       for (let k = 0; k < back.length; k++) edgeBindings[cp.patEdgeIndex.get(back[k].pe.id)!] = sat[k]
       const done = recurse(pi + 1)
@@ -331,17 +601,23 @@ export function findMatches(ruleId: string, pattern: PatternGraph, host: GraphIn
 }
 
 /** True if the pattern has at least one match (cheap early-exit). */
-export function hasMatch(pattern: PatternGraph, host: GraphIndex): boolean {
-  return findMatches('_probe', pattern, host, { limit: 1 }).length > 0
+export function hasMatch(pattern: PatternGraph, host: GraphIndex, globals?: Props): boolean {
+  return findMatches('_probe', pattern, host, { limit: 1, globals }).length > 0
 }
 
 /** Find a single, randomly-chosen match (or null) without enumerating all. */
-export function findOneMatch(ruleId: string, pattern: PatternGraph, host: GraphIndex, rng: RNG): Match | null {
-  const m = findMatches(ruleId, pattern, host, { limit: 1, rng })
+export function findOneMatch(
+  ruleId: string,
+  pattern: PatternGraph,
+  host: GraphIndex,
+  rng: RNG,
+  globals?: Props,
+): Match | null {
+  const m = findMatches(ruleId, pattern, host, { limit: 1, rng, globals })
   return m.length ? m[0] : null
 }
 
 /** Count matches up to `cap`; returns the count (≤ cap). Used for UI badges. */
-export function countMatches(pattern: PatternGraph, host: GraphIndex, cap: number): number {
-  return findMatches('_count', pattern, host, { limit: cap }).length
+export function countMatches(pattern: PatternGraph, host: GraphIndex, cap: number, globals?: Props): number {
+  return findMatches('_count', pattern, host, { limit: cap, globals }).length
 }

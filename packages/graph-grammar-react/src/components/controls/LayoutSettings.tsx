@@ -1,9 +1,27 @@
 import { useState } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { Plus, RotateCcw, X } from 'lucide-react'
 import { useAppEvent } from '../../AppContext.tsx'
 import { CollapsibleGroup } from '../Collapsible.tsx'
-import { LAYOUTS } from '../../layout/index.ts'
+import { LAYOUTS, normAngle } from '../../layout/index.ts'
+import { AngleDial } from './AngleDial.tsx'
 import { FORCE_BOUNDS, defaultSettings } from '../../settings.ts'
+import type { AppState } from '../../state.ts'
+
+/** Every label a pull could target: the start graph, the graph on screen, and
+ *  every rule's LHS / RHS (so a label like Gym that only appears at the end of
+ *  a run can be set up before it exists). */
+function pullableLabels(app: AppState): string[] {
+  const set = new Set<string>()
+  for (const n of app.grammar.start.nodes) set.add(n.label)
+  for (const [label, bucket] of app.engine.index.byLabel) if (bucket.size) set.add(label)
+  for (const r of app.grammar.rules) {
+    for (const n of r.lhs.nodes) set.add(n.label)
+    for (const n of r.rhs.nodes) set.add(n.label)
+  }
+  for (const label of Object.keys(app.settings.labelPulls)) set.add(label)
+  set.delete('')
+  return [...set].sort((a, b) => a.localeCompare(b))
+}
 
 /**
  * Layout settings: pick the engine and, for the force simulation, tune how the
@@ -15,7 +33,7 @@ import { FORCE_BOUNDS, defaultSettings } from '../../settings.ts'
  * occasionally-tuned knobs don't crowd the main run controls.
  */
 export function LayoutSettings() {
-  const app = useAppEvent('settings')
+  const app = useAppEvent('settings', 'graph', 'grammar')
   const [collapsed, setCollapsed] = useState(true)
   const s = app.settings
   const force = s.force
@@ -32,7 +50,25 @@ export function LayoutSettings() {
     s.layout === def.layout &&
     force.charge === def.force.charge &&
     force.linkDistance === def.force.linkDistance &&
-    force.collideRadius === def.force.collideRadius
+    force.collideRadius === def.force.collideRadius &&
+    force.pull === def.force.pull &&
+    Object.keys(s.labelPulls).length === 0
+
+  const pulls = s.labelPulls
+  const labels = pullableLabels(app)
+  const unpulled = labels.filter((l) => !(l in pulls))
+  const setPull = (label: string, deg: number) => app.setSettings({ labelPulls: { ...pulls, [label]: deg } })
+  const removePull = (label: string) => {
+    const next = { ...pulls }
+    delete next[label]
+    app.setSettings({ labelPulls: next })
+  }
+  // Swap which label a row pulls, keeping its row position and angle.
+  const relabelPull = (from: string, to: string) => {
+    const next: typeof pulls = {}
+    for (const [l, d] of Object.entries(pulls)) next[l === from ? to : l] = d
+    app.setSettings({ labelPulls: next })
+  }
 
   return (
     <section className="panel-section">
@@ -45,7 +81,7 @@ export function LayoutSettings() {
             className="ghost small"
             title="Reset layout & force settings to defaults"
             disabled={atDefaults}
-            onClick={() => app.setSettings({ layout: def.layout, force: def.force })}
+            onClick={() => app.setSettings({ layout: def.layout, force: def.force, labelPulls: {} })}
           >
             <RotateCcw size={12} /> Reset
           </button>
@@ -114,6 +150,59 @@ export function LayoutSettings() {
                 onChange={(e) => app.setSettings({ force: { ...force, collideRadius: Number(e.target.value) } })}
               />
             </label>
+
+            <div className="field">
+              <span className="field-label">
+                Label pulls <span className="field-value">{force.pull}</span>
+              </span>
+              <input
+                type="range"
+                min={FORCE_BOUNDS.pull.min}
+                max={FORCE_BOUNDS.pull.max}
+                step={1}
+                value={force.pull}
+                title="How hard each pulled label drifts along its angle."
+                onChange={(e) => app.setSettings({ force: { ...force, pull: Number(e.target.value) } })}
+              />
+              {Object.entries(pulls).map(([label, deg]) => (
+                <div className="pull-row" key={label}>
+                  <select value={label} title="Label to pull" onChange={(e) => relabelPull(label, e.target.value)}>
+                    {[label, ...unpulled].map((l) => (
+                      <option key={l} value={l}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                  <AngleDial
+                    value={deg}
+                    title={`${label}: drag to aim the pull (0° right, 90° up; Shift snaps to 15°)`}
+                    onChange={(d) => setPull(label, d)}
+                  />
+                  <input
+                    className="pull-deg"
+                    type="number"
+                    step={15}
+                    value={deg}
+                    title="Pull angle in degrees (0 right, 90 up, 180 left, 270 down)"
+                    onChange={(e) => {
+                      const v = Number(e.target.value)
+                      if (Number.isFinite(v)) setPull(label, normAngle(Math.round(v)))
+                    }}
+                  />
+                  <button className="ghost small" title="Remove this pull" onClick={() => removePull(label)}>
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+              <button
+                className="ghost small"
+                disabled={unpulled.length === 0}
+                title="Pull every node of a label in one direction"
+                onClick={() => setPull(unpulled[0], 180)}
+              >
+                <Plus size={12} /> Pull a label
+              </button>
+            </div>
           </fieldset>
         </div>
       </CollapsibleGroup>

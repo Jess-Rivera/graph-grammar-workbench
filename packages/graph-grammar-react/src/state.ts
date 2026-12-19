@@ -1,13 +1,33 @@
-import type { Grammar, Graph, Rule } from 'graph-grammar'
+import { addFolder, deleteFolder, moveFolder, moveRuleTo, renameFolder } from './folders.ts'
+import { linkRules, unlinkRule, linkedWith, tidyLinks } from './links.ts'
+import type { GlobalVar, Grammar, Graph, PropValue, Props, Rule } from 'graph-grammar'
 import { Engine } from 'graph-grammar'
-import { cloneGraph } from 'graph-grammar'
+import { cloneGraph, exportGrammar, safeImportGrammar } from 'graph-grammar'
 import { buildExample } from 'graph-grammar/examples'
 import type { NodeStyleResolver } from './nodeStyle.ts'
 import { mergeGrammars, type GrammarModule } from './mergeGrammars.ts'
+import { renameGlobalInRule } from './globalRefs.ts'
 import { defaultSettings, clampSettings, parseSettings, serializeSettings, type WorkbenchSettings } from './settings.ts'
 
 /** localStorage key the view/layout settings persist under. */
 const SETTINGS_KEY = 'graph-grammar.settings'
+/** localStorage key the current grammar autosaves under, restored on the next load. */
+const GRAMMAR_AUTOSAVE_KEY = 'graph-grammar.autosave'
+/** Wait this long after the last edit before writing the autosave (edits fire per keystroke). */
+const AUTOSAVE_DELAY_MS = 400
+
+/** The autosaved grammar, or null if there is none or it no longer validates. */
+function loadStoredGrammar(): Grammar | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    const raw = localStorage.getItem(GRAMMAR_AUTOSAVE_KEY)
+    if (!raw) return null
+    const res = safeImportGrammar(raw)
+    return res.ok ? res.grammar : null
+  } catch {
+    return null
+  }
+}
 
 /** Read persisted settings (defaults if none / unavailable / corrupt). Guarded
  *  so a non-browser context — tests, SSR — falls back to defaults silently. */
@@ -45,6 +65,8 @@ export interface LoadedModule {
 interface BatchRun {
   seed: number
   graph: Graph
+  /** The run's global values when it finished. */
+  globals: Props
   /** Rewrite steps applied before the run reached a fixpoint / its cap. */
   steps: number
 }
@@ -55,6 +77,8 @@ export interface BatchRunSummary {
   steps: number
   nodes: number
   edges: number
+  /** Node count for each label in this run's final graph. */
+  labelCounts: Record<string, number>
 }
 
 /** Options for a seed-sweep batch run (see {@link AppState.runBatch}). */
@@ -118,10 +142,21 @@ export class AppState {
   grammar: Grammar
   engine: Engine
   activeRuleId: string | null = null
+  /** Rules shown as cards on the editor canvas (the active one is always among them). */
+  openRuleIds: string[] = []
+  /** Where each open card sits on the canvas; in memory only. */
+  cardPos: Record<string, { x: number; y: number }> = {}
+  /** The open rule a newly opened rule should be placed beside. */
+  placeNextTo: string | null = null
+  /** A decision set to pull together into a grid; bumped each time so the canvas notices. */
+  gather: string[] | null = null
+  gatherTick = 0
   running = false
   speed = 6 // steps per second when playing
   /** highlight info from the last applied rewrite, for the graph view. */
   lastHighlight: { created: Set<string>; deleted: Set<string> } | null = null
+  /** The rule the last Step picked: fired, or drawn but skipped by its probability. */
+  lastStep: { ruleId: string; applied: boolean; lastFired: string | null; done: boolean } | null = null
   /** Optional per-node appearance override for the host graph canvas. The
    *  renderer reads this each frame; set it via `<Workbench nodeStyle={…}>`. */
   nodeStyle?: NodeStyleResolver
@@ -160,9 +195,31 @@ export class AppState {
   private listeners = new Map<AppEvent, Set<Listener>>()
 
   constructor(grammar?: Grammar) {
-    this.grammar = grammar ?? bareGrammar()
+    this.grammar = grammar ?? loadStoredGrammar() ?? bareGrammar()
     this.engine = new Engine(this.grammar)
     this.activeRuleId = this.grammar.rules[0]?.id ?? null
+    // Autosave the grammar on every authored change, and once more as the page
+    // goes away (a reload, a Vite full reload, a closed tab), so nothing is lost.
+    for (const ev of ['grammar', 'rules', 'config', 'modules'] as AppEvent[]) this.on(ev, () => this.scheduleAutosave())
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', () => this.autosaveNow())
+  }
+
+  private autosaveTimer: ReturnType<typeof setTimeout> | null = null
+
+  private scheduleAutosave() {
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
+    this.autosaveTimer = setTimeout(() => this.autosaveNow(), AUTOSAVE_DELAY_MS)
+  }
+
+  /** Write the current grammar to localStorage now (best effort). */
+  autosaveNow() {
+    if (this.autosaveTimer) clearTimeout(this.autosaveTimer)
+    this.autosaveTimer = null
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(GRAMMAR_AUTOSAVE_KEY, exportGrammar(this.grammar))
+    } catch {
+      /* storage full / unavailable , the grammar stays in memory only */
+    }
   }
 
   on(ev: AppEvent, fn: Listener): () => void {
@@ -226,6 +283,7 @@ export class AppState {
 
   /** Announce a tracked, undoable change (no-op while restoring). */
   private commit(label: string) {
+    this.scheduleAutosave()
     if (!this.restoring) this.onCommit?.(label)
   }
 
@@ -258,6 +316,7 @@ export class AppState {
         : (this.grammar.rules[0]?.id ?? null)
       this.running = false
       this.lastHighlight = null
+      this.lastStep = null
       // Snapshots capture the composed grammar, not the module identities that
       // produced it, so drop the tracked module set on restore. The UI then
       // shows "nothing selected" until the user loads modules again , safer
@@ -278,6 +337,7 @@ export class AppState {
     this.activeRuleId = g.rules[0]?.id ?? null
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     // A direct load is a full replace, so it clears any tracked module set.
     // (Module-aware loads go through addGrammarModule / setGrammarModules.)
     this.modules.clear()
@@ -348,6 +408,7 @@ export class AppState {
     this.activeRuleId = this.grammar.rules[0]?.id ?? null
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     this.batch = null
     this.emit('grammar', 'rules', 'selectRule', 'graph', 'config', 'running', 'recenter', 'modules', 'batch')
     this.commit(label)
@@ -492,6 +553,10 @@ export class AppState {
       steps: r.steps,
       nodes: r.graph.nodes.length,
       edges: r.graph.edges.length,
+      labelCounts: r.graph.nodes.reduce<Record<string, number>>((acc, n) => {
+        acc[n.label] = (acc[n.label] ?? 0) + 1
+        return acc
+      }, {}),
     }))
   }
 
@@ -516,7 +581,7 @@ export class AppState {
       this.grammar.config.seed = seed
       this.engine.reset()
       const steps = this.engine.run()
-      runs.push({ seed, graph: cloneGraph(this.engine.graph), steps })
+      runs.push({ seed, graph: cloneGraph(this.engine.graph), globals: { ...this.engine.globals }, steps })
     }
     this.batch = { runs, index: 0 }
     this.applyBatchRun(0)
@@ -555,9 +620,10 @@ export class AppState {
     // Sync config.seed so a follow-up Step/Reset reproduces this run, and load
     // the captured final graph as the live host graph.
     this.grammar.config.seed = run.seed
-    this.engine.reset(run.graph)
+    this.engine.reset(run.graph, run.globals)
     this.running = false
     this.lastHighlight = null
+    this.lastStep = null
     this.emit('graph', 'recenter', 'config', 'running')
   }
 
@@ -565,6 +631,7 @@ export class AppState {
   resetGraph() {
     this.engine.reset()
     this.lastHighlight = null
+    this.lastStep = null
     this.emit('graph', 'recenter')
   }
 
@@ -573,6 +640,7 @@ export class AppState {
     this.grammar.start = g
     this.engine.reset(cloneGraph(g))
     this.lastHighlight = null
+    this.lastStep = null
     this.batch = null
     this.emit('graph', 'recenter', 'batch')
     this.commit(label)
@@ -589,9 +657,59 @@ export class AppState {
     return this.grammar.rules.find((r) => r.id === this.activeRuleId) ?? null
   }
 
+  /** The rules on the canvas, in the order they were opened. */
+  get openRules(): Rule[] {
+    const ids = this.openRuleIds.filter((id) => this.grammar.rules.some((r) => r.id === id))
+    if (this.activeRuleId && !ids.includes(this.activeRuleId)) ids.push(this.activeRuleId)
+    return ids.map((id) => this.grammar.rules.find((r) => r.id === id)!)
+  }
+
+  /** Show just this rule on the canvas. */
   selectRule(id: string | null) {
     this.activeRuleId = id
+    this.openRuleIds = id ? [id] : []
     this.emit('selectRule')
+  }
+
+  /** Make an open card the active one without changing what is open. */
+  focusRule(id: string) {
+    if (this.activeRuleId === id) return
+    this.activeRuleId = id
+    this.emit('selectRule')
+  }
+
+  /** Add rules to the canvas, keeping what is already open. The first becomes active. */
+  openRule(...ids: string[]) {
+    const open = this.openRules.map((r) => r.id)
+    this.placeNextTo = this.activeRuleId
+    for (const id of ids) {
+      if (open.includes(id)) continue
+      // a card that was closed or replaced keeps its old spot (often the origin,
+      // where a lone rule sits); forget it so the card is placed beside the anchor
+      delete this.cardPos[id]
+      open.push(id)
+    }
+    this.openRuleIds = open
+    if (ids.length) this.activeRuleId = ids[0]
+    this.emit('selectRule')
+  }
+
+  /** Take a rule off the canvas. */
+  closeRule(id: string) {
+    const open = this.openRules.map((r) => r.id).filter((x) => x !== id)
+    this.openRuleIds = open
+    if (this.activeRuleId === id) this.activeRuleId = open[open.length - 1] ?? null
+    this.emit('selectRule')
+  }
+
+  /** Put a rule and everything linked with it on the canvas. */
+  openLinked(id: string) {
+    const rule = this.grammar.rules.find((r) => r.id === id)
+    if (!rule) return
+    this.openRule(id, ...linkedWith(this.grammar, rule).map((r) => r.id))
+    this.placeNextTo = id
+    this.gather = [id, ...linkedWith(this.grammar, rule).map((r) => r.id)]
+    this.gatherTick++
   }
 
   addRule(r: Rule) {
@@ -605,6 +723,7 @@ export class AppState {
     const i = this.grammar.rules.findIndex((r) => r.id === id)
     if (i < 0) return
     this.grammar.rules.splice(i, 1)
+    tidyLinks(this.grammar)
     if (this.activeRuleId === id) this.activeRuleId = this.grammar.rules[0]?.id ?? null
     this.emit('rules', 'selectRule', 'graph')
     this.commit('Delete rule')
@@ -673,6 +792,144 @@ export class AppState {
     this.commit('Reorder rule groups')
   }
 
+  // ---- rule-list folders (see folders.ts) ----
+
+  /** Make a folder inside `parent` ('' = top level); returns its path. */
+  addFolder(parent: string, name: string): string | null {
+    const path = addFolder(this.grammar, parent, name)
+    if (path) {
+      this.emit('rules')
+      this.commit('New folder')
+    }
+    return path
+  }
+
+  renameFolder(path: string, name: string): string | null {
+    const to = renameFolder(this.grammar, path, name)
+    if (to) {
+      this.emit('rules')
+      this.commit('Rename folder')
+    }
+    return to
+  }
+
+  /** Nest a folder (with everything in it) inside `parent` ('' = top level). */
+  moveFolder(path: string, parent: string): string | null {
+    const to = moveFolder(this.grammar, path, parent)
+    if (to) {
+      this.emit('rules')
+      this.commit('Move folder')
+    }
+    return to
+  }
+
+  deleteFolder(path: string) {
+    deleteFolder(this.grammar, path)
+    this.emit('rules')
+    this.commit('Delete folder')
+  }
+
+  /** Put two rules in one link set (see links.ts). */
+  linkRules(aId: string, bId: string) {
+    if (!linkRules(this.grammar, aId, bId)) return
+    this.emit('rules')
+    this.commit('Link rules')
+  }
+
+  unlinkRule(ruleId: string) {
+    if (!unlinkRule(this.grammar, ruleId)) return
+    this.emit('rules')
+    this.commit('Unlink rule')
+  }
+
+  moveRuleToFolder(ruleId: string, path: string) {
+    if (!moveRuleTo(this.grammar, ruleId, path)) return
+    this.emit('rules')
+    this.commit('Move rule to folder')
+  }
+
+  // ---- grammar globals ----
+  //
+  // The grammar's declared globals (name, start value, writable). Edits apply to
+  // the current run at once (a new start value is also the run's value now), so
+  // stepping after an edit uses what the panel shows; Reset restarts from the
+  // start values as usual.
+
+  get globals(): GlobalVar[] {
+    return this.grammar.globals ?? []
+  }
+
+  /** Add a protected global with a free name. Returns the name it got. */
+  addGlobal(): string {
+    const taken = new Set(this.globals.map((g) => g.name))
+    let n = 1
+    while (taken.has(`global${n}`)) n++
+    const name = `global${n}`
+    this.grammar.globals = [...this.globals, { name, value: 0, writable: false }]
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Add global')
+    return name
+  }
+
+  /**
+   * Rename a global and every rule reference to it. Returns false (and changes
+   * nothing) when the new name is empty or already used.
+   */
+  renameGlobal(from: string, to: string): boolean {
+    const target = this.globals.find((g) => g.name === from)
+    if (!target || !to || this.globals.some((g) => g.name === to)) return false
+    target.name = to
+    for (const rule of this.grammar.rules) renameGlobalInRule(rule, from, to)
+    const runValue = this.engine.globals[from]
+    this.engine.syncGlobalDeclarations()
+    if (runValue !== undefined) this.engine.globals[to] = runValue
+    this.afterGlobalsEdit('Rename global')
+    return true
+  }
+
+  /** Set a global's start value; the current run takes the value too. */
+  setGlobalValue(name: string, value: PropValue) {
+    const target = this.globals.find((g) => g.name === name)
+    if (!target) return
+    target.value = value
+    this.engine.globals[name] = value
+    this.afterGlobalsEdit('Edit global')
+  }
+
+  setGlobalWritable(name: string, writable: boolean) {
+    const target = this.globals.find((g) => g.name === name)
+    if (!target) return
+    target.writable = writable
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Edit global')
+  }
+
+  /** Move a global to just before or after another one (panel order only). */
+  moveGlobal(name: string, target: string, after: boolean) {
+    if (name === target) return
+    const moving = this.globals.find((g) => g.name === name)
+    if (!moving) return
+    const rest = this.globals.filter((g) => g.name !== name)
+    const at = rest.findIndex((g) => g.name === target)
+    if (at < 0) return
+    rest.splice(after ? at + 1 : at, 0, moving)
+    this.grammar.globals = rest
+    this.afterGlobalsEdit('Reorder globals')
+  }
+
+  /** Delete a global. Rules that use it keep the reference and get flagged. */
+  removeGlobal(name: string) {
+    const rest = this.globals.filter((g) => g.name !== name)
+    this.grammar.globals = rest.length ? rest : undefined
+    this.engine.syncGlobalDeclarations()
+    this.afterGlobalsEdit('Delete global')
+  }
+
+  private afterGlobalsEdit(label: string) {
+    this.emit('config', 'rules', 'graph')
+    this.commit(label)
+  }
+
   /** Called after editing a rule's internals so engine re-reads it. */
   touchRules(label = 'Edit rule') {
     this.emit('rules', 'graph')
@@ -681,6 +938,12 @@ export class AppState {
 
   step() {
     const r = this.engine.step()
+    const prev = this.lastStep?.lastFired ?? null
+    if (r.ruleId)
+      this.lastStep = { ruleId: r.ruleId, applied: r.applied, lastFired: r.applied ? r.ruleId : prev, done: false }
+    // nothing left to fire: the last rule that did fire is marked complete
+    else if (prev) this.lastStep = { ruleId: prev, applied: true, lastFired: prev, done: true }
+    else this.lastStep = null
     if (r.applied) {
       this.lastHighlight = {
         created: new Set([...r.createdNodes, ...r.createdEdges]),

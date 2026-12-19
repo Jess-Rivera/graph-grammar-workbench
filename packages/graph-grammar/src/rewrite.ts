@@ -1,6 +1,10 @@
-import type { Rule, Match, PropExpr, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
+import type { Rule, Match, PropExpr, PropBound, PropValue, Props, GEdge, EmbeddingRule } from './types.ts'
 import { GraphIndex, LabelBucket, makeNode, makeEdge } from './graph.ts'
 import { RNG } from './util.ts'
+import { isGapRef, isGlobalRef, readGlobal, resolveOffset, type GlobalState } from './globals.ts'
+import { evalAst, evalExprSrc, patternRefs, type ExprScope } from './expr.ts'
+import { parseScript, type Script, type Stmt } from './script.ts'
+import { hostDist } from './match.ts'
 
 // ============================================================================
 // Rewriting (the "double pushout"-flavoured rewrite step, simplified).
@@ -21,10 +25,92 @@ export interface RewriteContext {
   rng: RNG
   /** global counter for the `counter` PropExpr. */
   counter: { value: number }
+  /** Grammar globals for this run. Absent: global reads give null, writes are skipped. */
+  globals?: GlobalState
+  /** Set by a `priority = N` line: the engine takes it as the new priority ceiling after the rule. */
+  jumpTo?: number
 }
 
-function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap: Record<string, string>): PropValue {
+/** A random-range bound as a number, or null when its prop or global is missing or not a number. */
+function resolveBound(
+  bound: PropBound,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+): number | null {
+  if (typeof bound === 'number') return bound
+  if (isGlobalRef(bound)) {
+    const v = readGlobal(bound, ctx.globals?.values)
+    return typeof v === 'number' ? v : null
+  }
+  if (isGapRef(bound)) {
+    const prop = (side: { from: string; key: string }) => {
+      const hid = nodeMap[side.from]
+      const v = hid ? host.nodes.get(hid)?.props[side.key] : undefined
+      return typeof v === 'number' ? v : undefined
+    }
+    const a = prop(bound.gap.a)
+    const b = prop(bound.gap.b)
+    // (|a − b| + add) × mul + plus. mul defaults to 1, add and plus to 0; a
+    // missing global in any of them gives null.
+    const g = ctx.globals?.values
+    const add = resolveOffset(bound.add, g)
+    const mul = bound.mul === undefined ? 1 : resolveOffset(bound.mul, g)
+    const plus = resolveOffset(bound.plus, g)
+    if (a === undefined || b === undefined || add === undefined || mul === undefined || plus === undefined) return null
+    return (Math.abs(a - b) + add) * mul + plus
+  }
+  const hid = nodeMap[bound.from]
+  const v = hid ? host.nodes.get(hid)?.props[bound.key] : undefined
+  const off = resolveOffset(bound.add, ctx.globals?.values)
+  return typeof v === 'number' && off !== undefined ? v + off : null
+}
+
+/**
+ * What expressions in one rule application read: the matched nodes' props as
+ * they were before the rule fired, by expression name.
+ */
+interface ExprEnv {
+  refs: Map<string, string>
+  before: Map<string, Props>
+}
+
+function makeEnv(rule: Rule, host: GraphIndex, nodeMap: Record<string, string>): ExprEnv {
+  const before = new Map<string, Props>()
+  for (const [lhsId, hid] of Object.entries(nodeMap)) {
+    const n = host.nodes.get(hid)
+    if (n) before.set(lhsId, { ...n.props })
+  }
+  return { refs: patternRefs(rule.lhs), before }
+}
+
+function evalExpr(
+  expr: PropExpr,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+  env?: ExprEnv,
+  self?: string | null,
+): PropValue {
   switch (expr.kind) {
+    case 'expr': {
+      if (!env) return null
+      const lhsIdOf = (ref: string) => (ref === 'this' ? (self ?? undefined) : env.refs.get(ref))
+      return evalExprSrc(expr.src, {
+        globals: ctx.globals?.values,
+        props: (ref) => {
+          const id = lhsIdOf(ref)
+          return id ? env.before.get(id) : undefined
+        },
+        hostId: (ref) => {
+          const id = lhsIdOf(ref)
+          return id ? nodeMap[id] : undefined
+        },
+        dist: (a, b, via) => hostDist(host, a, b, { via }),
+        degree: (id) => host.degree(id),
+        rng: ctx.rng,
+      })
+    }
     case 'literal':
       return expr.value
     case 'copy': {
@@ -39,11 +125,18 @@ function evalExpr(expr: PropExpr, ctx: RewriteContext, host: GraphIndex, nodeMap
       return base + expr.by
     }
     case 'randInt':
-      return ctx.rng.int(expr.min, expr.max)
-    case 'randFloat':
-      return ctx.rng.float(expr.min, expr.max)
+    case 'randFloat': {
+      const min = resolveBound(expr.min, ctx, host, nodeMap)
+      const max = resolveBound(expr.max, ctx, host, nodeMap)
+      if (min === null || max === null) return null
+      // A computed range can come out inverted; then the result is the min.
+      const hi = Math.max(min, max)
+      return expr.kind === 'randInt' ? ctx.rng.int(min, hi) : ctx.rng.float(min, hi)
+    }
     case 'counter':
       return ++ctx.counter.value
+    case 'global':
+      return readGlobal({ global: expr.name, add: expr.add }, ctx.globals?.values) ?? null
     default:
       return null
   }
@@ -55,11 +148,13 @@ function applySetProps(
   ctx: RewriteContext,
   host: GraphIndex,
   nodeMap: Record<string, string>,
+  env?: ExprEnv,
+  self?: string | null,
 ): Props {
   if (!setProps) return base
   const out: Props = { ...base }
   for (const [k, expr] of Object.entries(setProps)) {
-    out[k] = evalExpr(expr, ctx, host, nodeMap)
+    out[k] = evalExpr(expr, ctx, host, nodeMap, env, self)
   }
   return out
 }
@@ -81,6 +176,12 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   const createdEdges: string[] = []
   const deletedNodes: string[] = []
   const deletedEdges: string[] = []
+  // Global writes read the host before any change, and land at the end, so
+  // every expression in this rule sees the globals as they were when it fired.
+  const env = makeEnv(rule, host, nodeMap)
+  // The change box's before: lines read the map as it is now, before any change.
+  const script = rule.script ? startScript(rule, ctx, host, nodeMap, env) : null
+  const globalWrites = computeGlobalWrites(rule, ctx, host, nodeMap, env)
 
   // 1. Which LHS nodes are preserved?
   const preservedLhs = new Set<string>()
@@ -106,7 +207,7 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
           if (!bucket) host.byLabel.set(hn.label, (bucket = new LabelBucket()))
           bucket.add(hid)
         }
-        hn.props = applySetProps(hn.props, rn.setProps, ctx, host, nodeMap)
+        hn.props = applySetProps(hn.props, rn.setProps, ctx, host, nodeMap, env, rn.mapFrom)
         rhsToHost.set(rn.id, hid)
       }
     }
@@ -172,7 +273,7 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
 
   for (const rn of rule.rhs.nodes) {
     if (rn.mapFrom && nodeMap[rn.mapFrom]) continue // preserved, already done
-    const props = applySetProps(rn.props ?? {}, rn.setProps, ctx, host, nodeMap)
+    const props = applySetProps(rn.props ?? {}, rn.setProps, ctx, host, nodeMap, env)
     const jitter = () => (ctx.rng.next() - 0.5) * 40
     const node = makeNode(
       rn.label && rn.label !== '*' ? rn.label : 'node',
@@ -256,25 +357,191 @@ export function applyRule(host: GraphIndex, rule: Rule, match: Match, ctx: Rewri
   }
 
   // 6b. Create new RHS edges (not preserved). Resolve endpoints via rhsToHost.
+  // An RHS edge kept from an LHS path link is not a real edge: skip it.
+  const pathLinks = new Set(rule.lhs.edges.filter((e) => e.path).map((e) => e.id))
   for (const re of rule.rhs.edges) {
+    if (re.mapFrom && pathLinks.has(re.mapFrom)) continue
     if (re.mapFrom && preservedHostEdges.has(match.edgeMap[re.mapFrom] ?? '')) {
       // preserved edge: optionally relabel and merge any setProps onto it.
       const hostId = match.edgeMap[re.mapFrom]
       const he = host.edges.get(hostId)
       if (he) {
         if (re.label && re.label !== '*' && re.label !== he.label) he.label = re.label
-        he.props = applySetProps(he.props, re.setProps, ctx, host, nodeMap)
+        he.props = applySetProps(he.props, re.setProps, ctx, host, nodeMap, env)
       }
       continue
     }
     const s = rhsToHost.get(re.source)
     const t = rhsToHost.get(re.target)
     if (!s || !t) continue // endpoint not resolvable (shouldn't happen)
-    const props = applySetProps({ ...re.props }, re.setProps, ctx, host, nodeMap)
+    const props = applySetProps({ ...re.props }, re.setProps, ctx, host, nodeMap, env)
     const ne = makeEdge(s, t, re.label === '*' ? '' : re.label, re.directed, props)
     host.addEdge(ne)
     createdEdges.push(ne.id)
   }
 
+  // 7. Commit the global writes computed before the rewrite.
+  if (ctx.globals) Object.assign(ctx.globals.values, globalWrites)
+
+  // 8. The change box's on: lines, top to bottom, on the rewritten map.
+  if (script) runOn(script, ctx, host, nodeMap, env, rhsToHost)
+
   return { createdNodes: created, createdEdges, deletedNodes, deletedEdges }
+}
+
+/**
+ * Evaluate a rule's `setGlobals` against the pre-rewrite host and globals.
+ * Writes to a global that is missing or not writable are dropped.
+ */
+function computeGlobalWrites(
+  rule: Rule,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+  env: ExprEnv,
+): Props {
+  const writes: Props = {}
+  if (!rule.setGlobals || !ctx.globals) return writes
+  for (const [name, expr] of Object.entries(rule.setGlobals)) {
+    if (!ctx.globals.writable.has(name)) continue
+    writes[name] = evalExpr(expr, ctx, host, nodeMap, env)
+  }
+  return writes
+}
+
+// ----------------------------------------------------------------------------
+// The change box (Rule.script, see script.ts).
+// ----------------------------------------------------------------------------
+
+interface ScriptRun {
+  script: Script
+  /** Values named in before:. */
+  locals: Props
+  /** Names of nodes this rule creates → their RHS node ids. */
+  rhsRefs: Map<string, string>
+}
+
+function startScript(
+  rule: Rule,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+  env: ExprEnv,
+): ScriptRun | null {
+  const script = parseScript(rule.script)
+  if (!script.before.length && !script.on.length) return null
+  const rhsRefs = new Map<string, string>()
+  for (const rn of rule.rhs.nodes) if (!rn.mapFrom && rn.ref) rhsRefs.set(rn.ref, rn.id)
+  const locals: Props = {}
+  const scope: ExprScope = {
+    globals: ctx.globals?.values,
+    locals,
+    props: (ref) => {
+      const id = env.refs.get(ref)
+      return id ? env.before.get(id) : undefined
+    },
+    hostId: (ref) => {
+      const id = env.refs.get(ref)
+      return id ? nodeMap[id] : undefined
+    },
+    dist: (a, b, via) => hostDist(host, a, b, { via }),
+    degree: (id) => host.degree(id),
+    rng: ctx.rng,
+    counter: () => ++ctx.counter.value,
+  }
+  for (const b of script.before) locals[b.name] = evalAst(b.ast, scope)
+  return { script, locals, rhsRefs }
+}
+
+const isNum = (v: PropValue | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** The value an on: line computes from the target's current value. */
+function stepValue(st: Stmt, cur: PropValue | undefined, v: PropValue): PropValue {
+  if (st.kind === 'step') return (isNum(cur) ? cur : 0) + (st.op === '++' ? 1 : -1)
+  if (st.kind !== 'set') return null
+  if (st.op === '=') return v
+  if (st.op === '+=' && (typeof cur === 'string' || typeof v === 'string')) return String(cur ?? '') + String(v ?? '')
+  if (!isNum(v)) return null
+  const base = isNum(cur) ? cur : 0
+  switch (st.op) {
+    case '+=':
+      return base + v
+    case '-=':
+      return base - v
+    case '*=':
+      return base * v
+    case '/=':
+      return v === 0 ? null : base / v
+  }
+  return null
+}
+
+function runOn(
+  run: ScriptRun,
+  ctx: RewriteContext,
+  host: GraphIndex,
+  nodeMap: Record<string, string>,
+  env: ExprEnv,
+  rhsToHost: Map<string, string>,
+) {
+  const hostOf = (ref: string): string | undefined => {
+    const lhsId = env.refs.get(ref)
+    if (lhsId) return nodeMap[lhsId]
+    const rhsId = run.rhsRefs.get(ref)
+    return rhsId ? rhsToHost.get(rhsId) : undefined
+  }
+  // A kept or new node reads its current props; a deleted one its last ones.
+  const propsOf = (ref: string): Props | undefined => {
+    const hid = hostOf(ref)
+    const live = hid ? host.nodes.get(hid) : undefined
+    if (live) return live.props
+    const lhsId = env.refs.get(ref)
+    return lhsId ? env.before.get(lhsId) : undefined
+  }
+  const globals = ctx.globals
+  const scope: ExprScope = {
+    globals: globals?.values,
+    locals: run.locals,
+    props: propsOf,
+    hostId: (ref) => {
+      const hid = hostOf(ref)
+      return hid && host.nodes.has(hid) ? hid : undefined
+    },
+    dist: (a, b, via) => hostDist(host, a, b, { via }),
+    degree: (id) => host.degree(id),
+    rng: ctx.rng,
+    counter: () => ++ctx.counter.value,
+  }
+  for (const st of run.script.on) {
+    if (st.kind === 'copy') {
+      const hid = hostOf(st.ref)
+      const node = hid ? host.nodes.get(hid) : undefined
+      const from = propsOf(st.from)
+      if (node && from) node.props = { ...node.props, ...from }
+      continue
+    }
+    if (st.kind === 'jump') {
+      const v = evalAst(st.ast, scope)
+      if (isNum(v)) ctx.jumpTo = v
+      continue
+    }
+    const t = st.target
+    if (t.kind === 'prop') {
+      const hid = hostOf(t.ref)
+      const node = hid ? host.nodes.get(hid) : undefined
+      if (!node) continue // a deleted or unknown node: nothing to change
+      if (st.kind === 'remove') {
+        const { [t.key]: _gone, ...rest } = node.props
+        node.props = rest
+        continue
+      }
+      const v = st.kind === 'set' ? evalAst(st.ast, scope) : null
+      node.props = { ...node.props, [t.key]: stepValue(st, node.props[t.key], v) }
+      continue
+    }
+    if (st.kind === 'remove') continue
+    const v = st.kind === 'set' ? evalAst(st.ast, scope) : null
+    if (t.name in run.locals) run.locals[t.name] = stepValue(st, run.locals[t.name], v)
+    else if (globals && globals.writable.has(t.name)) globals.values[t.name] = stepValue(st, globals.values[t.name], v)
+  }
 }

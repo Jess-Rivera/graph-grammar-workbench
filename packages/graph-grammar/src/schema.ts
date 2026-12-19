@@ -20,13 +20,21 @@ import type {
   Graph,
   PredicateOp,
   PropPredicate,
+  GlobalRef,
+  GlobalVar,
   PatternNode,
   PatternEdge,
+  RelationOp,
+  PatternRelation,
   PatternGraph,
   RhsNode,
   RhsEdge,
   RhsGraph,
   PropExpr,
+  PropRef,
+  PropBound,
+  PropSide,
+  GapRef,
   EmbeddingStrategy,
   EmbeddingRule,
   Rule,
@@ -87,10 +95,14 @@ export const PredicateOpSchema = z.enum([
   'in',
 ])
 
+export const ExprRefSchema = z.object({ expr: z.string() })
+export const OffsetSchema = z.union([z.number(), z.object({ global: z.string() }), ExprRefSchema])
+export const GlobalRefSchema = z.object({ global: z.string(), add: OffsetSchema.optional() })
+
 export const PropPredicateSchema = z.object({
   key: z.string(),
   op: PredicateOpSchema,
-  value: z.union([PropValueSchema, z.array(PropValueSchema)]).optional(),
+  value: z.union([PropValueSchema, z.array(PropValueSchema), GlobalRefSchema, ExprRefSchema]).optional(),
 })
 
 // --- LHS pattern ------------------------------------------------------------
@@ -101,6 +113,8 @@ export const PatternNodeSchema = z
     wildcard: z.boolean().optional(),
     predicates: z.array(PropPredicateSchema).optional(),
     exactDegree: z.number().nullable().optional(),
+    ref: z.string().optional(),
+    refAuto: z.boolean().optional(),
   })
   .catchall(z.unknown())
 
@@ -108,22 +122,49 @@ export const PatternEdgeSchema = GEdgeSchema.extend({
   wildcard: z.boolean().optional(),
   predicates: z.array(PropPredicateSchema).optional(),
   anyDirection: z.boolean().optional(),
+  path: z.object({ min: OffsetSchema.optional(), max: OffsetSchema.optional(), via: z.string().optional() }).optional(),
+})
+
+export const RelationOpSchema = z.enum(['within', 'beyond', 'eq', 'neq', 'lt', 'lte', 'gt', 'gte'])
+
+export const PatternRelationSchema = z.object({
+  a: z.string(),
+  aKey: z.string(),
+  op: RelationOpSchema,
+  b: z.string(),
+  bKey: z.string(),
+  value: OffsetSchema.optional(),
 })
 
 export const PatternGraphSchema = z.object({
   nodes: z.array(PatternNodeSchema),
   edges: z.array(PatternEdgeSchema),
+  relations: z.array(PatternRelationSchema).optional(),
+  conditions: z.array(z.string()).optional(),
+  checks: z.string().optional(),
 })
 
 // --- RHS replacement --------------------------------------------------------
 
+export const PropRefSchema = z.object({ from: z.string(), key: z.string(), add: OffsetSchema.optional() })
+export const PropSideSchema = z.object({ from: z.string(), key: z.string() })
+export const GapRefSchema = z.object({
+  gap: z.object({ a: PropSideSchema, b: PropSideSchema }),
+  add: OffsetSchema.optional(),
+  mul: OffsetSchema.optional(),
+  plus: OffsetSchema.optional(),
+})
+export const PropBoundSchema = z.union([z.number(), GapRefSchema, PropRefSchema, GlobalRefSchema])
+
 export const PropExprSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('literal'), value: PropValueSchema }),
   z.object({ kind: z.literal('copy'), from: z.string(), key: z.string() }),
-  z.object({ kind: z.literal('randInt'), min: z.number(), max: z.number() }),
-  z.object({ kind: z.literal('randFloat'), min: z.number(), max: z.number() }),
+  z.object({ kind: z.literal('randInt'), min: PropBoundSchema, max: PropBoundSchema }),
+  z.object({ kind: z.literal('randFloat'), min: PropBoundSchema, max: PropBoundSchema }),
   z.object({ kind: z.literal('increment'), from: z.string(), key: z.string(), by: z.number() }),
   z.object({ kind: z.literal('counter') }),
+  z.object({ kind: z.literal('global'), name: z.string(), add: OffsetSchema.optional() }),
+  z.object({ kind: z.literal('expr'), src: z.string() }),
 ])
 
 export const RhsNodeSchema = z
@@ -131,6 +172,8 @@ export const RhsNodeSchema = z
     ...NodeShape,
     mapFrom: z.string().nullable().optional(),
     setProps: z.record(z.string(), PropExprSchema).optional(),
+    ref: z.string().optional(),
+    refAuto: z.boolean().optional(),
   })
   .catchall(z.unknown())
 
@@ -171,15 +214,20 @@ export const RuleSchema = z.object({
   weight: z.number(),
   probability: z.number(),
   priority: z.number(),
-  maxApplications: z.number(),
+  maxApplications: OffsetSchema,
   lhs: PatternGraphSchema,
   rhs: RhsGraphSchema,
   morphism: z.array(MorphismSchema),
   embedding: z.array(EmbeddingRuleSchema),
   nac: z.array(PatternGraphSchema).optional(),
+  setGlobals: z.record(z.string(), PropExprSchema).optional(),
+  script: z.string().optional(),
+  refSeq: z.record(z.string(), z.number()).optional(),
+  panelPos: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).optional(),
   description: z.string().optional(),
   color: z.string().optional(),
   group: z.string().optional(),
+  link: z.number().int().positive().optional(),
 })
 
 // --- grammar ----------------------------------------------------------------
@@ -191,7 +239,10 @@ export const GrammarConfigSchema = z.object({
   seed: z.number(),
   maxSteps: z.number(),
   maxNodes: z.number(),
+  descendOnly: z.boolean().optional(),
 })
+
+export const GlobalVarSchema = z.object({ name: z.string(), value: PropValueSchema, writable: z.boolean() })
 
 export const GrammarSchema = z.object({
   id: z.string(),
@@ -199,6 +250,8 @@ export const GrammarSchema = z.object({
   rules: z.array(RuleSchema),
   config: GrammarConfigSchema,
   start: GraphSchema,
+  globals: z.array(GlobalVarSchema).optional(),
+  folders: z.array(z.string()).optional(),
 })
 
 // ----------------------------------------------------------------------------
@@ -218,10 +271,18 @@ type _checks = [
   AssertSync<Exact<z.infer<typeof GEdgeSchema>, GEdge>>,
   AssertSync<Exact<z.infer<typeof GraphSchema>, Graph>>,
   AssertSync<Exact<z.infer<typeof PredicateOpSchema>, PredicateOp>>,
+  AssertSync<Exact<z.infer<typeof GlobalRefSchema>, GlobalRef>>,
   AssertSync<Exact<z.infer<typeof PropPredicateSchema>, PropPredicate>>,
+  AssertSync<Exact<z.infer<typeof GlobalVarSchema>, GlobalVar>>,
   AssertSync<Exact<z.infer<typeof PatternNodeSchema>, PatternNode>>,
   AssertSync<Exact<z.infer<typeof PatternEdgeSchema>, PatternEdge>>,
+  AssertSync<Exact<z.infer<typeof RelationOpSchema>, RelationOp>>,
+  AssertSync<Exact<z.infer<typeof PatternRelationSchema>, PatternRelation>>,
   AssertSync<Exact<z.infer<typeof PatternGraphSchema>, PatternGraph>>,
+  AssertSync<Exact<z.infer<typeof PropRefSchema>, PropRef>>,
+  AssertSync<Exact<z.infer<typeof PropSideSchema>, PropSide>>,
+  AssertSync<Exact<z.infer<typeof GapRefSchema>, GapRef>>,
+  AssertSync<Exact<z.infer<typeof PropBoundSchema>, PropBound>>,
   AssertSync<Exact<z.infer<typeof PropExprSchema>, PropExpr>>,
   AssertSync<Exact<z.infer<typeof RhsNodeSchema>, RhsNode>>,
   AssertSync<Exact<z.infer<typeof RhsEdgeSchema>, RhsEdge>>,

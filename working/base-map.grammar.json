@@ -1,0 +1,711 @@
+{
+  "id": "base-map-1",
+  "name": "base-map",
+  "rules": [
+    {
+      "id": "rulemxp7u602_1_cvnz",
+      "name": "R0 Pick Path Length",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 1000,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Start",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Start1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Start",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Runs once. Picks how many rooms the main path has between Start and the Gym.",
+      "group": "Main Path",
+      "script": "on:\n  pathLen = randInt(roomMin, roomMax)"
+    },
+    {
+      "id": "rulemxp7u602_2_3r4z",
+      "name": "R1 Grow Main Path",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 900,
+      "maxApplications": {
+        "global": "pathLen"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Tip",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Tip1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "Room",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          },
+          {
+            "id": "r2",
+            "label": "Tip",
+            "mapFrom": null,
+            "props": {},
+            "x": 200,
+            "y": 60,
+            "ref": "Tip2"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e",
+            "source": "r1",
+            "target": "r2",
+            "label": "",
+            "directed": false,
+            "mapFrom": null,
+            "props": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r1"
+        }
+      ],
+      "embedding": [],
+      "description": "The Tip is the growing end of the path. It turns into a Room and a new Tip appears after it.",
+      "group": "Main Path",
+      "script": "on:\n  Tip2.pos = Tip1.pos + 1"
+    },
+    {
+      "id": "rulemxp7u602_3_6f4j",
+      "name": "R2 Place Gym",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 800,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Tip",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Tip1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Gym",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Fires once R1 has used up pathLen. The last Tip becomes the Gym, which ends the main path.",
+      "group": "Main Path"
+    },
+    {
+      "id": "rulemxp7u602_4_j892",
+      "name": "R3 Add Side Room",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 700,
+      "maxApplications": {
+        "global": "sideMax"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Room",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Room1"
+          }
+        ],
+        "edges": [],
+        "checks": "degree(Room1) < maxDoors\n!Room1.hasSide"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "Room",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          },
+          {
+            "id": "r2",
+            "label": "Side",
+            "mapFrom": null,
+            "props": {},
+            "x": 200,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e",
+            "source": "r1",
+            "target": "r2",
+            "label": "",
+            "directed": false,
+            "mapFrom": null,
+            "props": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r1"
+        }
+      ],
+      "embedding": [],
+      "description": "Hangs a Side room off a main-path Room. One per Room, and only if the Room has a free door.",
+      "group": "Side Rooms",
+      "script": "on:\n  Room1.hasSide = true\n  Side1.sideLeft = randInt(0, sideMaxLen)"
+    },
+    {
+      "id": "rulemxp7u602_5_awqd",
+      "name": "R3b Extend Side Chain",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 690,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": [],
+        "checks": "Side1.sideLeft > 0"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "Hall",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          },
+          {
+            "id": "r2",
+            "label": "Side",
+            "mapFrom": null,
+            "props": {},
+            "x": 200,
+            "y": 60,
+            "ref": "Side2"
+          }
+        ],
+        "edges": [
+          {
+            "id": "e",
+            "source": "r1",
+            "target": "r2",
+            "label": "",
+            "directed": false,
+            "mapFrom": null,
+            "props": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r1"
+        }
+      ],
+      "embedding": [],
+      "description": "A Side with sideLeft above 0 becomes a plain Hall and a new Side follows it. Stops when sideLeft reaches 0.",
+      "group": "Side Rooms",
+      "script": "on:\n  Side2.sideLeft = Side1.sideLeft - 1"
+    },
+    {
+      "id": "rulemxp7u602_6_6bz9",
+      "name": "R4 Add Loop",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 600,
+      "maxApplications": {
+        "global": "loopMax"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "a",
+            "label": "Room",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Room1"
+          },
+          {
+            "id": "b",
+            "label": "Room",
+            "props": {},
+            "x": 220,
+            "y": 60,
+            "ref": "Room2"
+          }
+        ],
+        "edges": [],
+        "checks": "Room1.pos < Room2.pos\ndist(Room1, Room2) >= loopMinGap\ndegree(Room1) < maxDoors\ndegree(Room2) < maxDoors"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "Room",
+            "mapFrom": "a",
+            "props": {},
+            "x": 60,
+            "y": 60
+          },
+          {
+            "id": "r2",
+            "label": "Room",
+            "mapFrom": "b",
+            "props": {},
+            "x": 220,
+            "y": 60
+          }
+        ],
+        "edges": [
+          {
+            "id": "e",
+            "source": "r1",
+            "target": "r2",
+            "label": "",
+            "directed": false,
+            "mapFrom": null,
+            "props": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "a",
+          "rhsNodeId": "r1"
+        },
+        {
+          "lhsNodeId": "b",
+          "rhsNodeId": "r2"
+        }
+      ],
+      "embedding": [],
+      "description": "A warp door between two Rooms that are at least loopMinGap steps apart. This is the shortcut the player finds when backtracking.",
+      "group": "Loops"
+    },
+    {
+      "id": "rulemxp7u602_7_dd5r",
+      "name": "R4b Join Side Chain To Room",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 550,
+      "maxApplications": {
+        "global": "joinMax"
+      },
+      "lhs": {
+        "nodes": [
+          {
+            "id": "a",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          },
+          {
+            "id": "b",
+            "label": "Room",
+            "props": {},
+            "x": 220,
+            "y": 60,
+            "ref": "Room1"
+          }
+        ],
+        "edges": [],
+        "checks": "!Side1.joined\ndist(Side1, Room1) >= loopMinGap\ndegree(Room1) < maxDoors"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r1",
+            "label": "Side",
+            "mapFrom": "a",
+            "props": {},
+            "x": 60,
+            "y": 60
+          },
+          {
+            "id": "r2",
+            "label": "Room",
+            "mapFrom": "b",
+            "props": {},
+            "x": 220,
+            "y": 60
+          }
+        ],
+        "edges": [
+          {
+            "id": "e",
+            "source": "r1",
+            "target": "r2",
+            "label": "",
+            "directed": false,
+            "mapFrom": null,
+            "props": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "a",
+          "rhsNodeId": "r1"
+        },
+        {
+          "lhsNodeId": "b",
+          "rhsNodeId": "r2"
+        }
+      ],
+      "embedding": [],
+      "description": "The far end of a side chain gets a second door onto a main-path Room, so the chain is a route and not a dead end.",
+      "group": "Loops",
+      "script": "on:\n  Side1.joined = true"
+    },
+    {
+      "id": "rulemxp7u602_8_7uh",
+      "name": "R5 Side Room is Shop",
+      "enabled": true,
+      "weight": 3,
+      "probability": 1,
+      "priority": 500,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Shop",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Gives a Side room its purpose. The four R5 rules compete by weight.",
+      "group": "Side Rooms"
+    },
+    {
+      "id": "rulemxp7u602_9_du3r",
+      "name": "R5 Side Room is Rest",
+      "enabled": true,
+      "weight": 2,
+      "probability": 1,
+      "priority": 500,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Rest",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Gives a Side room its purpose. The four R5 rules compete by weight.",
+      "group": "Side Rooms"
+    },
+    {
+      "id": "rulemxp7u602_a_414l",
+      "name": "R5 Side Room is Reward",
+      "enabled": true,
+      "weight": 3,
+      "probability": 1,
+      "priority": 500,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Reward",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Gives a Side room its purpose. The four R5 rules compete by weight.",
+      "group": "Side Rooms"
+    },
+    {
+      "id": "rulemxp7u602_b_ahnm",
+      "name": "R5 Side Room is Secret",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 500,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "l",
+            "label": "Side",
+            "props": {},
+            "x": 60,
+            "y": 60,
+            "ref": "Side1"
+          }
+        ],
+        "edges": []
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "r",
+            "label": "Secret",
+            "mapFrom": "l",
+            "props": {},
+            "x": 60,
+            "y": 60
+          }
+        ],
+        "edges": []
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "l",
+          "rhsNodeId": "r"
+        }
+      ],
+      "embedding": [],
+      "description": "Gives a Side room its purpose. The four R5 rules compete by weight.",
+      "group": "Side Rooms"
+    }
+  ],
+  "config": {
+    "strategy": "priority",
+    "seed": 1,
+    "maxSteps": 200,
+    "maxNodes": 0,
+    "descendOnly": false
+  },
+  "start": {
+    "nodes": [
+      {
+        "id": "nmxp7u602_c_2xwc",
+        "label": "Start",
+        "props": {
+          "pos": 0
+        },
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "nmxp7u602_d_9oko",
+        "label": "Tip",
+        "props": {
+          "pos": 1
+        },
+        "x": 140,
+        "y": 0
+      }
+    ],
+    "edges": [
+      {
+        "id": "emxp7u602_e_hidu",
+        "source": "nmxp7u602_c_2xwc",
+        "target": "nmxp7u602_d_9oko",
+        "label": "",
+        "directed": false,
+        "props": {}
+      }
+    ]
+  },
+  "globals": [
+    {
+      "name": "roomMin",
+      "value": 12,
+      "writable": false
+    },
+    {
+      "name": "roomMax",
+      "value": 15,
+      "writable": false
+    },
+    {
+      "name": "sideMax",
+      "value": 8,
+      "writable": false
+    },
+    {
+      "name": "loopMax",
+      "value": 8,
+      "writable": false
+    },
+    {
+      "name": "loopMinGap",
+      "value": 3,
+      "writable": false
+    },
+    {
+      "name": "sideMaxLen",
+      "value": 3,
+      "writable": false
+    },
+    {
+      "name": "joinMax",
+      "value": 5,
+      "writable": false
+    },
+    {
+      "name": "maxDoors",
+      "value": 4,
+      "writable": false
+    },
+    {
+      "name": "pathLen",
+      "value": 0,
+      "writable": true
+    }
+  ],
+  "folders": ["Main Path", "Side Rooms", "Loops"]
+}

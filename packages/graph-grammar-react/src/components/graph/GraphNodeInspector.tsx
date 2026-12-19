@@ -3,6 +3,9 @@ import { X, Plus } from 'lucide-react'
 import type { GNode } from 'graph-grammar'
 import type { GraphRenderer } from '../../graphRenderer.ts'
 import { coerce } from '../../util.ts'
+import { useAppEvent } from '../../AppContext.tsx'
+import { labelColor } from '../../colors.ts'
+import { ColorPicker } from '../ColorPicker.tsx'
 
 interface Props {
   node: GNode
@@ -12,6 +15,7 @@ interface Props {
 
 /** Floating inspector for a selected host node (overlay on the canvas). */
 export function GraphNodeInspector({ node, renderer, onClose }: Props) {
+  const app = useAppEvent('settings')
   const [label, setLabel] = useState(node.label)
   const [, bump] = useState(0)
   const [newKey, setNewKey] = useState('')
@@ -32,30 +36,42 @@ export function GraphNodeInspector({ node, renderer, onClose }: Props) {
           }}
         />
       </label>
+      <div className="field inline ni-colour">
+        <span className="field-label">Colour</span>
+        <ColorPicker
+          className="ni-swatch"
+          value={labelColor(node.label, app.settings.labelColors)}
+          title={`Colour of every “${node.label}” node (HSV or hex)`}
+          onChange={(hex) => app.setSettings({ labelColors: { ...app.settings.labelColors, [node.label]: hex } })}
+        />
+        <code className="ni-hex">{labelColor(node.label, app.settings.labelColors)}</code>
+      </div>
       <div className="ni-props">
-        {Object.entries(node.props).map(([k, v]) => (
-          <div className="pred-row" key={k}>
-            <span className="prop-key">{k}</span>
-            <input
-              className="pred-val"
-              defaultValue={String(v ?? '')}
-              onChange={(e) => {
-                node.props[k] = coerce(e.target.value)
-                renderer.notifyPropsChanged()
-              }}
-            />
-            <button
-              className="icon-btn"
-              onClick={() => {
-                delete node.props[k]
-                renderer.notifyPropsChanged()
-                bump((x) => x + 1)
-              }}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ))}
+        {Object.entries(node.props)
+          .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+          .map(([k, v]) => (
+            <div className="pred-row" key={k}>
+              <span className="prop-key">{k}</span>
+              <input
+                className="pred-val"
+                defaultValue={String(v ?? '')}
+                onChange={(e) => {
+                  node.props[k] = coerce(e.target.value)
+                  renderer.notifyPropsChanged()
+                }}
+              />
+              <button
+                className="icon-btn"
+                onClick={() => {
+                  delete node.props[k]
+                  renderer.notifyPropsChanged()
+                  bump((x) => x + 1)
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
         <div className="pred-row">
           <input className="pred-key" placeholder="key" value={newKey} onChange={(e) => setNewKey(e.target.value)} />
           <input className="pred-val" placeholder="value" value={newVal} onChange={(e) => setNewVal(e.target.value)} />

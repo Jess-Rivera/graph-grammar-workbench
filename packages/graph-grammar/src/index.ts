@@ -22,6 +22,13 @@ export type {
   Graph,
   PredicateOp,
   PropPredicate,
+  GlobalRef,
+  ExprRef,
+  PathSpec,
+  Offset,
+  GlobalVar,
+  RelationOp,
+  PatternRelation,
   PatternNode,
   PatternEdge,
   PatternGraph,
@@ -29,6 +36,10 @@ export type {
   RhsEdge,
   RhsGraph,
   PropExpr,
+  PropRef,
+  PropBound,
+  PropSide,
+  GapRef,
   EmbeddingStrategy,
   EmbeddingRule,
   Rule,
@@ -45,9 +56,37 @@ export { Engine } from './engine.ts'
 export { plan, hasNodeLabeled } from './plan.ts'
 export type { PlanStep, PlanResult, PlanOptions } from './plan.ts'
 export { GraphIndex, makeNode, makeEdge, emptyGraph, cloneGraph, graphStats } from './graph.ts'
-export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches } from './match.ts'
+export { evalPredicate, findMatches, hasMatch, findOneMatch, countMatches, hostDist } from './match.ts'
+export type { DistOptions } from './match.ts'
+export {
+  parseExpr,
+  isParseError,
+  evalExprSrc,
+  exprNames,
+  exprProblems,
+  renameInExpr,
+  patternRefs,
+  refOf,
+  isValidRef,
+  truthy,
+  EXPR_FUNCTIONS,
+} from './expr.ts'
+export type { Ast, ParseError, ExprScope, ExprNames } from './expr.ts'
+export { codeLines, parseChecks, checkSources, parseScript, scriptNames } from './script.ts'
+export type { TextLine, LineError, CheckLine, Target, AssignOp, Stmt, Local, Script, ScriptNames } from './script.ts'
 export { applyRule } from './rewrite.ts'
 export type { RewriteContext, ApplyResult } from './rewrite.ts'
+export {
+  initGlobals,
+  cloneGlobals,
+  isGlobalRef,
+  isExprRef,
+  offsetGlobal,
+  isGapRef,
+  readGlobal,
+  resolveOffset,
+} from './globals.ts'
+export type { GlobalState } from './globals.ts'
 
 // --- builders DSL -----------------------------------------------------------
 export {
@@ -64,6 +103,7 @@ export {
   counter,
   copyProp,
   incProp,
+  globalValue,
 } from './builders.ts'
 export type { RuleSpec } from './builders.ts'
 
@@ -87,10 +127,18 @@ export {
   GraphSchema,
   PredicateOpSchema,
   PropPredicateSchema,
+  GlobalRefSchema,
+  GlobalVarSchema,
+  RelationOpSchema,
+  PatternRelationSchema,
   PatternNodeSchema,
   PatternEdgeSchema,
   PatternGraphSchema,
   PropExprSchema,
+  PropRefSchema,
+  PropBoundSchema,
+  PropSideSchema,
+  GapRefSchema,
   RhsNodeSchema,
   RhsEdgeSchema,
   RhsGraphSchema,

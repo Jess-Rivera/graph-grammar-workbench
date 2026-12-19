@@ -1,7 +1,12 @@
 import type { Rule } from 'graph-grammar'
-import { GripVertical, Copy, X, Lock } from 'lucide-react'
+import { GripVertical, Copy, X, Lock, AlertTriangle } from 'lucide-react'
+import { globalProblems } from '../../globalRefs.ts'
+import { findLeftovers } from '../../leftovers.ts'
+import { ruleExprProblems } from '../../ruleExprs.ts'
+import { ruleTextProblemLines } from '../../ruleText.ts'
 import { useApp } from '../../AppContext.tsx'
 import { labelColor } from '../../colors.ts'
+import { linkedWith, toRoman } from '../../links.ts'
 import { rule as makeRule } from 'graph-grammar'
 
 function Chip({ children }: { children: React.ReactNode }) {
@@ -24,6 +29,7 @@ export function RuleRow({
   count,
   cap,
   active,
+  open,
   blocked,
   dnd,
 }: {
@@ -31,11 +37,17 @@ export function RuleRow({
   count: number
   cap: number
   active: boolean
+  /** On the canvas, though not the active card. */
+  open?: boolean
   blocked?: boolean
   dnd?: RuleDnd
 }) {
   const app = useApp()
+  const last = app.lastStep?.ruleId === rule.id ? app.lastStep : null
   const badge = count >= cap ? `${cap}+` : String(count)
+  const problems = globalProblems(rule, app.grammar.globals)
+  const leftovers = findLeftovers(rule)
+  const exprIssues = [...ruleTextProblemLines(rule, app.globals), ...ruleExprProblems(rule, null)]
 
   const duplicate = () => {
     const copy = structuredClone(rule)
@@ -47,9 +59,20 @@ export function RuleRow({
   return (
     <div
       className={
-        'rule-row' + (active ? ' active' : '') + (dnd?.dragging ? ' dragging' : '') + (dnd?.over ? ' drag-over' : '')
+        'rule-row' +
+        (active ? ' active' : '') +
+        (open && !active ? ' open' : '') +
+        (last ? (last.done ? ' last-done' : last.applied ? ' last-fired' : ' last-skipped') : '') +
+        (dnd?.dragging ? ' dragging' : '') +
+        (dnd?.over ? ' drag-over' : '')
       }
-      onClick={() => app.selectRule(rule.id)}
+      onClick={(e) => {
+        // Ctrl+click adds the rule to the canvas (or takes it off again)
+        if (!(e.ctrlKey || e.metaKey)) return app.selectRule(rule.id)
+        if (app.openRules.some((r) => r.id === rule.id)) {
+          if (app.openRules.length > 1) app.closeRule(rule.id)
+        } else app.openRule(rule.id)
+      }}
       draggable={!!dnd}
       onDragStart={
         dnd
@@ -106,9 +129,33 @@ export function RuleRow({
         <div className="rule-main">
           <div className="rule-name-row">
             <span className="rule-swatch" style={{ background: rule.color || labelColor(rule.name) }} />
+            {last && (
+              <span
+                className="last-chip"
+                title={
+                  last.done
+                    ? 'This was the last rule to fire; no rule has a match now'
+                    : last.applied
+                      ? 'This rule fired on the last step'
+                      : 'Picked on the last step, but skipped by its probability'
+                }
+              >
+                {last.done ? '■ Rules Complete' : last.applied ? '▶ just fired' : '▶ skipped'}
+              </span>
+            )}
             <span className="rule-name" title={rule.description || rule.name}>
               {rule.name}
             </span>
+            {rule.link !== undefined && (
+              <span
+                className="link-chip"
+                title={`Linked (${toRoman(rule.link)}) with: ${linkedWith(app.grammar, rule)
+                  .map((r) => r.name)
+                  .join(', ')}`}
+              >
+                {toRoman(rule.link)}
+              </span>
+            )}
           </div>
           <div className="rule-meta">
             <span className="meta-chip" title="LHS → RHS (nodes/edges)">
@@ -117,6 +164,27 @@ export function RuleRow({
             {rule.probability < 1 && <Chip>p={rule.probability}</Chip>}
             {rule.weight !== 1 && <Chip>w={rule.weight}</Chip>}
             {rule.priority !== 0 && <Chip>pri {rule.priority}</Chip>}
+            {problems.length > 0 && (
+              <span className="meta-chip warn" title={problems.join('\n')}>
+                <AlertTriangle size={10} /> global
+              </span>
+            )}
+            {exprIssues.length > 0 && (
+              <span className="meta-chip warn" title={exprIssues.join('\n')}>
+                <AlertTriangle size={10} /> text
+              </span>
+            )}
+            {leftovers.length > 0 && (
+              <span
+                className="meta-chip leftover"
+                title={[
+                  'Leftovers the engine ignores (open the rule and click empty canvas to remove them):',
+                  ...leftovers.map((l) => l.text),
+                ].join('\n')}
+              >
+                {leftovers.length} leftover{leftovers.length > 1 ? 's' : ''}
+              </span>
+            )}
           </div>
         </div>
       </div>

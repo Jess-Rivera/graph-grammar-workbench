@@ -1,12 +1,20 @@
 import { RotateCcw } from 'lucide-react'
 import { useAppEvent } from '../../AppContext.tsx'
 import { graphStats } from 'graph-grammar'
+import { ColorPicker } from '../ColorPicker.tsx'
 import { labelColor } from '../../colors.ts'
 
-export function Stats() {
-  // Re-render on graph changes (label set / counts) and on settings changes (a
-  // per-label colour override was added or cleared).
-  const app = useAppEvent('graph', 'settings')
+/**
+ * Counts for the graph on screen: nodes, edges, steps and a chip per label.
+ * While a batch is loaded it shows inside the batch results instead (`inBatch`,
+ * with the batch table as `children`), so the rail copy hides itself.
+ */
+export function Stats({ inBatch = false, children }: { inBatch?: boolean; children?: React.ReactNode }) {
+  // Re-render on graph changes (label set / counts), on settings changes (a
+  // per-label colour override was added or cleared) and on batch changes.
+  const app = useAppEvent('graph', 'settings', 'batch')
+  const batchShown = app.batchActive && app.batchRuns[app.batchIndex] !== undefined
+  if (batchShown !== inBatch) return null
   const s = graphStats(app.engine.graph)
   const overrides = app.settings.labelColors
   const hidden = new Set(app.settings.hiddenNodes)
@@ -50,16 +58,12 @@ export function Stats() {
               {/* The swatch is a colour picker: click it to recolour every node
                   with this label, so same-coloured labels can be told apart. It's
                   a sibling of the toggle, so picking a colour never hides/shows. */}
-              <span className="legend-swatch" style={{ background: labelColor(label, overrides) }}>
-                <input
-                  type="color"
-                  className="legend-color"
-                  value={labelColor(label, overrides)}
-                  aria-label={`Colour for ${label}`}
-                  title={`Pick a colour for “${label}”`}
-                  onChange={(e) => setColor(label, e.target.value)}
-                />
-              </span>
+              <ColorPicker
+                className="legend-swatch"
+                value={labelColor(label, overrides)}
+                title={`Pick a colour for “${label}” (HSV or hex)`}
+                onChange={(hex) => setColor(label, hex)}
+              />
               {/* The chip body is a toggle: click to hide / show every node with
                   this label. */}
               <button
@@ -84,6 +88,7 @@ export function Stats() {
           )
         })}
       </div>
+      {children}
     </div>
   )
 }

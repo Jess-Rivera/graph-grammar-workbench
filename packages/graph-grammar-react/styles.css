@@ -589,6 +589,46 @@
 .gg-root .force-knobs input[type='range'] {
   width: 100%;
 }
+/* one label-pull row: label, angle dial, degrees, remove */
+.gg-root .pull-row {
+  display: grid;
+  grid-template-columns: 1fr auto 56px auto;
+  gap: 6px;
+  align-items: center;
+}
+.gg-root .pull-row .pull-deg {
+  width: 100%;
+  min-width: 0;
+  appearance: textfield; /* no spinner arrows (Firefox) */
+}
+.gg-root .pull-row .pull-deg::-webkit-inner-spin-button,
+.gg-root .pull-row .pull-deg::-webkit-outer-spin-button {
+  -webkit-appearance: none; /* no spinner arrows (Edge / Chrome) */
+  margin: 0;
+}
+/* the angle wheel (lighting-dial style) */
+.gg-root .angle-dial {
+  cursor: crosshair;
+  touch-action: none;
+  flex: none;
+}
+.gg-root .angle-dial:focus-visible {
+  outline: 1px solid var(--accent, var(--text));
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+.gg-root .angle-dial-ring {
+  fill: var(--bg-1);
+  stroke: var(--border);
+}
+.gg-root .angle-dial-needle {
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.gg-root .angle-dial-hub {
+  fill: var(--text);
+}
 
 /* stats */
 .gg-root .stats {
@@ -655,6 +695,8 @@
 /* an editable colour swatch: the dot hosts an invisible colour input on top, so
    clicking it opens the native picker for that label. */
 .gg-root .legend-swatch {
+  padding: 0;
+  border: 0;
   position: relative;
   width: 11px;
   height: 11px;
@@ -932,6 +974,7 @@
 }
 .gg-root .module-row:hover .drag-handle,
 .gg-root .rule-row:hover .drag-handle,
+.gg-root .globals-row:hover .drag-handle,
 .gg-root .collapsible-head:hover .drag-handle {
   color: var(--text-dim);
 }
@@ -1048,6 +1091,31 @@
 .gg-root .rule-row.active:hover .rule-controls {
   background: var(--bg-1);
   box-shadow: 0 0 0 4px var(--bg-1);
+}
+.gg-root .rule-row.last-fired {
+  box-shadow: inset 3px 0 0 var(--good);
+}
+.gg-root .rule-row.last-skipped {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.gg-root .last-chip {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: color-mix(in oklch, var(--good) 24%, var(--bg));
+  color: var(--good);
+}
+.gg-root .rule-row.last-skipped .last-chip {
+  background: color-mix(in oklch, var(--warn) 24%, var(--bg));
+  color: var(--warn);
+}
+.gg-root .rule-row.last-done {
+  box-shadow: inset 3px 0 0 var(--danger);
+}
+.gg-root .rule-row.last-done .last-chip {
+  background: color-mix(in oklch, var(--danger) 24%, var(--bg));
+  color: var(--danger);
 }
 .gg-root .match-badge {
   font-size: 11px;
@@ -1352,6 +1420,56 @@
   align-items: flex-end;
 }
 
+/* route readout, bottom-left: Start to Gym and the two selected nodes */
+.gg-root .graph-routes {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--bg-1) 86%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.gg-root .gr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .gr-swatch {
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+.gg-root .gr-swatch.gym {
+  background: #38bdf8;
+}
+.gg-root .gr-swatch.measure {
+  background: #f472b6;
+}
+.gg-root .gr-swatch.planar {
+  background: #4ade80;
+}
+.gg-root .gr-swatch.nonplanar {
+  background: #f87171;
+}
+.gg-root .gr-name {
+  color: var(--text-dim);
+}
+.gg-root .gr-val {
+  margin-left: auto;
+  padding-left: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* shorthand cheat-sheet, bottom-right */
 .gg-root .graph-shortcuts {
   position: absolute;
@@ -1471,8 +1589,8 @@
 .gg-root .rule-header {
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-1);
 }
@@ -1482,14 +1600,17 @@
   align-items: center;
 }
 .gg-root .rule-name-input {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
+  padding: 3px 7px;
   background: var(--bg-2);
 }
 .gg-root .rh-color {
-  width: 34px;
-  min-width: 34px;
-  height: 30px;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  width: 28px;
+  min-width: 28px;
+  height: 24px;
   padding: 2px;
   background: var(--bg-2);
   cursor: pointer;
@@ -1497,18 +1618,20 @@
 }
 .gg-root .rule-desc-input {
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
   resize: vertical;
-  min-height: 34px;
+  min-height: 24px;
+  padding: 3px 7px;
 }
 .gg-root .rule-group-input {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-dim);
   background: var(--bg-2);
 }
 .gg-root .rh-group {
-  gap: 8px;
+  gap: 6px;
+  margin: 0;
 }
 .gg-root .rh-group .field-label {
   flex: none;
@@ -1519,25 +1642,25 @@
 }
 .gg-root .rh-params {
   display: flex;
-  gap: 8px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 .gg-root .rh-param {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   flex: 1;
-  min-width: 64px;
+  min-width: 52px;
 }
-.gg-root .rh-param span {
-  font-size: 10px;
+.gg-root .rh-param > span {
+  font-size: 9px;
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 .gg-root .rh-param input {
-  padding: 4px 6px;
-  font-size: 12px;
+  padding: 2px 5px;
+  font-size: 11px;
 }
 .gg-root .editor-toolbar {
   display: flex;
@@ -1644,28 +1767,54 @@
 .gg-root .editor-inspector {
   position: absolute;
   top: 10px;
-  width: 290px;
+  width: 290px; /* overridden inline by the dragged size */
+  max-width: calc(100% - 20px);
   max-height: calc(100% - 20px);
   z-index: 4;
   background: color-mix(in srgb, var(--bg-1) 95%, transparent);
   border: 1px solid var(--border-2);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* the scrolling part, under the top bar */
+.gg-root .ei-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 12px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* moved by hand: left / top come inline */
+.gg-root .editor-inspector.placed {
+  right: auto;
+}
+/* the top bar: drag to move, double-click to re-dock, X to close */
+.gg-root .ei-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 12px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gg-root .ei-head:active {
+  cursor: grabbing;
+}
+.gg-root .ei-grip {
+  color: var(--text-faint);
 }
 .gg-root .editor-inspector.right {
   right: 10px;
 }
 .gg-root .editor-inspector.left {
   left: 10px;
-}
-.gg-root .ei-close {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
 }
 
 .gg-root .panel-frame {
@@ -1710,11 +1859,15 @@
 .gg-root .nac-del:hover .nac-del-x {
   fill: #fff;
 }
-.gg-root .ec-add-nac {
+.gg-root .ec-corner {
   position: absolute;
   left: 10px;
   top: 10px;
   z-index: 3;
+  display: flex;
+  gap: 6px;
+}
+.gg-root .ec-add-nac {
   background: color-mix(in srgb, var(--bg-1) 86%, transparent);
   backdrop-filter: blur(6px);
   border: 1px solid var(--border-2);
@@ -1889,7 +2042,6 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
-  max-width: 520px;
 }
 .gg-root .insp h4 {
   margin: 0;
@@ -1914,6 +2066,12 @@
   color: var(--text-faint);
   font-size: 12px;
   padding: 8px;
+}
+.gg-root .node-props {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  font-family: var(--mono, monospace);
 }
 .gg-root .pred-list {
   display: flex;
@@ -2016,4 +2174,843 @@
   .gg-root .rail.mid {
     width: 220px;
   }
+}
+
+/* resize grip in the inspector's bottom-right corner */
+.gg-root .ei-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  z-index: 3;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--border-2) 50%,
+    var(--border-2) 60%,
+    transparent 60%,
+    transparent 70%,
+    var(--border-2) 70%,
+    var(--border-2) 80%,
+    transparent 80%
+  );
+  border-bottom-right-radius: var(--radius);
+}
+.gg-root .ei-resize:hover {
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--accent) 50%,
+    var(--accent) 60%,
+    transparent 60%,
+    transparent 70%,
+    var(--accent) 70%,
+    var(--accent) 80%,
+    transparent 80%
+  );
+}
+
+/* short node id under each rule-editor node (matches the inspector dropdowns) */
+.gg-root .node-id {
+  fill: var(--text-faint);
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  pointer-events: none;
+}
+.gg-root .node-id.hl {
+  fill: #f59f00;
+  font-weight: 700;
+}
+
+/* the node an inspector control points at */
+.gg-root .node-highlight {
+  fill: rgba(245, 159, 0, 0.18);
+  stroke: #f59f00;
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+/* node dropdown that highlights canvas nodes while browsing */
+.gg-root .node-picker {
+  text-align: left;
+  white-space: nowrap;
+}
+.gg-root .node-picker-caret {
+  opacity: 0.6;
+  margin-left: 4px;
+}
+.gg-root .node-picker-list {
+  z-index: 160; /* above floating panels (150), below the context menu (200) */
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.gg-root .node-picker-option {
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gg-root .node-picker-option.active {
+  background: rgba(245, 159, 0, 0.25);
+}
+.gg-root .node-picker-option.selected {
+  font-weight: 700;
+}
+
+/* batch-run summary under the run stats: avg / min / max per total and label */
+.gg-root .batch-summary {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.gg-root .batch-summary-title {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+.gg-root .batch-summary table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+.gg-root .batch-summary th {
+  font-weight: 500;
+  color: var(--text-faint);
+  text-align: right;
+  padding: 1px 6px;
+}
+.gg-root .batch-summary td {
+  text-align: right;
+  padding: 1px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.gg-root .batch-summary td:first-child {
+  text-align: left;
+  color: var(--text-dim);
+}
+.gg-root .batch-summary tr.first-label td {
+  border-top: 1px solid var(--border);
+}
+
+/* link mapping: port dot at a link's midpoint, and the kept-link line */
+.gg-root .edge-port {
+  opacity: 0.75;
+}
+.gg-root .map-line.edge-map {
+  stroke-dasharray: 2 4;
+}
+.gg-root .map-line.edge-map.bad {
+  stroke: #fa5252;
+}
+
+/* Globals panel: name, start value, writable box, current run value, delete */
+.gg-root .globals-head,
+.gg-root .globals-row {
+  display: grid;
+  grid-template-columns: auto minmax(70px, 1.2fr) minmax(50px, 1fr) auto minmax(32px, auto) auto;
+  gap: 5px;
+  align-items: center;
+}
+/* the globals grip sits in a dense grid, so keep it visible without hover */
+.gg-root .globals-row .drag-handle {
+  color: var(--text-dim);
+}
+.gg-root .globals-row.dragging {
+  opacity: 0.4;
+}
+.gg-root .globals-row.drop-before {
+  box-shadow: 0 -2px 0 -1px var(--accent);
+}
+.gg-root .globals-row.drop-after {
+  box-shadow: 0 2px 0 -1px var(--accent);
+}
+.gg-root .globals-head {
+  font-size: 10px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.gg-root .globals-row .pred-key,
+.gg-root .globals-row .pred-val {
+  width: 100%;
+  min-width: 0;
+}
+.gg-root .globals-now {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+}
+.gg-root .globals-now.moved {
+  color: var(--accent);
+}
+
+/* a rule that reads or writes a missing or protected global */
+.gg-root .meta-chip.warn {
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+  background: color-mix(in oklch, var(--warn) 22%, var(--bg));
+}
+
+/* a path link: two pattern nodes joined by any number of nodes (check only) */
+.gg-root .edge-line.path-link {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+/* expressions typed in a value box (=...) or an expression box */
+.gg-root .expr-input {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+}
+.gg-root .expr-bad {
+  outline: 1px solid var(--warn);
+}
+.gg-root .expr-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.gg-root .expr-problem {
+  font-size: 10px;
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+}
+
+/* a rule carrying parts the engine ignores (leftovers.ts) */
+.gg-root .meta-chip.leftover {
+  color: var(--text-dim);
+  border: 1px dashed var(--text-dim);
+  background: transparent;
+}
+.gg-root .pred-row .leftover-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* value box that takes a fixed value or a grammar global (shown as a tag) */
+.gg-root .value-combo {
+  display: inline-flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+.gg-root .value-combo .pred-val {
+  flex: 1;
+  min-width: 50px;
+}
+.gg-root .value-combo .bound-add {
+  width: 52px;
+}
+/* the + offset after a global or prop: a number or another global */
+.gg-root .offset-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.gg-root .offset-plus {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.gg-root .offset-input .value-combo {
+  flex: none;
+}
+.gg-root .offset-input .value-combo .pred-val {
+  flex: none;
+  width: 64px;
+}
+.gg-root .global-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--accent);
+  background: color-mix(in oklch, var(--accent) 16%, var(--bg));
+  border: 1px solid color-mix(in oklch, var(--accent) 40%, var(--bg));
+}
+.gg-root .global-tag select {
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 1px 2px;
+}
+.gg-root .global-tag.missing {
+  color: color-mix(in oklch, var(--warn) 70%, #fff);
+  background: color-mix(in oklch, var(--warn) 22%, var(--bg));
+  border-color: color-mix(in oklch, var(--warn) 45%, var(--bg));
+}
+
+/* Set-property row: key, the expression as text, Edit, remove */
+.gg-root .expr-row .expr-summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.gg-root .expr-row .expr-summary:hover {
+  color: var(--text);
+}
+
+/* floating panel: draggable by its head, above the editor (below menus) */
+.gg-root .float-panel {
+  position: fixed;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  /* drag the bottom-right corner to resize */
+  resize: both;
+  overflow: hidden;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.gg-root .float-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.gg-root .float-panel-head:active {
+  cursor: grabbing;
+}
+.gg-root .float-panel-title {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--accent);
+}
+.gg-root .float-panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+/* the expression editor inside it: one line per part, a part's fields indented */
+.gg-root .xe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gg-root .xe-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .xe-line.xe-child {
+  padding-left: 16px;
+  border-left: 1px solid var(--border-2);
+  margin-left: 6px;
+}
+.gg-root .xe-label {
+  flex: none;
+  width: 44px;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+}
+.gg-root .xe-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.gg-root .xe-fields > * {
+  min-width: 0;
+}
+.gg-root .xe-fields .pred-val,
+.gg-root .xe-fields .value-combo {
+  flex: 1;
+  min-width: 0;
+}
+/* a node dropdown takes more room than the key box beside it, and cuts long labels */
+.gg-root .xe-fields .node-picker {
+  flex: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gg-root .xe-fields select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.gg-root .xe-fields .global-tag {
+  min-width: 0;
+  overflow: hidden;
+}
+.gg-root .xe-fields .global-tag select {
+  min-width: 0;
+  flex: 1;
+}
+.gg-root .xe-preview {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+/* the text box under each canvas panel (RuleTextBox / CodeBox), inside a foreignObject */
+.gg-root .rule-text-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  cursor: auto;
+}
+.gg-root .rt-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.gg-root .rt-sub {
+  font-weight: 400;
+  color: var(--text-dim);
+  margin-left: 6px;
+}
+.gg-root .rt-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.gg-root .rt-name.gone {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+.gg-root .rt-note {
+  opacity: 0.65;
+}
+.gg-root .code-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gg-root .code-wrap {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+.gg-root .code-gutter {
+  flex: none;
+  width: 30px;
+  padding: 6px 0;
+  overflow: hidden;
+  text-align: right;
+  color: var(--text-dim);
+  opacity: 0.6;
+  user-select: none;
+  border-right: 1px solid var(--border);
+}
+.gg-root .code-ln {
+  padding-right: 6px;
+  height: 18px;
+}
+.gg-root .code-ln.bad {
+  color: color-mix(in oklch, var(--warn) 80%, #fff);
+  opacity: 1;
+  background: color-mix(in oklch, var(--warn) 18%, transparent);
+}
+.gg-root .code-area {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  white-space: pre;
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: text;
+}
+.gg-root .code-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 180px;
+  max-width: 420px;
+  padding: 3px 0;
+  border: 1px solid var(--border-2);
+  border-radius: 6px;
+  background: var(--bg-2);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+}
+.gg-root .code-item {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 2px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gg-root .code-item.sel {
+  background: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.gg-root .code-item-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.gg-root .code-problems {
+  font-size: 11px;
+  color: color-mix(in oklch, var(--warn) 75%, #fff);
+}
+/* a canvas panel's title row: drag it to move the panel and its text box */
+.gg-root .panel-handle {
+  cursor: move;
+}
+.gg-root .panel-handle-hit {
+  fill: transparent;
+}
+.gg-root .panel-grip {
+  fill: var(--text-dim);
+  font-size: 14px;
+  opacity: 0.6;
+  user-select: none;
+}
+.gg-root .panel-handle:hover .panel-grip {
+  opacity: 1;
+}
+
+/* HSV colour picker (ColorPicker.tsx): a popover with a saturation / brightness
+   square, a hue bar and a hex box. */
+.gg-root .color-pop {
+  position: fixed;
+  z-index: 1000;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.gg-root .cp-sv {
+  position: relative;
+  height: 120px;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.gg-root .cp-sv::before,
+.gg-root .cp-sv::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.gg-root .cp-sv::before {
+  background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0));
+}
+.gg-root .cp-sv::after {
+  background: linear-gradient(to top, #000, rgba(0, 0, 0, 0));
+}
+.gg-root .cp-hue {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+.gg-root .cp-thumb {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.gg-root .cp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .cp-chip {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.gg-root .cp-hex {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, monospace;
+  text-transform: lowercase;
+}
+
+/* colour row in the node inspector */
+.gg-root .ni-colour {
+  align-items: center;
+  gap: 8px;
+}
+.gg-root .ni-swatch {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border-2);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.gg-root .ni-hex {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* sub-folders in the rule list */
+.gg-root .folder-kids {
+  margin-left: 10px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+
+/* rule-list folders: inline rename, per-folder buttons, the "Ungrouped" drop area */
+.gg-root .folder-name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  font: inherit;
+}
+.gg-root .folder-act {
+  padding: 1px;
+  opacity: 0.45;
+}
+.gg-root .folder-act:hover {
+  opacity: 1;
+}
+.gg-root .folder-empty {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.gg-root .loose-rules {
+  min-height: 12px;
+  border-radius: 6px;
+}
+.gg-root .loose-rules.drag-over {
+  outline: 1px dashed var(--accent);
+}
+.gg-root .loose-head {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* snap-to-grid toggle in the rule editor toolbar */
+.gg-root .snap-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* linked rules: the roman numeral in the rule list and the Linked menu on the title bar */
+.gg-root .link-chip {
+  flex: none;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--text);
+  background: var(--bg-3);
+  border: 1px solid var(--border-2);
+}
+.gg-root .link-menu {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.gg-root .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.gg-root .link-btn.on {
+  border-color: var(--accent);
+}
+.gg-root .link-pop {
+  position: fixed;
+  z-index: 100;
+  width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.gg-root .link-head {
+  padding: 4px 4px 0;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.gg-root .link-filter {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.gg-root .link-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.gg-root .link-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text);
+}
+.gg-root .link-item:hover {
+  background: var(--bg-3);
+}
+.gg-root .link-leave {
+  margin-top: 2px;
+  color: var(--text-dim);
+}
+
+/* ------------------------------------------------- rules as objects on one canvas */
+.gg-root .sheet-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 6px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: none;
+}
+.gg-root .sheet-bar .rh-top {
+  flex: 1;
+}
+.gg-root .sheet-bar .rule-name-input {
+  flex: 1;
+  min-width: 0;
+}
+.gg-root .card-grip {
+  display: flex;
+  cursor: grab;
+  touch-action: none;
+}
+.gg-root .card-grip:active {
+  cursor: grabbing;
+}
+.gg-root .rule-sheet.active .sheet-bar {
+  border-color: var(--accent);
+}
+.gg-root .sheet-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: auto;
+}
+.gg-root .card-grip {
+  color: var(--text-faint);
+}
+.gg-root .card-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.gg-root .sheet-header .rule-header {
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.gg-root .sheet-header {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  cursor: auto;
+}
+.gg-root .sheet-body:focus {
+  outline: none;
+}
+.gg-root .rule-row.open {
+  box-shadow: inset 3px 0 0 var(--border-2);
+}
+
+/* the dashed frame that shows rules are linked on the canvas */
+.gg-root .link-frame rect {
+  fill: color-mix(in srgb, currentColor 6%, transparent);
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 10 7;
+}
+.gg-root .link-frame text {
+  fill: currentColor;
+  font-size: 13px;
+  font-weight: 600;
 }

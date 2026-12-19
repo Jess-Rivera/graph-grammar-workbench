@@ -3,6 +3,8 @@ import { Dices, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useAppEvent } from '../../AppContext.tsx'
 import { CollapsibleGroup } from '../Collapsible.tsx'
 import { flash } from '../../toast.ts'
+import type { BatchRunSummary } from '../../state.ts'
+import { Stats } from './Stats.tsx'
 
 /**
  * Batch ("seed sweep") runs: run the active grammar to completion once per
@@ -80,6 +82,9 @@ export function BatchRun() {
 
           {app.batchActive && cur && (
             <div className="batch-results">
+              <Stats inBatch>
+                <BatchSummary runs={runs} />
+              </Stats>
               <div className="batch-nav">
                 <button className="icon-btn" title="Previous run" onClick={() => app.prevBatchRun()}>
                   <ChevronLeft size={16} />
@@ -114,5 +119,45 @@ export function BatchRun() {
         </div>
       </CollapsibleGroup>
     </section>
+  )
+}
+
+/** Average, min and max across every loaded batch run: totals, then each node label. */
+function BatchSummary({ runs }: { runs: BatchRunSummary[] }) {
+  if (runs.length === 0) return null
+  const labels = [...new Set(runs.flatMap((r) => Object.keys(r.labelCounts)))].sort((a, b) => a.localeCompare(b))
+  const rows: Array<[string, number[]]> = [
+    ['nodes', runs.map((r) => r.nodes)],
+    ['edges', runs.map((r) => r.edges)],
+    ['steps', runs.map((r) => r.steps)],
+    // a label missing from a run counts as 0 in that run
+    ...labels.map((l): [string, number[]] => [l, runs.map((r) => r.labelCounts[l] ?? 0)]),
+  ]
+  return (
+    <div className="batch-summary">
+      <div className="batch-summary-title">
+        Batch of {runs.length} run{runs.length === 1 ? '' : 's'}
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th />
+            <th>avg</th>
+            <th>min</th>
+            <th>max</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, values], i) => (
+            <tr key={name} className={i === 3 ? 'first-label' : undefined}>
+              <td>{name}</td>
+              <td>{(values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)}</td>
+              <td>{Math.min(...values)}</td>
+              <td>{Math.max(...values)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import type { Rule } from 'graph-grammar'
+import { isExprRef, isGlobalRef } from 'graph-grammar'
 import { useApp } from '../../AppContext.tsx'
 import { ComboBox } from '../ComboBox.tsx'
+import { ColorPicker } from '../ColorPicker.tsx'
+import { LinkMenu } from './LinkMenu.tsx'
+import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
+import { ExprReachContext } from './exprCheck.ts'
+
+/** Max apps is read before any match, so only globals are in reach. */
+const NO_NODES = { refs: [], allowThis: false }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -13,46 +21,53 @@ function existingGroups(rules: Rule[]): string[] {
 }
 
 /**
- * Editable header for the active rule: name, colour, description, and the
- * run parameters (weight / probability / priority / max applications). Inputs
- * are uncontrolled (keyed by rule id at the call site) so editing the name
- * doesn't re-render the SVG on every keystroke; `touchRules()` propagates to
- * the rule list and match preview.
+ * The name, colour and Linked button: the rule's title on the canvas. Inputs are
+ * uncontrolled (keyed by rule id at the call site) so editing the name doesn't
+ * re-render the SVG on every keystroke; `touchRules()` propagates to the rule
+ * list and match preview.
  */
-export function RuleHeader({ rule }: { rule: Rule }) {
+export function RuleTitle({ rule }: { rule: Rule }) {
   const app = useApp()
   const touch = () => app.touchRules()
-  // Local mirror so the dropdown updates immediately (touchRules doesn't
-  // re-render this header). Keyed by rule id at the call site, so it resets
-  // when a different rule is opened.
-  const [group, setGroup] = useState(rule.group ?? '')
+  const [color, setColor] = useState(rule.color ?? '#7b5dcd')
+  return (
+    <div className="rh-top">
+      <input
+        className="rule-name-input"
+        defaultValue={rule.name}
+        placeholder="Rule name"
+        onChange={(e) => {
+          rule.name = e.target.value
+          touch()
+        }}
+      />
+      <ColorPicker
+        className="rh-color"
+        value={color}
+        title="Rule colour"
+        onChange={(hex) => {
+          rule.color = hex
+          setColor(hex)
+          touch()
+        }}
+      />
+      <LinkMenu rule={rule} />
+    </div>
+  )
+}
 
+/** The box under the title: description, group and the run parameters. */
+export function RuleParams({ rule }: { rule: Rule }) {
+  const app = useApp()
+  const touch = () => app.touchRules()
+  const [group, setGroup] = useState(rule.group ?? '')
+  // the cap can switch between a number box and a global tag
+  const [maxApps, setMaxApps] = useState(rule.maxApplications)
   return (
     <div className="rule-header">
-      <div className="rh-top">
-        <input
-          className="rule-name-input"
-          defaultValue={rule.name}
-          placeholder="Rule name"
-          onChange={(e) => {
-            rule.name = e.target.value
-            touch()
-          }}
-        />
-        <input
-          type="color"
-          className="rh-color"
-          defaultValue={rule.color ?? '#7b5dcd'}
-          title="Rule colour"
-          onChange={(e) => {
-            rule.color = e.target.value
-            touch()
-          }}
-        />
-      </div>
       <textarea
         className="rule-desc-input"
-        rows={2}
+        rows={1}
         defaultValue={rule.description ?? ''}
         placeholder="Description , what does this rule do?"
         onChange={(e) => {
@@ -68,7 +83,7 @@ export function RuleHeader({ rule }: { rule: Rule }) {
           allowEmpty
           emptyLabel="(no group)"
           createLabel="Create new group…"
-          placeholder="New group name…"
+          placeholder="New group (Branches/Grow for a sub-folder)…"
           onChange={(v) => {
             setGroup(v)
             rule.group = v || undefined
@@ -117,18 +132,25 @@ export function RuleHeader({ rule }: { rule: Rule }) {
             }}
           />
         </label>
-        <label className="rh-param">
+        <label
+          className="rh-param"
+          title="Cap on firings per run: a number, a ◆ global or an = expression over globals (0 = unlimited)"
+        >
           <span>max apps</span>
-          <input
-            type="number"
-            min={0}
-            defaultValue={rule.maxApplications}
-            title="Cap on firings per run (0 = unlimited)"
-            onChange={(e) => {
-              rule.maxApplications = Number(e.target.value) || 0
-              touch()
-            }}
-          />
+          <ExprReachContext.Provider value={NO_NODES}>
+            <ValueOrGlobalInput
+              numeric
+              offset={false}
+              placeholder="0"
+              value={fromOffset(maxApps)}
+              onChange={(v) => {
+                const next = isGlobalRef(v) || isExprRef(v) ? toOffset(v)! : Math.max(0, Number(v) || 0)
+                rule.maxApplications = next
+                setMaxApps(next)
+                touch()
+              }}
+            />
+          </ExprReachContext.Provider>
         </label>
       </div>
     </div>

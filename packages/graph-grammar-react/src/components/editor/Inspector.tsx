@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, Plus, ArrowRight, ArrowLeftRight, Minus } from 'lucide-react'
+import { X, Plus, ArrowRight, ArrowLeftRight, Minus, Pencil } from 'lucide-react'
 import type {
   Rule,
   PatternNode,
@@ -11,14 +11,36 @@ import type {
   EmbeddingRule,
   EmbeddingStrategy,
 } from 'graph-grammar'
+import { isExprRef, isGlobalRef, isValidRef, patternRefs } from 'graph-grammar'
+import type { PatternGraph } from 'graph-grammar'
 
 /** Anything carrying a `setProps` map , an RHS node or an RHS edge. The
  *  property editor below works against this shape, so it serves both. */
 type PropTarget = { setProps?: Record<string, PropExpr> }
-import { coerce } from '../../util.ts'
-import { useApp } from '../../AppContext.tsx'
+import { useAppEvent } from '../../AppContext.tsx'
+import { ColorPicker } from '../ColorPicker.tsx'
+import { labelColor } from '../../colors.ts'
 import { ComboBox } from '../ComboBox.tsx'
-import { defaultExpr, hostLabels, isPattern, panelLabel, nodesOf, edgesOf, type PanelId, type Sel } from './model.ts'
+import { NodePicker } from './NodePicker.tsx'
+import { ValueOrGlobalInput, fromOffset, toOffset } from './ValueOrGlobalInput.tsx'
+import { ExprFields } from './ExprEditor.tsx'
+import { FloatingPanel } from './FloatingPanel.tsx'
+import { exprText } from './exprText.ts'
+import { findLeftovers, removeLeftovers } from '../../leftovers.ts'
+import { propsForLabel } from '../../nodeProps.ts'
+import { ensureNames, renameRefInTexts, ruleNames } from '../../ruleText.ts'
+import { ExprReachContext, type ExprReach } from './exprCheck.ts'
+import {
+  hostLabels,
+  isPattern,
+  isNac,
+  nacIndex,
+  panelLabel,
+  nodesOf,
+  edgesOf,
+  type PanelId,
+  type Sel,
+} from './model.ts'
 
 interface Props {
   rule: Rule
@@ -28,15 +50,91 @@ interface Props {
 }
 
 const OPS: PredicateOp[] = ['exists', 'absent', 'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'regex', 'in']
-const EXPR_KINDS: PropExpr['kind'][] = ['literal', 'copy', 'increment', 'randInt', 'randFloat', 'counter']
 
-export function Inspector({ rule, sel, commit, onDelete }: Props) {
-  if (!sel) return <div className="insp-empty">Select a node, edge, or mapping line to edit its details.</div>
+/** The pattern a panel's expressions read: its own for a NAC, else the LHS. */
+function patternFor(rule: Rule, panel: PanelId): PatternGraph {
+  return isNac(panel) ? rule.nac![nacIndex(panel)] : rule.lhs
+}
+
+/** Which node names an expression typed for this selection may use. */
+function reachFor(rule: Rule, sel: Sel): ExprReach {
+  if (!sel || sel.kind === 'map') return { refs: [...patternRefs(rule.lhs).keys()], allowThis: false }
+  const refs = [...patternRefs(patternFor(rule, sel.panel)).keys()]
+  if (sel.kind === 'edge') return { refs, allowThis: isPattern(sel.panel) }
+  if (isPattern(sel.panel)) return { refs, allowThis: true }
+  const rn = rule.rhs.nodes.find((n) => n.id === sel.id)
+  return { refs, allowThis: !!rn?.mapFrom }
+}
+
+/** Path bounds and other plain offsets read globals only. */
+const GLOBALS_ONLY: ExprReach = { refs: [], allowThis: false }
+
+export function Inspector(props: Props) {
+  return (
+    <ExprReachContext.Provider value={reachFor(props.rule, props.sel)}>
+      <InspectorBody {...props} />
+    </ExprReachContext.Provider>
+  )
+}
+
+function InspectorBody({ rule, sel, commit, onDelete }: Props) {
+  if (!sel)
+    return (
+      <div className="insp">
+        <div className="insp-empty">Select a node, edge, or mapping line to edit its details.</div>
+        <LeftoversEditor rule={rule} commit={commit} />
+      </div>
+    )
   if (sel.kind === 'node')
     return <NodeInspector key={sel.id} rule={rule} panel={sel.panel} id={sel.id} commit={commit} onDelete={onDelete} />
   if (sel.kind === 'edge')
     return <EdgeInspector key={sel.id} rule={rule} panel={sel.panel} id={sel.id} commit={commit} onDelete={onDelete} />
   return <MapInspector key={sel.rhsNodeId} rule={rule} rhsNodeId={sel.rhsNodeId} onDelete={onDelete} />
+}
+
+/**
+ * Parts of the rule the engine never reads (see leftovers.ts), each with a
+ * remove button. Hidden when there are none.
+ */
+function LeftoversEditor({ rule, commit }: { rule: Rule; commit: () => void }) {
+  const found = findLeftovers(rule)
+  if (found.length === 0) return null
+  return (
+    <>
+      <h5>Leftovers (ignored by the engine)</h5>
+      <div className="insp-note">
+        Usually copied over with a duplicated rule. Removing them changes nothing in a run.
+      </div>
+      <div className="pred-list">
+        {found.map((l) => (
+          <div className="pred-row" key={l.key}>
+            <span className="leftover-text">{l.text}</span>
+            <button
+              className="icon-btn"
+              title="Remove"
+              onClick={() => {
+                l.remove(rule)
+                commit()
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+        {found.length > 1 && (
+          <button
+            className="small"
+            onClick={() => {
+              removeLeftovers(rule)
+              commit()
+            }}
+          >
+            Remove all {found.length}
+          </button>
+        )}
+      </div>
+    </>
+  )
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -61,7 +159,7 @@ function NodeInspector({
   commit: () => void
   onDelete: () => void
 }) {
-  const app = useApp()
+  const app = useAppEvent('settings')
   const node = nodesOf(rule, panel).find((n) => n.id === id)
   if (!node) return null
   // Offer labels drawn from the example graph (and "*" for a pattern wildcard) so
@@ -82,8 +180,24 @@ function NodeInspector({
           }}
         />
       </Field>
+      {node.label && node.label !== '*' && (
+        <div className="field inline ni-colour">
+          <span className="field-label">Colour</span>
+          <ColorPicker
+            className="ni-swatch"
+            value={labelColor(node.label, app.settings.labelColors)}
+            title={`Colour of every “${node.label}” node (HSV or hex)`}
+            onChange={(hex) => {
+              app.setSettings({ labelColors: { ...app.settings.labelColors, [node.label]: hex } })
+              commit() // redraw the rule canvas with the new colour
+            }}
+          />
+          <code className="ni-hex">{labelColor(node.label, app.settings.labelColors)}</code>
+        </div>
+      )}
       {isPattern(panel) ? (
         <>
+          <NameField rule={rule} node={node as PatternNode} commit={commit} />
           <LhsExtras pn={node as PatternNode} commit={commit} />
           {/* Embedding (what happens to a deleted node's edges) only applies to
                 the LHS , NAC nodes are never deleted/mapped, they only forbid. */}
@@ -97,7 +211,29 @@ function NodeInspector({
       <button className="danger small" onClick={onDelete}>
         Delete node
       </button>
+      <NodeProps label={node.label} />
     </div>
+  )
+}
+
+/** Names of the properties used on nodes with this label in any rule (no values). */
+function NodeProps({ label }: { label: string }) {
+  const app = useAppEvent('rules', 'graph')
+  if (!label) return null
+  const keys = propsForLabel(app.grammar, label)
+  return (
+    <>
+      <h5>Properties across all rules</h5>
+      {keys.length === 0 ? (
+        <div className="insp-note">None yet.</div>
+      ) : (
+        <ul className="node-props">
+          {keys.map((k) => (
+            <li key={k}>{k}</li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -114,19 +250,13 @@ function LhsExtras({ pn, commit }: { pn: PatternNode; commit: () => void }) {
           }}
         />
       </Field>
-      <Field label="Exact degree (context)">
-        <input
-          type="number"
-          value={pn.exactDegree ?? ''}
-          placeholder="any"
-          onChange={(e) => {
-            pn.exactDegree = e.target.value === '' ? null : Number(e.target.value)
-            commit()
-          }}
-        />
-      </Field>
-      <h5>Property predicates</h5>
-      <PredicateEditor pn={pn} commit={commit} />
+      {/* a node still carrying old predicates (from an import) shows them until they move */}
+      {!!pn.predicates?.length && (
+        <>
+          <h5>Property predicates</h5>
+          <PredicateEditor pn={pn} commit={commit} />
+        </>
+      )}
     </>
   )
 }
@@ -161,10 +291,6 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
   return (
     <>
       <h5>On delete , its edges</h5>
-      <div className="insp-note">
-        This LHS node is deleted (no mapping). Choose what happens to its edges to the rest of the graph when the rule
-        fires.
-      </div>
       <Field label="Strategy">
         <select
           value={strategy}
@@ -185,20 +311,18 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
       </Field>
       {strategy === 'redirectTo' && (
         <Field label="Redirect target (RHS node)">
-          <select
-            value={er?.targetRhsNodeId ?? ''}
-            onChange={(e) => {
-              ensure().targetRhsNodeId = e.target.value || null
+          <NodePicker
+            value={er?.targetRhsNodeId}
+            placeholder=", pick a node ,"
+            options={rule.rhs.nodes.map((n) => ({
+              id: n.id,
+              label: `${n.label || '?'} · ${n.id.slice(-4)} ${n.mapFrom ? '(kept)' : '(new)'}`,
+            }))}
+            onChange={(id) => {
+              ensure().targetRhsNodeId = id
               commit()
             }}
-          >
-            <option value="">, pick a node ,</option>
-            {rule.rhs.nodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.label || '?'} {n.mapFrom ? '(kept)' : '(new)'}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
       )}
       {strategy === 'redirectToAll' && newRhsNodes.length === 0 && (
@@ -232,7 +356,9 @@ function EmbeddingEditor({ rule, lhsNodeId, commit }: { rule: Rule; lhsNodeId: s
   )
 }
 
-function PredicateEditor({ pn, commit }: { pn: PatternNode; commit: () => void }) {
+/** Edits the predicate list of a pattern node OR a pattern edge (both carry
+ *  the same `predicates` array, and the engine checks both when matching). */
+function PredicateEditor({ pn, commit }: { pn: Pick<PatternNode, 'predicates'>; commit: () => void }) {
   pn.predicates = pn.predicates ?? []
   return (
     <div className="pred-list">
@@ -260,13 +386,11 @@ function PredicateEditor({ pn, commit }: { pn: PatternNode; commit: () => void }
               </option>
             ))}
           </select>
-          <input
-            className="pred-val"
-            value={pred.value == null ? '' : String(pred.value)}
-            placeholder="value"
+          <ValueOrGlobalInput
+            value={pred.value}
             disabled={pred.op === 'exists' || pred.op === 'absent'}
-            onChange={(e) => {
-              pred.value = coerce(e.target.value)
+            onChange={(v) => {
+              pred.value = v
               commit()
             }}
           />
@@ -297,14 +421,60 @@ function PredicateEditor({ pn, commit }: { pn: PatternNode; commit: () => void }
 function RhsExtras({ rule, rn, commit }: { rule: Rule; rn: RhsNode; commit: () => void }) {
   return (
     <>
-      <div className="insp-note">
-        {rn.mapFrom
-          ? 'Preserves LHS node , relabels/keeps it. (drag the ↦ line to remap)'
-          : 'New node , created by this rule.'}
-      </div>
-      <h5>Set properties (on apply)</h5>
-      <SetPropsEditor rule={rule} target={rn} commit={commit} />
+      {!rn.mapFrom && <NameField rule={rule} node={rn} commit={commit} />}
+      {!!rn.setProps && Object.keys(rn.setProps).length > 0 && (
+        <>
+          <h5>Set properties (on apply)</h5>
+          <SetPropsEditor rule={rule} target={rn} commit={commit} />
+        </>
+      )}
     </>
+  )
+}
+
+/**
+ * The name the text boxes use for this node. The editor gives one (label +
+ * number); type another to replace it everywhere in the text, or clear the
+ * box to get an automatic one back.
+ */
+function NameField({ rule, node, commit }: { rule: Rule; node: PatternNode | RhsNode; commit: () => void }) {
+  const [draft, setDraft] = useState(node.ref ?? '')
+  const others = ruleNames(rule)
+    .map((n) => n.name)
+    .filter((n) => n !== node.ref)
+  const bad = draft !== '' && !isValidRef(draft)
+  const taken = draft !== '' && others.includes(draft)
+  return (
+    <Field label={node.refAuto ? 'Name in the text (automatic)' : 'Name in the text'}>
+      <input
+        className={bad || taken ? 'expr-bad' : undefined}
+        value={draft}
+        placeholder="automatic"
+        title={
+          bad
+            ? 'One word: letters, digits and _, not starting with a digit'
+            : taken
+              ? 'Another node already uses this name'
+              : 'Renaming updates the text boxes'
+        }
+        onChange={(e) => {
+          const next = e.target.value.trim()
+          setDraft(next)
+          if (next !== '' && (!isValidRef(next) || others.includes(next))) return
+          const old = node.ref
+          if (next === '') {
+            delete node.ref
+            delete node.refAuto
+            ensureNames(rule)
+          } else {
+            node.ref = next
+            node.refAuto = false
+          }
+          if (old && node.ref && old !== node.ref) renameRefInTexts(rule, old, node.ref)
+          commit()
+        }}
+      />
+    </Field>
   )
 }
 
@@ -335,6 +505,10 @@ function SetPropsEditor({ rule, target, commit }: { rule: Rule; target: PropTarg
   )
 }
 
+/**
+ * One Set-property (or Set-global) row: the key, the expression as plain text,
+ * an Edit button that opens the full editor in a floating panel, and remove.
+ */
 function ExprRow({
   rule,
   target,
@@ -348,108 +522,106 @@ function ExprRow({
   expr: PropExpr
   commit: () => void
 }) {
-  const a = expr as any
-  // `copy` / `increment` read from a matched LHS node by id; offer the rule's
-  // LHS nodes as a dropdown instead of making the user type the internal id.
-  const lhsNodes = rule.lhs.nodes
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const text = exprText(expr, rule.lhs.nodes)
   return (
-    <div className="pred-row">
+    <div className="pred-row expr-row">
       <span className="prop-key">{propKey}</span>
-      <select
-        value={expr.kind}
-        onChange={(e) => {
-          target.setProps![propKey] = defaultExpr(e.target.value as PropExpr['kind'])
-          commit()
-        }}
-      >
-        {EXPR_KINDS.map((k) => (
-          <option key={k} value={k}>
-            {k}
-          </option>
-        ))}
-      </select>
-      {expr.kind === 'literal' && (
-        <input
-          className="pred-val"
-          value={String(a.value ?? '')}
-          onChange={(e) => {
-            a.value = coerce(e.target.value)
-            commit()
-          }}
-        />
-      )}
-      {(expr.kind === 'copy' || expr.kind === 'increment') && (
-        <>
-          <select
-            className="pred-val"
-            title="Copy from this matched LHS node"
-            value={lhsNodes.some((n) => n.id === a.from) ? a.from : ''}
-            onChange={(e) => {
-              a.from = e.target.value
-              commit()
-            }}
-          >
-            <option value="">{lhsNodes.length ? ', from node ,' : ', no LHS nodes ,'}</option>
-            {lhsNodes.map((n) => (
-              <option key={n.id} value={n.id}>
-                {(n.label || '?') + ' · ' + n.id.slice(-4)}
-              </option>
-            ))}
-          </select>
-          <input
-            className="pred-val"
-            placeholder="key"
-            value={a.key ?? ''}
-            onChange={(e) => {
-              a.key = e.target.value
-              commit()
-            }}
-          />
-        </>
-      )}
-      {expr.kind === 'increment' && (
-        <input
-          className="pred-val"
-          type="number"
-          value={a.by ?? 1}
-          onChange={(e) => {
-            a.by = Number(e.target.value)
-            commit()
-          }}
-        />
-      )}
-      {(expr.kind === 'randInt' || expr.kind === 'randFloat') && (
-        <>
-          <input
-            className="pred-val"
-            type="number"
-            value={a.min ?? 0}
-            onChange={(e) => {
-              a.min = Number(e.target.value)
-              commit()
-            }}
-          />
-          <input
-            className="pred-val"
-            type="number"
-            value={a.max ?? 1}
-            onChange={(e) => {
-              a.max = Number(e.target.value)
-              commit()
-            }}
-          />
-        </>
-      )}
+      <span className="expr-summary" title={text} onClick={(e) => setAnchor(e.currentTarget)}>
+        {text}
+      </span>
       <button
         className="icon-btn"
+        title="Edit this property"
+        onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
+      >
+        <Pencil size={12} />
+      </button>
+      <button
+        className="icon-btn"
+        title="Remove"
         onClick={() => {
           delete target.setProps![propKey]
           commit()
         }}
       >
-        ✕
+        <X size={12} />
       </button>
+      {anchor && (
+        <FloatingPanel title={propKey} anchor={anchor} onClose={() => setAnchor(null)}>
+          <ExprFields rule={rule} target={target} propKey={propKey} expr={expr} commit={commit} />
+        </FloatingPanel>
+      )}
     </div>
+  )
+}
+
+/**
+ * Turns a pattern edge into a path link: the two ends must be joined by a
+ * chain of any number of nodes (check only, the chain is left alone).
+ */
+function PathLinkEditor({ edge, commit }: { edge: PatternEdge; commit: () => void }) {
+  const path = edge.path
+  return (
+    <>
+      <Field label="Path link (any number of nodes between)">
+        <input
+          type="checkbox"
+          checked={!!path}
+          onChange={(e) => {
+            if (e.target.checked) edge.path = { min: 1 }
+            else delete edge.path
+            commit()
+          }}
+        />
+      </Field>
+      {path && (
+        <ExprReachContext.Provider value={GLOBALS_ONLY}>
+          <div className="insp-note">
+            Holds when the fewest steps between the two ends is within min to max. Only checked: the nodes in between
+            are not matched or changed{edge.directed ? ', and steps follow the link direction' : ''}. Predicates below
+            do not apply to a path link.
+          </div>
+          <Field label="Min steps">
+            <ValueOrGlobalInput
+              numeric
+              offset={false}
+              placeholder="1"
+              value={fromOffset(path.min, 1)}
+              onChange={(v) => {
+                path.min = isGlobalRef(v) || isExprRef(v) ? toOffset(v) : Math.max(0, Number(v) || 0)
+                commit()
+              }}
+            />
+          </Field>
+          <Field label="Max steps (blank = no limit)">
+            <ValueOrGlobalInput
+              numeric={false}
+              offset={false}
+              placeholder="no limit"
+              value={fromOffset(path.max, '')}
+              onChange={(v) => {
+                if (isGlobalRef(v) || isExprRef(v)) path.max = toOffset(v)
+                else if (v === '' || v === null || Number.isNaN(Number(v))) delete path.max
+                else path.max = Number(v)
+                commit()
+              }}
+            />
+          </Field>
+          <Field label="Through nodes labelled (blank = any)">
+            <input
+              value={path.via ?? ''}
+              placeholder="any label"
+              onChange={(e) => {
+                if (e.target.value) path.via = e.target.value
+                else delete path.via
+                commit()
+              }}
+            />
+          </Field>
+        </ExprReachContext.Provider>
+      )}
+    </>
   )
 }
 
@@ -518,16 +690,21 @@ function EdgeInspector({
         </div>
       </Field>
       {isPattern(panel) && (
-        <Field label="Ignore direction when matching">
-          <input
-            type="checkbox"
-            checked={!!(edge as PatternEdge).anyDirection}
-            onChange={(e) => {
-              ;(edge as PatternEdge).anyDirection = e.target.checked
-              commit()
-            }}
-          />
-        </Field>
+        <>
+          <Field label="Ignore direction when matching">
+            <input
+              type="checkbox"
+              checked={!!(edge as PatternEdge).anyDirection}
+              onChange={(e) => {
+                ;(edge as PatternEdge).anyDirection = e.target.checked
+                commit()
+              }}
+            />
+          </Field>
+          <PathLinkEditor edge={edge as PatternEdge} commit={commit} />
+          <h5>Property predicates</h5>
+          <PredicateEditor pn={edge as PatternEdge} commit={commit} />
+        </>
       )}
       {panel === 'rhs' && (
         <>
@@ -538,6 +715,17 @@ function EdgeInspector({
               : 'Set on the edge this rule creates.'}
           </div>
           <SetPropsEditor rule={rule} target={edge as RhsEdge} commit={commit} />
+          {(edge as RhsEdge).mapFrom && (
+            <button
+              className="small"
+              onClick={() => {
+                ;(edge as RhsEdge).mapFrom = null
+                commit()
+              }}
+            >
+              Remove link mapping
+            </button>
+          )}
         </>
       )}
       <button className="danger small" onClick={onDelete}>
