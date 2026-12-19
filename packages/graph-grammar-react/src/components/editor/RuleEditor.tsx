@@ -77,6 +77,9 @@ function cardBox(rule: Rule, at: { x: number; y: number }): Rect {
   return { x: at.x + e.x0, y: at.y, w: e.x1 - e.x0, h: Math.max(sheetHeight(rule), TOP + e.bottom) }
 }
 
+/** View x that puts a lone rule's real left edge (its LHS can widen left of 0) in view, 24 px in. */
+const loneViewX = (rule: Rule, k: number) => 24 - Math.min(0, ruleExtent(rule).x0) * k
+
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.w + GAP && a.x + a.w + GAP > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 
@@ -220,10 +223,12 @@ export function RuleEditor() {
   // Give each newly opened rule a spot to the right of the others.
   useEffect(() => {
     if (open.length === 1) {
-      // a rule on its own always opens at the origin, in view
+      // a rule on its own always opens at the origin, with its left edge in view
       app.gather = null
       app.cardPos[open[0].id] = { x: 0, y: 0 }
-      setView({ k: 1, x: 24, y: 24 })
+      fresh.current.clear()
+      markFresh([open[0].id])
+      setView({ k: 1, x: loneViewX(open[0], 1), y: 24 })
       tick()
       return
     }
@@ -362,6 +367,7 @@ export function RuleEditor() {
 
   const startPan = (e: React.PointerEvent) => {
     if (e.button !== 0) return
+    fresh.current.clear() // the user moves the view by hand from here
     const v0 = viewRef.current
     trackDrag(e, (dx, dy) => setView({ k: v0.k, x: v0.x + dx, y: v0.y + dy }))
   }
@@ -386,6 +392,10 @@ export function RuleEditor() {
     if (extents.current.get(rule.id) === sig) return
     extents.current.set(rule.id, sig)
     settleFresh()
+    // a lone rule just opened: its LHS may have widened left once its text was measured
+    if (app.openRules.length === 1 && fresh.current.has(rule.id)) {
+      setView((v) => ({ ...v, x: loneViewX(rule, v.k) }))
+    }
     tick()
   }
 
