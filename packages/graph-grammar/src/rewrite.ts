@@ -481,21 +481,36 @@ const GRID_MAX_NODES = 10_000
 /** Graph units between grid points for the first x/y. The Grid layout in the editor sets its own. */
 const GRID_SEED_STEP = 80
 
+/** The inclusive gx and gy ranges of a grid(...) line, or null when a part is not a number. */
+function gridBounds(values: PropValue[], range: boolean): [number, number, number, number] | null {
+  if (!values.every(isNum)) return null
+  const v = values as number[]
+  if (!range) return [0, Math.floor(v[0]) - 1, 0, Math.floor(v[1]) - 1]
+  const ends = (a: number, b: number): [number, number] => {
+    const lo = Math.round(Math.min(a, b))
+    const hi = Math.round(Math.max(a, b))
+    return [lo, hi]
+  }
+  return [...ends(v[0], v[1]), ...ends(v[2], v[3])]
+}
+
 /**
- * The nodes and links of a grid(...) line: cols x rows nodes with gx and gy, each
- * linked (undirected, no label) to its west and north neighbour, so every node
- * links to each cardinal neighbour once. Nothing when a size is not a number.
+ * The nodes and links of a grid(...) line: one node per point with gx and gy, each
+ * linked (undirected, no label) to its lower-gx and lower-gy neighbour, so every
+ * node links to each cardinal neighbour once. Nothing when a part is not a number.
  */
 function makeGrid(
   host: GraphIndex,
-  cols: PropValue,
-  rows: PropValue,
+  values: PropValue[],
+  range: boolean,
   label: string,
 ): { nodes: string[]; edges: string[] } {
   const none = { nodes: [], edges: [] }
-  if (!isNum(cols) || !isNum(rows)) return none
-  const width = Math.max(0, Math.floor(cols))
-  const height = Math.max(0, Math.floor(rows))
+  const bounds = gridBounds(values, range)
+  if (!bounds) return none
+  const [xFrom, xTo, yFrom, yTo] = bounds
+  const width = Math.max(0, xTo - xFrom + 1)
+  const height = Math.max(0, yTo - yFrom + 1)
   if (width * height > GRID_MAX_NODES) return none
   const nodes: string[] = []
   const edges: string[] = []
@@ -504,13 +519,14 @@ function makeGrid(
     host.addEdge(edge)
     edges.push(edge.id)
   }
-  for (let gy = 0; gy < height; gy++)
-    for (let gx = 0; gx < width; gx++) {
-      const node = makeNode(label, { gx, gy }, gx * GRID_SEED_STEP, gy * GRID_SEED_STEP)
+  for (let gy = yFrom; gy < yFrom + height; gy++)
+    for (let gx = xFrom; gx < xFrom + width; gx++) {
+      // gy grows up, as in the editor's Grid layout (canvas y grows down)
+      const node = makeNode(label, { gx, gy }, gx * GRID_SEED_STEP, (0 - gy) * GRID_SEED_STEP)
       host.addNode(node)
-      nodes.push(node.id) // index gy * width + gx
-      if (gx > 0) link(nodes[nodes.length - 2], node.id)
-      if (gy > 0) link(nodes[nodes.length - 1 - width], node.id)
+      nodes.push(node.id) // index (gy - yFrom) * width + (gx - xFrom)
+      if (gx > xFrom) link(nodes[nodes.length - 2], node.id)
+      if (gy > yFrom) link(nodes[nodes.length - 1 - width], node.id)
     }
   return { nodes, edges }
 }
@@ -567,7 +583,12 @@ function runOn(
       continue
     }
     if (st.kind === 'grid') {
-      const grid = makeGrid(host, evalAst(st.cols, scope), evalAst(st.rows, scope), st.label)
+      const grid = makeGrid(
+        host,
+        st.args.map((a) => evalAst(a, scope)),
+        st.range,
+        st.label,
+      )
       created.push(...grid.nodes)
       createdEdges.push(...grid.edges)
       continue
