@@ -69,8 +69,7 @@ function collect(rule: Rule, label: string, keys: Set<string>, grammar: Grammar,
     }
     if (st.kind === 'grid') {
       if (st.label === label) ['gx', 'gy'].forEach((k) => keys.add(k))
-      fromAst(st.cols)
-      fromAst(st.rows)
+      st.args.forEach(fromAst)
       continue
     }
     if (st.kind === 'copy') {

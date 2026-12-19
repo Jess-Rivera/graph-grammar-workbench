@@ -16,7 +16,7 @@ import type { RNG } from './util.ts'
 //   + - * / %            arithmetic (a missing value or /0 gives null)
 //   < <= > >= == !=      comparison (false when either side is missing)
 //   and or not, && || !  logic
-//   abs floor ceil round min max clamp exists randInt randFloat dist degree
+//   abs sign floor ceil round min max clamp exists randInt randFloat dist degree
 //
 // A pattern node is named by its `ref`, or else by its label when that label
 // is a plain word and unique in the pattern.
@@ -125,6 +125,7 @@ const BINARY: Record<string, number> = {
 
 export const EXPR_FUNCTIONS: Record<string, { args: [number, number]; help: string }> = {
   abs: { args: [1, 1], help: 'abs(x): x without its sign' },
+  sign: { args: [1, 1], help: 'sign(x): -1 below 0, 0 at 0, 1 above 0' },
   floor: { args: [1, 1], help: 'floor(x): round down' },
   ceil: { args: [1, 1], help: 'ceil(x): round up' },
   round: { args: [1, 1], help: 'round(x): nearest whole number' },
@@ -542,6 +543,8 @@ function evalCall(fn: string, args: Ast[], s: ExprScope): PropValue {
   switch (fn) {
     case 'abs':
       return Math.abs(n[0])
+    case 'sign':
+      return n[0] > 0 ? 1 : n[0] < 0 ? -1 : 0
     case 'floor':
       return Math.floor(n[0])
     case 'ceil':

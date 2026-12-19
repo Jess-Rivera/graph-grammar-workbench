@@ -14,6 +14,7 @@ import { exprNames, isParseError, parseExpr, type Ast, type ParseError } from '.
 //     pathLen = randInt(pathMin, pathMax)
 //     remove branchDead1.branchDeadJoined
 //     grid(gridCols, gridRows, "Cell")
+//     grid(-mapWidth, mapWidth, -mapHeight, mapHeight, "Cell")
 //
 // `before:` lines only name values, read from the map as it was before the
 // rule changed anything. `on:` lines run top to bottom after the rule's nodes
@@ -91,8 +92,12 @@ export type Stmt =
   | { kind: 'jump'; line: number; src: string; ast: Ast }
   /** `a.* = b.*`: every prop of b copied onto a (same names are overwritten). */
   | { kind: 'copy'; line: number; ref: string; from: string }
-  /** `grid(cols, rows, "Label")`: cols x rows new nodes with gx and gy, each linked to its cardinal neighbours. */
-  | { kind: 'grid'; line: number; colsSrc: string; rowsSrc: string; cols: Ast; rows: Ast; label: string }
+  /**
+   * `grid(cols, rows, "Label")`: gx 0..cols-1 and gy 0..rows-1. `grid(xFrom, xTo, yFrom, yTo, "Label")`
+   * (`range`): gx xFrom..xTo and gy yFrom..yTo, both ends included, so negative points work.
+   * Each new node is linked to its cardinal neighbours.
+   */
+  | { kind: 'grid'; line: number; srcs: string[]; args: Ast[]; range: boolean; label: string }
 
 export interface Local {
   line: number
@@ -174,19 +179,25 @@ function splitArgs(t: string): string[] {
 /** `grid(cols, rows)` or `grid(cols, rows, "Label")`, from the text inside the brackets. */
 function parseGrid(line: number, inner: string): Stmt | ParseError {
   const parts = splitArgs(inner)
-  if (parts.length < 2 || parts.length > 3 || parts.some((p) => p === ''))
-    return { error: 'grid needs 2 or 3 parts: grid(cols, rows) or grid(cols, rows, "Label")', pos: 0 }
+  if (parts.length < 2 || parts.length > 5 || parts.some((p) => p === ''))
+    return {
+      error: 'grid needs grid(cols, rows, "Label") or grid(xFrom, xTo, yFrom, yTo, "Label"); the label is optional',
+      pos: 0,
+    }
   let label = GRID_DEFAULT_LABEL
-  if (parts.length === 3) {
-    const quoted = /^(["'])(.+)\1$/.exec(parts[2])
+  if (parts.length % 2 === 1) {
+    const quoted = /^(["'])(.+)\1$/.exec(parts[parts.length - 1])
     if (!quoted) return { error: 'the grid label is a quoted name, for example "Cell"', pos: 0 }
     label = quoted[2]
+    parts.pop()
   }
-  const cols = parseExpr(parts[0])
-  if (isParseError(cols)) return cols
-  const rows = parseExpr(parts[1])
-  if (isParseError(rows)) return rows
-  return { kind: 'grid', line, colsSrc: parts[0], rowsSrc: parts[1], cols, rows, label }
+  const args: Ast[] = []
+  for (const p of parts) {
+    const ast = parseExpr(p)
+    if (isParseError(ast)) return ast
+    args.push(ast)
+  }
+  return { kind: 'grid', line, srcs: parts, args, range: parts.length === 4, label }
 }
 
 /** `a = b = c` becomes `b = c` then `a = b`, so every target gets the one value. */
@@ -306,8 +317,7 @@ export function scriptNames(text: string | undefined): ScriptNames {
       continue
     }
     if (st.kind === 'grid') {
-      readSrc(st.colsSrc)
-      readSrc(st.rowsSrc)
+      st.srcs.forEach(readSrc)
       continue
     }
     if (st.kind === 'copy') {

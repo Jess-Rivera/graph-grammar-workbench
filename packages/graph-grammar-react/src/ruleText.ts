@@ -507,7 +507,7 @@ export function ruleTextProblems(rule: Rule, globals: { name: string; writable: 
       continue
     }
     if (st.kind === 'grid') {
-      for (const src of [st.colsSrc, st.rowsSrc])
+      for (const src of st.srcs)
         for (const m of namesProblems(src, { refs: allRefs, globals: g, locals }))
           rhs.push({ line: st.line, message: m })
       continue

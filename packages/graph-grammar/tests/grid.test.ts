@@ -3,6 +3,7 @@ import { Engine } from '../src/engine.ts'
 import { grammar, rule, pn } from '../src/builders.ts'
 import { emptyGraph, makeNode } from '../src/index.ts'
 import { parseScript, scriptNames } from '../src/script.ts'
+import { evalExprSrc } from '../src/expr.ts'
 
 // One Seed node; the rule deletes it and its changes box makes the grid.
 const build = (script: string) => {
@@ -24,7 +25,8 @@ describe('grid(cols, rows) in the changes box', () => {
   it('reads grid with and without a label', () => {
     const named = parseScript('on:\n  grid(3, 2, "Room")')
     expect(named.errors).toEqual([])
-    expect(named.on[0]).toMatchObject({ kind: 'grid', colsSrc: '3', rowsSrc: '2', label: 'Room' })
+    expect(named.on[0]).toMatchObject({ kind: 'grid', srcs: ['3', '2'], range: false, label: 'Room' })
+    expect(parseScript('on:\n  grid(-2, 2, -1, 1, "Room")').on[0]).toMatchObject({ kind: 'grid', range: true })
     expect(parseScript('on:\n  grid(2, 2)').on[0]).toMatchObject({ kind: 'grid', label: 'Cell' })
   })
 
@@ -36,6 +38,7 @@ describe('grid(cols, rows) in the changes box', () => {
 
   it('names the globals that its sizes read', () => {
     expect(scriptNames('on:\n  grid(gridCols, gridRows)').reads.sort()).toEqual(['gridCols', 'gridRows'])
+    expect(scriptNames('on:\n  grid(-w, w, -h, h)').reads.sort()).toEqual(['h', 'w'])
   })
 
   it('makes cols x rows nodes with each grid point once', () => {
@@ -67,6 +70,26 @@ describe('grid(cols, rows) in the changes box', () => {
       pairs.add([`${a.gx},${a.gy}`, `${b.gx},${b.gy}`].sort().join('|'))
     }
     expect(pairs.size).toBe(7)
+  })
+
+  it('makes a range grid with negative points, centred on 0,0', () => {
+    const e = build('on:\n  grid(-1, 1, -2, 2)')
+    e.step()
+    const { nodes, edges } = e.graph
+    expect(nodes.length).toBe(15) // 3 x 5
+    // (3 - 1) x 5 across + 3 x (5 - 1) up = 22 links
+    expect(edges.length).toBe(22)
+    const xs = nodes.map((n) => n.props.gx as number)
+    const ys = nodes.map((n) => n.props.gy as number)
+    expect([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]).toEqual([-1, 1, -2, 2])
+    expect(nodes.some((n) => n.props.gx === 0 && n.props.gy === 0)).toBe(true)
+  })
+
+  it('sign gives -1, 0 or 1', () => {
+    const scope = { props: () => undefined }
+    expect(evalExprSrc('sign(-3)', scope)).toBe(-1)
+    expect(evalExprSrc('sign(0)', scope)).toBe(0)
+    expect(evalExprSrc('sign(2.5)', scope)).toBe(1)
   })
 
   it('makes no nodes when a size is not a number', () => {
