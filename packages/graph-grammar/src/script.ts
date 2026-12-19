@@ -91,7 +91,7 @@ export type Stmt =
   | { kind: 'jump'; line: number; src: string; ast: Ast }
   /** `a.* = b.*`: every prop of b copied onto a (same names are overwritten). */
   | { kind: 'copy'; line: number; ref: string; from: string }
-  /** `grid(cols, rows, "Label")`: cols x rows new nodes, each with its grid point in gx and gy. */
+  /** `grid(cols, rows, "Label")`: cols x rows new nodes with gx and gy, each linked to its cardinal neighbours. */
   | { kind: 'grid'; line: number; colsSrc: string; rowsSrc: string; cols: Ast; rows: Ast; label: string }
 
 export interface Local {

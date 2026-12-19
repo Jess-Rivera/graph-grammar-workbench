@@ -50,6 +50,25 @@ describe('grid(cols, rows) in the changes box', () => {
     expect(e.graph.nodes.some((n) => n.label === 'Seed')).toBe(false)
   })
 
+  it('links each node to each cardinal neighbour once, undirected', () => {
+    const e = build('on:\n  grid(3, 2)')
+    const r = e.step()
+    const { nodes, edges } = e.graph
+    // 3 x 2: (3 - 1) x 2 across + 3 x (2 - 1) down = 7 links
+    expect(edges.length).toBe(7)
+    expect(r.createdEdges.length).toBe(7)
+    const point = new Map(nodes.map((n) => [n.id, n.props as { gx: number; gy: number }]))
+    const pairs = new Set<string>()
+    for (const edge of edges) {
+      expect(edge.directed).toBe(false)
+      const a = point.get(edge.source)!
+      const b = point.get(edge.target)!
+      expect(Math.abs(a.gx - b.gx) + Math.abs(a.gy - b.gy)).toBe(1)
+      pairs.add([`${a.gx},${a.gy}`, `${b.gx},${b.gy}`].sort().join('|'))
+    }
+    expect(pairs.size).toBe(7)
+  })
+
   it('makes no nodes when a size is not a number', () => {
     const e = build('on:\n  grid(seed1.missing, 2)')
     e.step()

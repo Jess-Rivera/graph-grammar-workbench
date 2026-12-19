@@ -60,14 +60,14 @@ on:
 
 You never need `before:` to change something: a change to a kept node gives the same result before or after the rule places its nodes, a deleted node is gone afterwards, and a new node does not exist before.
 
-| Line                              | Does                                       |
-| --------------------------------- | ------------------------------------------ |
-| `node.key = value`                | set a prop                                 |
-| `node.key++`, `node.key--`        | add or take 1 (a missing prop counts as 0) |
-| `node.key += n`, `-=`, `*=`, `/=` | change by an amount                        |
-| `remove node.key`                 | delete a prop                              |
-| `globalName = value`              | set a global (only a writable one)         |
-| `grid(cols, rows, "Label")`       | add cols x rows nodes, each with gx and gy |
+| Line                              | Does                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `node.key = value`                | set a prop                                                                   |
+| `node.key++`, `node.key--`        | add or take 1 (a missing prop counts as 0)                                   |
+| `node.key += n`, `-=`, `*=`, `/=` | change by an amount                                                          |
+| `remove node.key`                 | delete a prop                                                                |
+| `globalName = value`              | set a global (only a writable one)                                           |
+| `grid(cols, rows, "Label")`       | add cols x rows nodes with gx and gy, each linked to its cardinal neighbours |
 
 ## Writing values
 
