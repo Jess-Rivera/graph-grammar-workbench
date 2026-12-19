@@ -27,6 +27,8 @@ export interface RewriteContext {
   counter: { value: number }
   /** Grammar globals for this run. Absent: global reads give null, writes are skipped. */
   globals?: GlobalState
+  /** Set by a `priority = N` line: the engine takes it as the new priority ceiling after the rule. */
+  jumpTo?: number
 }
 
 /** A random-range bound as a number, or null when its prop or global is missing or not a number. */
@@ -516,6 +518,11 @@ function runOn(
       const node = hid ? host.nodes.get(hid) : undefined
       const from = propsOf(st.from)
       if (node && from) node.props = { ...node.props, ...from }
+      continue
+    }
+    if (st.kind === 'jump') {
+      const v = evalAst(st.ast, scope)
+      if (isNum(v)) ctx.jumpTo = v
       continue
     }
     const t = st.target

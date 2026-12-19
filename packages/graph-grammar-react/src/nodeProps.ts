@@ -63,6 +63,10 @@ function collect(rule: Rule, label: string, keys: Set<string>, grammar: Grammar,
   const s = parseScript(rule.script)
   for (const b of s.before) fromAst(b.ast)
   for (const st of s.on) {
+    if (st.kind === 'jump') {
+      fromAst(st.ast)
+      continue
+    }
     if (st.kind === 'copy') {
       if (labels.get(st.ref)?.has(label))
         for (const from of labels.get(st.from) ?? []) propsForLabel(grammar, from, seen).forEach((k) => keys.add(k))

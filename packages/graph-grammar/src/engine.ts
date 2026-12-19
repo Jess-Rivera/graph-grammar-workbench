@@ -30,6 +30,8 @@ export class Engine {
   steps = 0
   private appCount = new Map<string, number>()
   private seqPtr = 0
+  /** Rules above this priority are skipped (see GrammarConfig.descendOnly and `priority = N`). */
+  private ceiling = Infinity
 
   constructor(grammar: Grammar, start?: Graph) {
     this.grammar = grammar
@@ -68,10 +70,21 @@ export class Engine {
     this.steps = 0
     this.appCount.clear()
     this.seqPtr = 0
+    this.ceiling = Infinity
   }
 
   get graph(): Graph {
     return this.index.toGraph()
+  }
+
+  /** The priority a run has descended or jumped to; Infinity until it does. */
+  get priorityCeiling(): number {
+    return this.ceiling
+  }
+
+  /** Enabled rules that are not above the priority ceiling. */
+  private reachableRules(): Rule[] {
+    return this.enabledRules().filter((r) => r.priority <= this.ceiling)
   }
 
   private enabledRules(): Rule[] {
@@ -149,9 +162,12 @@ export class Engine {
       return r
     }
 
+    this.ctx.jumpTo = undefined
     const changes = applyRule(this.index, rule, m, this.ctx)
     this.appCount.set(rule.id, (this.appCount.get(rule.id) ?? 0) + 1)
     this.steps++
+    if (cfg.strategy === 'priority' && cfg.descendOnly) this.ceiling = Math.min(this.ceiling, rule.priority)
+    if (this.ctx.jumpTo !== undefined) this.ceiling = this.ctx.jumpTo
     return { applied: true, ruleId: rule.id, match: m, ...changes }
   }
 
@@ -160,7 +176,7 @@ export class Engine {
    * match search per rule tried (and usually exactly one for the whole step).
    */
   private pickRuleAndMatch(): { rule: Rule; match: Match } | null {
-    const rules = this.enabledRules()
+    const rules = this.reachableRules()
     if (rules.length === 0) return null
     const cfg = this.grammar.config
 
@@ -228,7 +244,7 @@ export class Engine {
   /** For the maximal strategy: weighted pick among rules that currently match. */
   private pickMaximalRule(): Rule | null {
     const matchOptions = { limit: 1, globals: this.globals }
-    const rules = this.enabledRules().filter(
+    const rules = this.reachableRules().filter(
       (r) => !this.nacBlocked(r) && findMatches(r.id, r.lhs, this.index, matchOptions).length > 0,
     )
     if (!rules.length) return null

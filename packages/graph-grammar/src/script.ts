@@ -86,6 +86,8 @@ export type Stmt =
   | { kind: 'set'; line: number; target: Target; op: AssignOp; src: string; ast: Ast }
   | { kind: 'step'; line: number; target: Target; op: '++' | '--' }
   | { kind: 'remove'; line: number; target: Target }
+  /** `priority = N`: from the next step on, only rules at priority N or lower are tried. */
+  | { kind: 'jump'; line: number; src: string; ast: Ast }
   /** `a.* = b.*`: every prop of b copied onto a (same names are overwritten). */
   | { kind: 'copy'; line: number; ref: string; from: string }
 
@@ -107,6 +109,7 @@ const ASSIGN = new RegExp(String.raw`^${TARGET}\s*(\+=|-=|\*=|\/=|=(?!=))\s*(.*)
 const STEP = new RegExp(String.raw`^${TARGET}\s*(\+\+|--)$`)
 const REMOVE = new RegExp(String.raw`^remove\s+${TARGET}$`)
 const COPY = /^([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*\s*=(?!=)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*\*$/
+const JUMP = /^priority\s*=(?!=)\s*(.*)$/
 const HEADER = /^(before|on)\s*:$/i
 
 const scriptCache = new Map<string, Script>()
@@ -177,6 +180,13 @@ export function parseScript(text: string | undefined): Script {
       else script.before.push({ line, name: m[1], src: m[4], ast })
       continue
     }
+    const jm = JUMP.exec(t)
+    if (jm) {
+      const ast = jm[1].trim() === '' ? { error: 'nothing after “priority =”', pos: 0 } : parseExpr(jm[1])
+      if (isParseError(ast)) script.errors.push({ line, error: ast.error })
+      else script.on.push({ kind: 'jump', line, src: jm[1], ast })
+      continue
+    }
     const cp = COPY.exec(t)
     if (cp) {
       script.on.push({ kind: 'copy', line, ref: cp[1], from: cp[2] })
@@ -238,6 +248,10 @@ export function scriptNames(text: string | undefined): ScriptNames {
   }
   s.before.forEach((b) => readSrc(b.src))
   for (const st of s.on) {
+    if (st.kind === 'jump') {
+      readSrc(st.src)
+      continue
+    }
     if (st.kind === 'copy') {
       refs.add(st.ref)
       refs.add(st.from)

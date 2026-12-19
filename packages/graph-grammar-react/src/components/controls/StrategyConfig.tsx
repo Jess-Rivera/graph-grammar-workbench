@@ -35,6 +35,21 @@ export function StrategyConfig() {
               ))}
             </select>
           </label>
+          {cfg.strategy === 'priority' && (
+            <label className="field inline">
+              <input
+                type="checkbox"
+                checked={!!cfg.descendOnly}
+                title="Once a rule fires, rules at a higher priority are never tried again. A priority = N line in the changes box moves the line."
+                onChange={(e) => {
+                  cfg.descendOnly = e.target.checked
+                  app.engine.reset()
+                  app.emit('config', 'graph')
+                }}
+              />
+              <span className="field-label">Descend only (never go back up in priority)</span>
+            </label>
+          )}
           <div className="field-grid">
             <label className="field">
               <span className="field-label">Seed</span>

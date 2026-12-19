@@ -351,6 +351,12 @@ export interface GrammarConfig {
   maxSteps: number
   /** Stop when host graph reaches this many nodes (0 = no bound). */
   maxNodes: number
+  /**
+   * Priority strategy only: once a rule at some priority fires, rules above that
+   * priority are never tried again (a `priority = N` line in a rule's changes box
+   * moves the line up or down). Off or missing: every step starts from the top.
+   */
+  descendOnly?: boolean
 }
 
 /**

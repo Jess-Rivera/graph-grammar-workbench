@@ -239,6 +239,7 @@ export const GrammarConfigSchema = z.object({
   seed: z.number(),
   maxSteps: z.number(),
   maxNodes: z.number(),
+  descendOnly: z.boolean().optional(),
 })
 
 export const GlobalVarSchema = z.object({ name: z.string(), value: PropValueSchema, writable: z.boolean() })

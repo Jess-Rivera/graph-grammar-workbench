@@ -501,6 +501,11 @@ export function ruleTextProblems(rule: Rule, globals: { name: string; writable: 
     if (st.kind === 'set')
       for (const m of namesProblems(st.src, { refs: allRefs, globals: g, locals }))
         rhs.push({ line: st.line, message: m })
+    if (st.kind === 'jump') {
+      for (const m of namesProblems(st.src, { refs: allRefs, globals: g, locals }))
+        rhs.push({ line: st.line, message: m })
+      continue
+    }
     if (st.kind === 'copy') {
       for (const r of [st.ref, st.from]) if (!allRefs.has(r)) rhs.push({ line: st.line, message: `no node named ${r}` })
       if (deleted.has(st.ref))

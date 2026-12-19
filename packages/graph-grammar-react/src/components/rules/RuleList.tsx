@@ -37,10 +37,13 @@ export function RuleList() {
     setOverRule(null)
   }
 
-  const newRule = () => {
+  /** Make a rule; with a folder path it is made inside that folder (opened if collapsed). */
+  const newRule = (group = '') => {
+    if (group) setCollapsed((c) => (c.has(group) ? new Set([...c].filter((p) => p !== group)) : c))
     app.addRule(
       makeRule({
         name: `Rule ${app.grammar.rules.length + 1}`,
+        ...(group ? { group } : {}),
         lhs: { nodes: [], edges: [] },
         rhs: { nodes: [], edges: [] },
       }),
@@ -231,6 +234,16 @@ export function RuleList() {
             </button>
             <button
               className="icon-btn folder-act"
+              title="New rule in this folder"
+              onClick={(e) => {
+                e.stopPropagation()
+                newRule(f.path)
+              }}
+            >
+              <Plus size={12} />
+            </button>
+            <button
+              className="icon-btn folder-act"
               title="Rename folder"
               onClick={(e) => {
                 e.stopPropagation()
@@ -278,7 +291,7 @@ export function RuleList() {
         <button className="small" title="New folder" onClick={() => newFolder('')}>
           <FolderPlus size={14} /> Folder
         </button>
-        <button className="primary small" onClick={newRule}>
+        <button className="primary small" onClick={() => newRule()}>
           <Plus size={14} /> New rule
         </button>
       </div>

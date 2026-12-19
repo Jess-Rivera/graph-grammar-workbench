@@ -190,6 +190,7 @@ export function grammar(name: string, rules: Rule[], start: Graph, config: Parti
       seed: config.seed ?? 12345,
       maxSteps: config.maxSteps ?? 300,
       maxNodes: config.maxNodes ?? 0,
+      ...(config.descendOnly ? { descendOnly: true } : {}),
     },
   }
 }

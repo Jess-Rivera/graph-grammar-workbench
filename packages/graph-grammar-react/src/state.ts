@@ -682,7 +682,13 @@ export class AppState {
   openRule(...ids: string[]) {
     const open = this.openRules.map((r) => r.id)
     this.placeNextTo = this.activeRuleId
-    for (const id of ids) if (!open.includes(id)) open.push(id)
+    for (const id of ids) {
+      if (open.includes(id)) continue
+      // a card that was closed or replaced keeps its old spot (often the origin,
+      // where a lone rule sits); forget it so the card is placed beside the anchor
+      delete this.cardPos[id]
+      open.push(id)
+    }
     this.openRuleIds = open
     if (ids.length) this.activeRuleId = ids[0]
     this.emit('selectRule')

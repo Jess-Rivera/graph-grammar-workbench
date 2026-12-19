@@ -46,7 +46,7 @@ export class ForceLayout implements GraphLayout {
     this.linkForce = d3
       .forceLink<LayoutNode, LayoutLink>([])
       .id((d) => d.id)
-      .distance(this.params.linkDistance)
+      .distance((l) => this.linkLength(l))
       .strength(0.5)
     this.sim = d3
       .forceSimulation<LayoutNode>([])
@@ -67,6 +67,29 @@ export class ForceLayout implements GraphLayout {
       .on('tick', () => this.h.onTick())
       .on('end', () => this.h.onEnd())
     this.sim.stop()
+  }
+
+  /** Per-node link count, rebuilt in setGraph. */
+  private degree = new Map<string, number>()
+
+  /** Dynamic link length: busy nodes need room for their neighbours, so a link
+   *  grows with the combined degree of its ends. A plain corridor link (two
+   *  degree-2 ends) keeps the base length; hub links stretch, leaf links shrink. */
+  private linkLength(l: LayoutLink): number {
+    const id = (e: LayoutLink['source']) => (typeof e === 'object' ? e.id : String(e))
+    const sum = (this.degree.get(id(l.source)) ?? 1) + (this.degree.get(id(l.target)) ?? 1)
+    const scale = Math.min(2.2, Math.max(0.7, 1 + 0.35 * (Math.sqrt(sum) - 2)))
+    return this.params.linkDistance * scale
+  }
+
+  private buildDegrees() {
+    this.degree.clear()
+    for (const l of this.links) {
+      for (const e of [l.source, l.target]) {
+        const k = typeof e === 'object' ? e.id : String(e)
+        this.degree.set(k, (this.degree.get(k) ?? 0) + 1)
+      }
+    }
   }
 
   /** Even spacing: when on, every pair of connected nodes is pulled toward a
@@ -189,7 +212,7 @@ export class ForceLayout implements GraphLayout {
    */
   setForceParams(p: Partial<ForceParams>) {
     this.params = { ...this.params, ...p }
-    this.linkForce.distance(this.params.linkDistance)
+    this.linkForce.distance((l) => this.linkLength(l))
     const charge = this.sim.force('charge') as d3.ForceManyBody<LayoutNode> | undefined
     charge?.strength(this.params.charge)
     // Collision may have been dropped for very large graphs (see setGraph); only
@@ -204,6 +227,7 @@ export class ForceLayout implements GraphLayout {
   setGraph(nodes: LayoutNode[], links: LayoutLink[]) {
     this.nodes = nodes
     this.links = links
+    this.buildDegrees()
     this.sim.nodes(nodes)
     this.linkForce.links(links)
     this.buildEvenPairs()
