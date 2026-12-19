@@ -2358,8 +2358,8 @@
             "source": "lmxuuf6fp_j1_6eia",
             "target": "lmxuufayl_j2_34jf",
             "label": "cycle",
-            "directed": false,
             "props": {},
+            "directed": false,
             "predicates": []
           }
         ],
@@ -2398,8 +2398,8 @@
             "source": "rmxuug30x_j5_1o9a",
             "target": "rmxuufzx6_j4_858",
             "label": "routeA",
-            "directed": false,
             "props": {},
+            "directed": false,
             "setProps": {}
           }
         ]
@@ -2419,7 +2419,6 @@
         }
       ],
       "embedding": [],
-      "group": "Renames 100",
       "refSeq": {
         "start": 1,
         "loop": 1,
@@ -2427,7 +2426,8 @@
         "any": 2,
         "v": 1,
         "b": 1
-      }
+      },
+      "group": "Renames 100"
     },
     {
       "id": "rulemxuuggh5_j7_4h2t",
@@ -2473,8 +2473,8 @@
             "source": "lmxuuf6fp_j1_6eia",
             "target": "lmxuufayl_j2_34jf",
             "label": "cycle",
-            "directed": false,
             "props": {},
+            "directed": false,
             "predicates": []
           }
         ],
@@ -2513,8 +2513,8 @@
             "source": "rmxuug30x_j5_1o9a",
             "target": "rmxuufzx6_j4_858",
             "label": "routeB",
-            "directed": false,
             "props": {},
+            "directed": false,
             "setProps": {}
           }
         ]
@@ -2534,7 +2534,6 @@
         }
       ],
       "embedding": [],
-      "group": "Renames 100",
       "refSeq": {
         "start": 1,
         "loop": 1,
@@ -2542,12 +2541,13 @@
         "any": 2,
         "v": 1,
         "b": 1
-      }
+      },
+      "group": "Renames 100"
     }
   ],
   "config": {
     "strategy": "priority",
-    "seed": 12358,
+    "seed": 537446714,
     "maxSteps": 1000,
     "maxNodes": 0,
     "descendOnly": false
