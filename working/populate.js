@@ -72,6 +72,12 @@ export function populate({ graph, globals, rng }) {
   /** True when a value is set (not undefined or null), like exists() in rule text. @param {unknown} v */
   const exists = (v) => v !== undefined && v !== null
 
+  /** One piece of info from a node: its id, label, or any prop. @param {Node} n @param {string} name */
+  const get = (n, name) => (name in n ? n[name] : n.props[name])
+
+  /** Several pieces of info from a node, in the order you ask. @param {Node} n @param {string[]} names */
+  const getAll = (n, names) => names.map((name) => get(n, name))
+
   // `globals` holds the grammar's globals: globals.difficulty, globals.progress and so on.
 
   // ---- random ----
@@ -229,11 +235,20 @@ export function populate({ graph, globals, rng }) {
 
   // ============================== your script ==============================
 
-  const ROLE_WEIGHTS = {
+  const STORY_WEIGHTS = {
     brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    hub: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    hiddenShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    extremeDanger: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    lockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    redHerringBoss: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    oneWayShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    openField: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    puzzleChase: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+    simpleLockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   }
   const KIND_WEIGHTS = {
-    encounter: { wildPokemon: 1, elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
+    encounter: { elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
     obstacle: { ground: 1, wall: 1, air: 1 },
     puzzle: {
       logic: { weights: 1, kinds: { slidingBlocks: 1, lightsOut: 1, simonSays: 1 } },
@@ -242,7 +257,9 @@ export function populate({ graph, globals, rng }) {
       teamCheck: { weights: 1, kinds: { evoPlates: 1, dualTypeAltar: 1, statAltar: 1 } },
     },
   }
-
+  const pathCells = cells((n) => exists(get(n, 'side')))
+  const arcOf = (n) => (get(n, 'side') === get(start, 'routeASide') ? 'A' : 'B')
+  const story = get(start, 'story')
   /**
    * Roll a table whose entries are a weight, or { w, kinds } for a sub-table.
    * Returns the names it passed through: ['horde'], or ['logic', 'slidingBlocks'].
@@ -257,6 +274,31 @@ export function populate({ graph, globals, rng }) {
     return typeof entry === 'number' ? [name] : [name, ...rollDeep(entry.kinds)]
   }
 
+  const UPGRADE_CHANCE = 0.35
+  let upgradedRooms = 0
+  for (const n of pathCells) {
+    n.props.roomType = 'encounter'
+    n.props.roleKind = 'wildPokemon'
+    n.props.kindVariant = null
+
+    if (chance(UPGRADE_CHANCE)) {
+      const arc = arcOf(n)
+      const storyLean = STORY_WEIGHTS[story][arc]
+      const role = rollDeep(storyLean)[0]
+      const kind = rollDeep(KIND_WEIGHTS[role])
+
+      n.props.roomUpgraded = true
+      n.props.roomType = role
+      n.props.roleKind = kind[0]
+      n.props.kindVariant = kind[1] ?? null
+      upgradedRooms++
+    }
+
+    console.log(arcOf(n), getAll(n, ['label', 'gx', 'gy', 'roomType', 'roleKind', 'kindVariant']))
+  }
+
+  const upgradedPercent = Math.round((upgradedRooms / pathCells.length) * 100)
+  console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells.length, '(' + upgradedPercent + '%)')
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)
   console.log('start and goal:', [start, goal])
 }
