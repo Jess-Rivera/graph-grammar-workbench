@@ -73,7 +73,7 @@ export function populate({ graph, globals, rng }) {
   const exists = (v) => v !== undefined && v !== null
 
   /** One piece of info from a node: its id, label, or any prop. @param {Node} n @param {string} name */
-  const get = (n, name) => (name in n ? n[name] : n.props[name])
+  const get = (n, name) => (name === 'id' || name === 'label' ? n[name] : n.props[name])
 
   /** Several pieces of info from a node, in the order you ask. @param {Node} n @param {string[]} names */
   const getAll = (n, names) => names.map((name) => get(n, name))
@@ -235,6 +235,7 @@ export function populate({ graph, globals, rng }) {
 
   // ============================== your script ==============================
 
+  /** @type {Record<string, any>} */
   const STORY_WEIGHTS = {
     brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
     hub: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
@@ -247,6 +248,7 @@ export function populate({ graph, globals, rng }) {
     puzzleChase: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
     simpleLockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   }
+  /** @type {Record<string, any>} */
   const KIND_WEIGHTS = {
     encounter: { elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
     obstacle: { ground: 1, wall: 1, air: 1 },
@@ -258,10 +260,12 @@ export function populate({ graph, globals, rng }) {
     },
   }
   const pathCells = cells((n) => exists(get(n, 'side')))
+  if (!start || !goal) throw new Error('graph has no start or goal')
+  /** @param {Node} n */
   const arcOf = (n) => (get(n, 'side') === get(start, 'routeASide') ? 'A' : 'B')
   const story = get(start, 'story')
   /**
-   * Roll a table whose entries are a weight, or { w, kinds } for a sub-table.
+   * Roll a table whose entries are a weight, or { weights, kinds } for a sub-table.
    * Returns the names it passed through: ['horde'], or ['logic', 'slidingBlocks'].
    * @param {Record<string, any>} table
    * @returns {string[]}
