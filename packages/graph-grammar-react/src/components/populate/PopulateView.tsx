@@ -16,6 +16,8 @@ import { PopulateConsole } from './PopulateConsole.tsx'
 const PANE_SHARE = 0.25
 const PANE_MIN = 220
 const PANE_MAX = 900
+/** Least height (px) either the Inspector or the Console keeps when the split is dragged. */
+const SPLIT_MIN = 80
 /** Fill for a node that lacks the colour-by prop (the wildcard grey), and its opacity. */
 const MISSING_FILL = '#868e96'
 const MISSING_OPACITY = 0.35
@@ -30,14 +32,12 @@ interface Imported {
   seed: number
 }
 
-type PaneTab = 'inspector' | 'console'
-
 const valueKey = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /**
  * The Populate tab. Imports the graph from the Graph workbench as a base, runs
  * the user's script (read through `io` on every Run) over a fresh copy of it,
- * and shows the result with an Inspector and a Console beside it.
+ * and shows the result with an Inspector over a Console beside it.
  */
 export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: boolean; askTick: number }) {
   const main = useApp()
@@ -45,9 +45,12 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
   const [imported, setImported] = useState<Imported | null>(null)
   const [entries, setEntries] = useState<ConsoleEntry[]>([])
   const [running, setRunning] = useState(false)
-  const [paneTab, setPaneTab] = useState<PaneTab>('inspector')
   const [colourKey, setColourKey] = useState('')
   const [paneW, setPaneW] = useState<number | null>(null)
+  /** Inspector height (px) once dragged; null keeps an even split. bodyH is the room both halves share. */
+  const [splitH, setSplitH] = useState<number | null>(null)
+  const [bodyH, setBodyH] = useState(0)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const [inspectorHost, setInspectorHost] = useState<HTMLDivElement | null>(null)
   const rendererRef = useRef<GraphRenderer | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -66,6 +69,15 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
     const w = rootRef.current?.clientWidth ?? 0
     if (active && paneW === null && w > 0) setPaneW(Math.max(PANE_MIN, Math.min(PANE_MAX, Math.round(w * PANE_SHARE))))
   }, [active, paneW])
+
+  // Track the height the Inspector and Console share, to bound the split drag.
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setBodyH(el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const doImport = () => {
     const base = cloneGraph(main.engine.graph)
@@ -100,7 +112,6 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
       setEntries((es) => [...es, ...res.entries])
       if (!res.graph) {
         resetCopy()
-        setPaneTab('console')
         return
       }
       imported.app.engine.reset(res.graph, res.globals)
@@ -112,7 +123,7 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
   }
 
   const showNode = (id: string) => {
-    if (rendererRef.current?.selectNodeById(id)) setPaneTab('inspector')
+    rendererRef.current?.selectNodeById(id)
   }
 
   const nodeStyle = useMemo<NodeStyleResolver | undefined>(() => {
@@ -169,22 +180,24 @@ export function PopulateView({ io, active, askTick }: { io: PopulateIO; active: 
             </datalist>
           </label>
         </div>
-        <div className="segmented pp-tabs">
-          <button
-            className={'seg' + (paneTab === 'inspector' ? ' active' : '')}
-            onClick={() => setPaneTab('inspector')}
-          >
-            Inspector
-          </button>
-          <button className={'seg' + (paneTab === 'console' ? ' active' : '')} onClick={() => setPaneTab('console')}>
-            Console
-          </button>
-        </div>
-        <div className="pp-body">
-          <div ref={setInspectorHost} className="populate-inspector" hidden={paneTab !== 'inspector'} />
-          {paneTab === 'console' && (
-            <PopulateConsole entries={entries} onNode={showNode} onClear={() => setEntries([])} />
-          )}
+        <div className="pp-body" ref={bodyRef}>
+          <div
+            ref={setInspectorHost}
+            className="populate-inspector"
+            style={
+              splitH === null
+                ? undefined
+                : { flex: 'none', height: Math.min(splitH, Math.max(SPLIT_MIN, bodyH - SPLIT_MIN)) }
+            }
+          />
+          <ResizeHandle
+            horizontal
+            value={splitH ?? bodyH / 2}
+            min={SPLIT_MIN}
+            max={Math.max(SPLIT_MIN, bodyH - SPLIT_MIN)}
+            onChange={setSplitH}
+          />
+          <PopulateConsole entries={entries} onNode={showNode} onClear={() => setEntries([])} />
         </div>
         <div className="pp-story">
           Story: <strong>{story === undefined ? 'none' : valueKey(story)}</strong>
