@@ -1,23 +1,15 @@
-import { DEFAULT_FORCE, normAngle, type ForceParams, type LabelPulls, type LayoutKind } from './layout/types.ts'
 import { isHexColor } from './colors.ts'
 
 // ============================================================================
 // Workbench settings — the small bag of view / layout knobs that get tweaked
-// often during a session (which layout, what's repulsing how hard, which
-// display toggles are on). Unlike the grammar and host graph (the *authored*
+// often during a session (which display toggles are on, label colours). Unlike the grammar and host graph (the *authored*
 // content, which lives in undo/redo), these are workspace preferences: they
 // persist to localStorage so they stick across reloads, and serialise to a
 // portable JSON file so a tuned setup can be saved and shared.
 // ============================================================================
 
-export type { ForceParams, LabelPulls } from './layout/types.ts'
-
 /** The full, serialisable set of frequently-adjusted workbench preferences. */
 export interface WorkbenchSettings {
-  /** Active layout engine. */
-  layout: LayoutKind
-  /** Force-simulation tuning (repulsion / link distance / collision). */
-  force: ForceParams
   /** Draw node / edge labels. */
   showLabels: boolean
   /** Highlight where the selected rule currently matches. */
@@ -30,8 +22,6 @@ export interface WorkbenchSettings {
   showRoute: boolean
   /** Show whether the map can be drawn with no crossing links. */
   showPlanarity: boolean
-  /** Force layout: hold every pair of nodes at (steps apart) x link distance. */
-  evenSpacing: boolean
   /** Rule editor: nodes in the LHS, RHS and NAC panels snap to a grid. */
   snapToGrid: boolean
   /**
@@ -48,45 +38,21 @@ export interface WorkbenchSettings {
    * entry here pins a label to a chosen colour so the user can tell them apart.
    */
   labelColors: Record<string, string>
-  /**
-   * Per-label pulls for the force layout (label → angle in degrees, 0 = right,
-   * 90 = up), so e.g. Start drifts left (180) and Gym right (0). Empty by default.
-   */
-  labelPulls: LabelPulls
-}
-
-/** Allowed layout kinds, for validating imported / stored values. */
-const LAYOUT_KINDS: readonly LayoutKind[] = ['force', 'dagre', 'elk', 'route', 'grid']
-
-/**
- * Inclusive bounds for the force knobs. The sliders, `clampSettings`, and
- * importers all clamp to these, so no value path (UI, JSON, localStorage) can
- * push the simulation somewhere unstable.
- */
-export const FORCE_BOUNDS: Record<keyof ForceParams, { min: number; max: number }> = {
-  charge: { min: -3000, max: 0 }, // negative = repulsion; bigger magnitude spreads dense graphs
-  linkDistance: { min: 5, max: 600 },
-  collideRadius: { min: 0, max: 120 },
-  pull: { min: 0, max: 30 },
 }
 
 /** Factory for the stock settings (deep copy so callers can mutate freely). */
 export function defaultSettings(): WorkbenchSettings {
   return {
-    layout: 'force',
-    force: { ...DEFAULT_FORCE },
     showLabels: true,
     preview: true,
     reflow: true,
     respread: false,
     showRoute: false,
     showPlanarity: false,
-    evenSpacing: false,
     snapToGrid: false,
     hiddenNodes: [],
     hiddenEdges: [],
     labelColors: {},
-    labelPulls: {},
   }
 }
 
@@ -111,55 +77,21 @@ function sanitizeLabelColors(raw: unknown): Record<string, string> {
   return out
 }
 
-/** Older settings stored a side name; map it to its angle. */
-const SIDE_ANGLES: Record<string, number> = { right: 0, up: 90, left: 180, down: 270 }
-
-/** Keep only well-formed `label → angle` entries from an untrusted pulls map,
- *  normalised to [0, 360). */
-function sanitizeLabelPulls(raw: unknown): LabelPulls {
-  const out: LabelPulls = {}
-  if (raw && typeof raw === 'object') {
-    for (const [label, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (!label) continue
-      const deg = typeof v === 'string' ? SIDE_ANGLES[v] : v
-      if (typeof deg === 'number' && Number.isFinite(deg)) out[label] = normAngle(Math.round(deg))
-    }
-  }
-  return out
-}
-
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-
-/** Coerce one possibly-bad force value to a finite number within its bound. */
-function clampForce(key: keyof ForceParams, v: unknown): number {
-  const b = FORCE_BOUNDS[key]
-  const n = typeof v === 'number' && Number.isFinite(v) ? v : DEFAULT_FORCE[key]
-  return clamp(n, b.min, b.max)
-}
-
-/** Normalise a fully-formed settings object: clamp the numbers, validate the
- *  layout, coerce the flags. Returns a fresh object. */
+/** Normalise a fully-formed settings object: coerce the flags and sanitise the
+ *  label lists and colours. Returns a fresh object; unknown fields (like the old
+ *  layout and force settings) are dropped. */
 export function clampSettings(s: WorkbenchSettings): WorkbenchSettings {
   return {
-    layout: LAYOUT_KINDS.includes(s.layout) ? s.layout : 'force',
-    force: {
-      charge: clampForce('charge', s.force?.charge),
-      linkDistance: clampForce('linkDistance', s.force?.linkDistance),
-      collideRadius: clampForce('collideRadius', s.force?.collideRadius),
-      pull: clampForce('pull', s.force?.pull),
-    },
     showLabels: !!s.showLabels,
     preview: !!s.preview,
     reflow: !!s.reflow,
     respread: !!s.respread,
     showRoute: !!s.showRoute,
     showPlanarity: !!s.showPlanarity,
-    evenSpacing: !!s.evenSpacing,
     snapToGrid: !!s.snapToGrid,
     hiddenNodes: sanitizeLabelList(s.hiddenNodes),
     hiddenEdges: sanitizeLabelList(s.hiddenEdges),
     labelColors: sanitizeLabelColors(s.labelColors),
-    labelPulls: sanitizeLabelPulls(s.labelPulls),
   }
 }
 
@@ -172,11 +104,7 @@ type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]>
 export function mergeSettings(patch: DeepPartial<WorkbenchSettings> | null | undefined): WorkbenchSettings {
   const base = defaultSettings()
   if (!patch || typeof patch !== 'object') return base
-  return clampSettings({
-    ...base,
-    ...patch,
-    force: { ...base.force, ...(patch.force ?? {}) },
-  } as WorkbenchSettings)
+  return clampSettings({ ...base, ...patch } as WorkbenchSettings)
 }
 
 /** The on-disk wrapper: a small marker + version around the settings payload,

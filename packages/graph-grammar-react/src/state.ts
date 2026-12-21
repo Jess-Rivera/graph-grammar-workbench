@@ -7,6 +7,7 @@ import { buildExample } from 'graph-grammar/examples'
 import type { NodeStyleResolver } from './nodeStyle.ts'
 import { mergeGrammars, type GrammarModule } from './mergeGrammars.ts'
 import { renameGlobalInRule } from './globalRefs.ts'
+import { startToGym } from './routes.ts'
 import { defaultSettings, clampSettings, parseSettings, serializeSettings, type WorkbenchSettings } from './settings.ts'
 
 /** localStorage key the view/layout settings persist under. */
@@ -79,6 +80,8 @@ export interface BatchRunSummary {
   edges: number
   /** Node count for each label in this run's final graph. */
   labelCounts: Record<string, number>
+  /** Steps from Start to Gym along the map's routes, or null when there is no route. */
+  startToGym: number | null
 }
 
 /** Options for a seed-sweep batch run (see {@link AppState.runBatch}). */
@@ -101,7 +104,7 @@ export type AppEvent =
   | 'recenter' // request the graph view to re-frame/centre
   | 'modules' // the set of loaded grammar modules changed (add/remove/replace)
   | 'batch' // batch-run results changed (new batch, navigation, or cleared)
-  | 'settings' // view / layout preferences changed (force tuning, display toggles)
+  | 'settings' // view preferences changed (display toggles, filters, colours)
 
 type Listener = () => void
 
@@ -161,7 +164,7 @@ export class AppState {
    *  renderer reads this each frame; set it via `<Workbench nodeStyle={…}>`. */
   nodeStyle?: NodeStyleResolver
   /**
-   * Frequently-adjusted view/layout preferences (force tuning, display toggles).
+   * Frequently-adjusted view preferences (display toggles, filters, colours).
    * Distinct from the authored grammar/graph: these are workspace prefs, kept
    * OUT of undo/redo, auto-persisted to localStorage, and serialisable to a
    * portable JSON file. Mutate only through {@link setSettings}.
@@ -244,18 +247,13 @@ export class AppState {
   // ---- view / layout settings ----
 
   /**
-   * Patch the workbench settings (force tuning, display toggles, layout). The
-   * patch is merged over the current values, clamped to valid ranges, persisted
-   * to localStorage, and broadcast via the `settings` event so the renderer and
-   * toolbar re-sync. `force` is shallow-merged so `{ force: { charge } }` keeps
-   * the other force knobs.
+   * Patch the workbench settings (display toggles, filters, label colours). The
+   * patch is merged over the current values, sanitised, persisted to
+   * localStorage, and broadcast via the `settings` event so the renderer and
+   * toolbar re-sync.
    */
   setSettings(patch: Partial<WorkbenchSettings>) {
-    this.settings = clampSettings({
-      ...this.settings,
-      ...patch,
-      force: { ...this.settings.force, ...(patch.force ?? {}) },
-    })
+    this.settings = clampSettings({ ...this.settings, ...patch })
     this.persistSettings()
     this.emit('settings')
   }
@@ -566,6 +564,7 @@ export class AppState {
         acc[n.label] = (acc[n.label] ?? 0) + 1
         return acc
       }, {}),
+      startToGym: startToGym(r.graph)?.steps ?? null,
     }))
   }
 

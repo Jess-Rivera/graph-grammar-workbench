@@ -9,26 +9,22 @@ import { setClip, getClip } from './clipboard.ts'
 import { flash } from './toast.ts'
 import {
   createLayout,
-  DEFAULT_FORCE,
   GRID_SPACING,
   canvasToGridY,
   gridCellOf,
   toGridCell,
-  type ForceParams,
   type GraphLayout,
-  type LabelPulls,
-  type LayoutKind,
   type LayoutLink,
   type LayoutNode,
 } from './layout/index.ts'
 import { defaultSettings, type WorkbenchSettings } from './settings.ts'
-import { shortestRoute, nodesLabelled, type Route } from './routes.ts'
+import { MAP_ROUTES, chainRoute, startToGym, type Route } from './routes.ts'
 import { isPlanar } from './planarity.ts'
 
 // ============================================================================
 // GraphRenderer — the imperative heart of the host-graph view. This is the one
-// piece we deliberately keep OUT of React. Node layout is delegated to a
-// pluggable `GraphLayout` (force / Dagre / ELK …); rendering is a single
+// piece we deliberately keep OUT of React. Node layout is delegated to the grid
+// `GraphLayout` (nodes sit on gx/gy dot-grid points); rendering is a single
 // <canvas> (no per-element DOM) so thousands of nodes stay interactive. React
 // owns the surrounding chrome and talks to this class through a method/callback
 // API.
@@ -96,13 +92,15 @@ export interface RendererHandlers {
   onRoutes?: (r: GraphRoutes) => void
 }
 
-/** What the bottom-left readout shows. `measure` is the shortest route between
- *  exactly two selected nodes (undefined while the selection is not two nodes,
- *  null when they are not connected). `gym` is Start to Gym while the toggle is
+/** What the bottom-left readout shows. `measure` is the route through the
+ *  selected nodes in click order (undefined while fewer than two are selected,
+ *  null when any leg is cut off). `gym` is Start to Gym while the toggle is
  *  on (undefined when off, null when either end is missing or cut off). `planar`
  *  is whether the map can be drawn without crossing links (undefined when off). */
 export interface GraphRoutes {
   measure: Route | null | undefined
+  /** How many selected nodes `measure` walks through (0 when it is undefined). */
+  measureStops: number
   gym: Route | null | undefined
   planar: boolean | undefined
 }
@@ -117,12 +115,6 @@ const GRID_DOT_MIN_GAP = 8
 export class GraphRenderer {
   private ctx: CanvasRenderingContext2D
   private layout: GraphLayout
-  private layoutKind: LayoutKind = 'force'
-  /** Live force tuning. Seeded from app.settings and re-applied to whichever
-   *  layout is current (so a layout swap inherits it). */
-  private forceParams: ForceParams = { ...DEFAULT_FORCE }
-  /** Per-label pulls, likewise re-applied to whichever layout is current. */
-  private labelPulls: LabelPulls = {}
   /** Last settings the renderer applied, so `applySettings` can diff and touch
    *  only what actually changed (e.g. flipping `showLabels` won't reheat the sim). */
   private appliedSettings: WorkbenchSettings = defaultSettings()
@@ -169,17 +161,12 @@ export class GraphRenderer {
   private reheatOnEdgeChange = true
   private highlightTTL = 0
   private showRoute = false
-  private evenSpacing = false
   private showPlanarity = false
-  private routes: GraphRoutes = { measure: undefined, gym: undefined, planar: undefined }
+  private routes: GraphRoutes = { measure: undefined, measureStops: 0, gym: undefined, planar: undefined }
   private routeEdges = new Map<string, string>()
   private routeNodes = new Map<string, string>()
   private matchedNodes = new Set<string>()
   private fitAfterSettle = false
-  /** While true, re-fit on every layout tick (not just at the end) so the view
-   *  stays framed as the graph spreads out — e.g. when flipping between batch
-   *  runs or loading a new graph, the nodes stay centred the whole settle. */
-  private fitDuringSettle = false
   /** Grid layout: keep (0,0) at the top left and the whole graph in view as it
    *  grows. A manual zoom or pan turns it off; Fit to view or a reset turns it on. */
   private gridAutoFit = true
@@ -247,8 +234,7 @@ export class GraphRenderer {
     this.ctx = canvas.getContext('2d')!
     this.bindEvents()
 
-    this.layout = createLayout(this.layoutKind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
-    this.layout.setEvenSpacing?.(this.evenSpacing)
+    this.layout = createLayout(this.layoutCallbacks())
 
     this.unsubs.push(this.app.on('graph', () => this.syncFromEngine(true)))
     this.unsubs.push(this.app.on('grammar', () => this.syncFromEngine(true)))
@@ -256,12 +242,10 @@ export class GraphRenderer {
     this.unsubs.push(this.app.on('rules', () => this.updateMatchPreview()))
     this.unsubs.push(this.app.on('recenter', () => this.recenter()))
     this.unsubs.push(this.app.on('settings', () => this.applySettings(this.app.settings)))
-    this.unsubs.push(this.app.on('running', () => this.layout.setGenerating?.(this.app.running)))
     window.addEventListener('resize', this.onResize)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('keydown', this.onKeyDown)
-    // Adopt any persisted/custom settings before the first sync so the graph
-    // settles under the right layout + forces from the start.
+    // Adopt any persisted/custom settings before the first sync.
     this.applySettings(this.app.settings)
     this.syncFromEngine(true)
   }
@@ -277,17 +261,12 @@ export class GraphRenderer {
   }
 
   // ----------------------------------------------------------- layout engine
-  getLayoutKind(): LayoutKind {
-    return this.layoutKind
-  }
-
-  /** Layout lifecycle callbacks. `fitDuringSettle` keeps the view framed on
-   *  every tick (so the graph stays centred as it spreads); `fitAfterSettle`
-   *  locks in a final fit once the simulation comes to rest. */
+  /** Layout lifecycle callbacks. While `gridAutoFit` is on, every tick re-frames
+   *  the view; `fitAfterSettle` locks in a final fit once the layout finishes. */
   private layoutCallbacks() {
     return {
       onTick: () => {
-        if (this.fitDuringSettle || (this.layoutKind === 'grid' && this.gridAutoFit)) this.fit()
+        if (this.gridAutoFit) this.fit()
         this.requestDraw()
       },
       onEnd: () => {
@@ -295,73 +274,29 @@ export class GraphRenderer {
           this.fitAfterSettle = false
           this.fit()
         }
-        this.fitDuringSettle = false
       },
     }
   }
 
-  setLayout(kind: LayoutKind) {
-    if (kind === this.layoutKind) return
-    this.layout.destroy()
-    this.layoutKind = kind
-    this.layout = createLayout(kind, this.layoutCallbacks(), this.forceParams, this.labelPulls)
-    this.layout.setEvenSpacing?.(this.evenSpacing)
-    this.layout.setGenerating?.(this.app.running)
-    this.layout.setGraph(this.nodes, this.links)
-    this.fitAfterSettle = true // re-frame once the new layout settles
-    this.layout.run(true)
-    this.requestDraw()
-  }
-
-  /** Live force tuning (repulsion / link distance / collision). Applied to the
-   *  current layout and remembered so a layout swap inherits it. */
-  setForceParams(p: Partial<ForceParams>) {
-    this.forceParams = { ...this.forceParams, ...p }
-    this.layout.setForceParams?.(this.forceParams)
-  }
-
-  getForceParams(): ForceParams {
-    return { ...this.forceParams }
-  }
-
   /**
    * Reconcile the renderer to a settings object, touching only what changed so a
-   * cheap toggle (e.g. labels) never reheats the simulation. Driven by the
+   * cheap toggle (e.g. labels) never re-lays-out the graph. Driven by the
    * `settings` event; also run once at construction to adopt persisted prefs.
    */
   private applySettings(s: WorkbenchSettings) {
     const prev = this.appliedSettings
     this.appliedSettings = s
-    if (s.layout !== prev.layout) this.setLayout(s.layout)
     if (s.showLabels !== prev.showLabels) this.setShowLabels(s.showLabels)
     if (s.preview !== prev.preview) this.setPreview(s.preview)
     if (s.reflow !== prev.reflow) this.setReheatOnEdgeChange(s.reflow)
     if (!sameLabelList(prev.hiddenNodes, s.hiddenNodes)) this.setHiddenNodeLabels(s.hiddenNodes)
     if (!sameLabelList(prev.hiddenEdges, s.hiddenEdges)) this.setHiddenEdgeLabels(s.hiddenEdges)
     if (s.respread !== prev.respread) this.setRespread(s.respread)
-    if (s.evenSpacing !== this.evenSpacing) {
-      this.evenSpacing = s.evenSpacing
-      this.layout.setEvenSpacing?.(s.evenSpacing)
-    }
     if (s.showRoute !== this.showRoute || s.showPlanarity !== this.showPlanarity) {
       this.showRoute = s.showRoute
       this.showPlanarity = s.showPlanarity
       this.updateRoutes()
       this.requestDraw()
-    }
-    const f = s.force
-    const pf = prev.force
-    if (
-      f.charge !== pf.charge ||
-      f.linkDistance !== pf.linkDistance ||
-      f.collideRadius !== pf.collideRadius ||
-      f.pull !== pf.pull
-    ) {
-      this.setForceParams(f)
-    }
-    if (!sameLabelColors(prev.labelPulls, s.labelPulls)) {
-      this.labelPulls = { ...s.labelPulls }
-      this.layout.setLabelPulls?.(this.labelPulls)
     }
     // A per-label colour change doesn't touch topology or positions, but it does
     // invalidate the resolved-style cache: bump the epoch so the next draw recolours.
@@ -699,10 +634,8 @@ export class GraphRenderer {
 
     this.assignParallelOffsets()
     this.layout.setGraph(this.nodes, this.links)
-    // (Re)run when the node OR edge set actually changed — pure label/prop edits
-    // (same nodes, same edges) still don't re-lay-out the whole graph.
-    // The grid layout reads gx/gy, so a prop change can move a node there too.
-    if (reheat && (structural || this.layoutKind === 'grid')) this.layout.run(true)
+    // The grid layout reads gx/gy, so any sync (even a prop edit) can move a node.
+    if (reheat) this.layout.run(true)
     if (this.app.lastHighlight) this.highlightTTL = 60
     this.updateRoutes()
     this.updateMatchPreview()
@@ -900,31 +833,9 @@ export class GraphRenderer {
     return min
   }
 
+  /** Graph point (0,0) at the top left, the whole graph in view, spare room right and below. */
   fit() {
     if (!this.nodes.length) return
-    if (this.layoutKind === 'grid') return this.fitGrid()
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    for (const n of this.nodes) {
-      minX = Math.min(minX, n.x ?? 0)
-      minY = Math.min(minY, n.y ?? 0)
-      maxX = Math.max(maxX, n.x ?? 0)
-      maxY = Math.max(maxY, n.y ?? 0)
-    }
-    const pad = 60
-    const w = this.canvas.clientWidth || 800
-    const h = this.canvas.clientHeight || 600
-    const k = Math.min(w / (maxX - minX + pad * 2), h / (maxY - minY + pad * 2), 2)
-    this.transform.k = k
-    this.transform.x = w / 2 - ((minX + maxX) / 2) * k
-    this.transform.y = h / 2 - ((minY + maxY) / 2) * k
-    this.requestDraw()
-  }
-
-  /** Grid layout fit: graph point (0,0) at the top left, the whole graph in view, spare room right and below. */
-  private fitGrid() {
     let minX = 0
     let minY = 0
     let maxX = 0
@@ -946,35 +857,9 @@ export class GraphRenderer {
   }
 
   recenter() {
-    if (this.layoutKind === 'grid') {
-      // Grid positions come from gx/gy: never shift the nodes, only re-frame.
-      this.gridAutoFit = true
-      this.fit()
-      return
-    }
-    if (this.nodes.length) {
-      let cx = 0
-      let cy = 0
-      for (const n of this.nodes) {
-        cx += n.x ?? 0
-        cy += n.y ?? 0
-      }
-      cx /= this.nodes.length
-      cy /= this.nodes.length
-      if (Math.abs(cx) > 0.01 || Math.abs(cy) > 0.01) {
-        for (const n of this.nodes) {
-          if (n.x != null) n.x -= cx
-          if (n.y != null) n.y -= cy
-          if (n.fx != null) n.fx -= cx
-          if (n.fy != null) n.fy -= cy
-        }
-      }
-    }
+    // Grid positions come from gx/gy: never shift the nodes, only re-frame.
+    this.gridAutoFit = true
     this.fit()
-    this.fitAfterSettle = true
-    // Keep framing the graph while a reheated layout settles, so flipping
-    // between batch runs / loading a graph stays centred the whole time.
-    this.fitDuringSettle = true
   }
 
   // ------------------------------------------------------------- events
@@ -990,7 +875,6 @@ export class GraphRenderer {
       (e) => {
         e.preventDefault()
         this.fitAfterSettle = false
-        this.fitDuringSettle = false
         this.gridAutoFit = false
         const rect = c.getBoundingClientRect()
         const sx = e.clientX - rect.left
@@ -1024,22 +908,22 @@ export class GraphRenderer {
     this.requestDraw()
   }
 
-  /** Recompute the measured route (exactly two nodes selected) and the Start to
-   *  Gym route (toggle on), then tell React. Cheap: one breadth-first search each. */
+  /** Recompute the measured route (two or more nodes selected, walked in click
+   *  order) and the Start to Gym route (toggle on), then tell React. Cheap: one
+   *  breadth-first search per leg. */
   private updateRoutes() {
     const g = this.app.engine.graph
     const idx = this.app.engine.index
+    // The selection Set keeps insertion order, so Ctrl+click order is the stop order.
+    // Both readouts walk the map's routes only: labelled links, never the base grid.
     const sel = [...this.selectedIds].filter((id) => idx.nodes.has(id))
-    const measure = sel.length === 2 ? shortestRoute(g, [sel[0]], [sel[1]]) : undefined
+    const measure = sel.length >= 2 ? chainRoute(g, sel, MAP_ROUTES) : undefined
+    const measureStops = sel.length >= 2 ? sel.length : 0
     let gym: Route | null | undefined
-    if (this.showRoute) {
-      const starts = nodesLabelled(g, 'Start')
-      const gyms = nodesLabelled(g, 'Gym')
-      gym = starts.length && gyms.length ? shortestRoute(g, starts, gyms) : null
-    }
+    if (this.showRoute) gym = startToGym(g)
     // Linear time (LR planarity test); cheap enough to redo on every change.
     const planar = this.showPlanarity ? isPlanar(g) : undefined
-    this.routes = { measure, gym, planar }
+    this.routes = { measure, measureStops, gym, planar }
     // Measure drawn over Gym where they share a link or node.
     this.routeEdges = new Map()
     this.routeNodes = new Map()
@@ -1226,7 +1110,6 @@ export class GraphRenderer {
   private onDown(e: PointerEvent) {
     if (e.button !== 0) return
     this.fitAfterSettle = false
-    this.fitDuringSettle = false
     this.canvas.setPointerCapture(e.pointerId)
     const { sx, sy } = this.localXY(e)
     const node = this.nodeAt(sx, sy)
@@ -1303,8 +1186,8 @@ export class GraphRenderer {
       return
     }
     if (this.dragNode) {
-      this.layout.dragEnd(this.dragNode, e.shiftKey) // Shift = keep pinned
-      if (this.layoutKind === 'grid') this.writeGridCell(this.dragNode)
+      this.layout.dragEnd(this.dragNode, e.shiftKey)
+      this.writeGridCell(this.dragNode)
       this.dragNode = null
     } else if (this.edgeFrom) {
       const target = this.nodeAt(sx, sy)
@@ -1405,7 +1288,7 @@ export class GraphRenderer {
     ctx.scale(this.dpr, this.dpr)
     ctx.translate(this.transform.x, this.transform.y)
     ctx.scale(this.transform.k, this.transform.k)
-    if (this.layoutKind === 'grid') this.drawGridDots(ctx)
+    this.drawGridDots(ctx)
 
     const hl = this.app.lastHighlight
     const highlightOn = this.highlightTTL > 0 && hl

@@ -1,30 +1,9 @@
-import type { ForceParams, GraphLayout, LabelPulls, LayoutKind, LayoutHandlers } from './types.ts'
-import { ForceLayout } from './force.ts'
-import { DagreLayout } from './dagre.ts'
-import { ElkLayout } from './elk.ts'
-import { RouteLayout } from './route.ts'
+import type { GraphLayout, LayoutHandlers } from './types.ts'
 import { GridLayout } from './grid.ts'
 
-/** `forceParams` seeds the force simulation so swapping layouts (or recreating
- *  one) inherits the current repulsion / distance / collision tuning. */
-export function createLayout(
-  kind: LayoutKind,
-  h: LayoutHandlers,
-  forceParams?: Partial<ForceParams>,
-  labelPulls?: LabelPulls,
-): GraphLayout {
-  switch (kind) {
-    case 'dagre':
-      return new DagreLayout(h)
-    case 'elk':
-      return new ElkLayout(h)
-    case 'route':
-      return new RouteLayout(h)
-    case 'grid':
-      return new GridLayout(h)
-    default:
-      return new ForceLayout(h, forceParams, labelPulls)
-  }
+/** The graph view's layout. Grid is the only one: nodes sit on their gx/gy points. */
+export function createLayout(h: LayoutHandlers): GraphLayout {
+  return new GridLayout(h)
 }
 
 export * from './types.ts'

@@ -32,16 +32,8 @@ export { AppState } from './state.ts'
 export type { AppEvent, AppSnapshot, LoadedModule, BatchRunSummary, BatchRunOptions } from './state.ts'
 
 // --- workbench settings (serialisable view/layout prefs) --------------------
-export {
-  defaultSettings,
-  clampSettings,
-  mergeSettings,
-  serializeSettings,
-  parseSettings,
-  FORCE_BOUNDS,
-} from './settings.ts'
-export type { WorkbenchSettings, ForceParams, LabelPulls, ParseSettingsResult } from './settings.ts'
-export { LayoutSettings } from './components/controls/LayoutSettings.tsx'
+export { defaultSettings, clampSettings, mergeSettings, serializeSettings, parseSettings } from './settings.ts'
+export type { WorkbenchSettings, ParseSettingsResult } from './settings.ts'
 
 // --- multi-grammar composition (grammars as composable modules) -------------
 export { mergeGrammars } from './mergeGrammars.ts'

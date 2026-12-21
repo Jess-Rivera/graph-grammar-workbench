@@ -122,14 +122,24 @@ export function BatchRun() {
   )
 }
 
-/** Average, min and max across every loaded batch run: totals, then each node label. */
+/** Average, min and max across every loaded batch run: totals, Start to Gym, then each node label. */
 function BatchSummary({ runs }: { runs: BatchRunSummary[] }) {
   if (runs.length === 0) return null
   const labels = [...new Set(runs.flatMap((r) => Object.keys(r.labelCounts)))].sort((a, b) => a.localeCompare(b))
-  const rows: Array<[string, number[]]> = [
+  // Runs with no Start to Gym route are left out of its numbers, and counted in its title.
+  const gymSteps = runs.map((r) => r.startToGym).filter((s): s is number => s !== null)
+  const noRoute = runs.length - gymSteps.length
+  const rows: Array<[string, number[], string?]> = [
     ['nodes', runs.map((r) => r.nodes)],
     ['edges', runs.map((r) => r.edges)],
     ['steps', runs.map((r) => r.steps)],
+    [
+      'Start to Gym',
+      gymSteps,
+      noRoute
+        ? `Steps along the map's routes. ${noRoute} of ${runs.length} runs had no route and are left out.`
+        : "Steps along the map's routes (labelled links, no base nodes).",
+    ],
     // a label missing from a run counts as 0 in that run
     ...labels.map((l): [string, number[]] => [l, runs.map((r) => r.labelCounts[l] ?? 0)]),
   ]
@@ -148,12 +158,21 @@ function BatchSummary({ runs }: { runs: BatchRunSummary[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(([name, values], i) => (
-            <tr key={name} className={i === 3 ? 'first-label' : undefined}>
-              <td>{name}</td>
-              <td>{(values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)}</td>
-              <td>{Math.min(...values)}</td>
-              <td>{Math.max(...values)}</td>
+          {rows.map(([name, values, title], i) => (
+            <tr key={name} className={i === 4 ? 'first-label' : undefined} title={title}>
+              <td>
+                {name}
+                {name === 'Start to Gym' && noRoute > 0 && <span className="batch-noroute"> ({noRoute} none)</span>}
+              </td>
+              {values.length ? (
+                <>
+                  <td>{(values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)}</td>
+                  <td>{Math.min(...values)}</td>
+                  <td>{Math.max(...values)}</td>
+                </>
+              ) : (
+                <td colSpan={3}>no route</td>
+              )}
             </tr>
           ))}
         </tbody>

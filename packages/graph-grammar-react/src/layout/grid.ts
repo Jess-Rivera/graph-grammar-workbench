@@ -35,7 +35,7 @@ export class GridLayout extends StaticLayout {
   readonly kind: LayoutKind = 'grid'
 
   /**
-   * Place nodes now, not after the debounce the other static layouts use. During
+   * Place nodes now, not after the debounce the static base uses. During
    * Play steps come faster than the debounce, so nodes kept their seed spot until
    * the run stopped and then jumped to their point. Reading gx/gy is cheap.
    */

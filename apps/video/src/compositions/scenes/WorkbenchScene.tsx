@@ -39,7 +39,6 @@ export function WorkbenchScene({ scene, durationInFrames }: { scene: WorkbenchSc
   const [{ app, keyframes }] = useState(() => {
     const a = new AppState()
     a.loadGrammar(buildExample(scene.exampleKey), `Video: ${scene.exampleKey}`)
-    if (scene.layout) a.setSettings({ layout: scene.layout })
     return { app: a, keyframes: baked ? [bakeKeyframe(a.engine.graph, null)] : ([] as Keyframe[]) }
   })
 

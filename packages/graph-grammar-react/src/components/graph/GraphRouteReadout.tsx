@@ -4,9 +4,10 @@ import type { Route } from '../../routes.ts'
 const steps = (r: Route) => `${r.steps} ${r.steps === 1 ? 'step' : 'steps'}`
 
 /** Bottom-left readout: Start to Gym and planarity (toolbar toggles) and the
- *  route between two selected nodes (click one, Ctrl+click another). */
+ *  route through the selected nodes in click order (click one, Ctrl+click the
+ *  next, and so on). */
 export function GraphRouteReadout({ routes }: { routes: GraphRoutes }) {
-  const { measure, gym, planar } = routes
+  const { measure, measureStops, gym, planar } = routes
   if (measure === undefined && gym === undefined && planar === undefined) return null
   return (
     <div className="graph-routes">
@@ -30,7 +31,7 @@ export function GraphRouteReadout({ routes }: { routes: GraphRoutes }) {
       {measure !== undefined && (
         <div className="gr-row">
           <span className="gr-swatch measure" />
-          <span className="gr-name">Selected 2</span>
+          <span className="gr-name">Selected {measureStops}</span>
           <span className="gr-val">{measure ? steps(measure) : 'not connected'}</span>
         </div>
       )}

@@ -32,12 +32,9 @@ interface Props {
   showPlanarity: boolean
   setShowPlanarity: (v: boolean) => void
   setShowRoute: (v: boolean) => void
-  evenSpacing: boolean
-  setEvenSpacing: (v: boolean) => void
-  isForce: boolean
 }
 
-/** Floating toolbar over the host-graph canvas. Layout engine, Fit, and Re-run
+/** Floating toolbar over the host-graph canvas. Fit and Re-run
  *  layout live in the canvas right-click menu, so this stays focused on the
  *  editing brush and display toggles. */
 export function GraphToolbar(p: Props) {
@@ -93,22 +90,6 @@ export function GraphToolbar(p: Props) {
       <label className="tb-check" title="Show whether the map can be drawn flat with no two links crossing">
         <input type="checkbox" checked={p.showPlanarity} onChange={(e) => p.setShowPlanarity(e.target.checked)} />
         planarity
-      </label>
-      <label
-        className="tb-check"
-        title={
-          p.isForce
-            ? 'Space nodes by how many steps apart they are, so long corridors stretch out evenly (Force layout)'
-            : 'Even spacing applies to the Force layout'
-        }
-      >
-        <input
-          type="checkbox"
-          checked={p.evenSpacing}
-          disabled={!p.isForce}
-          onChange={(e) => p.setEvenSpacing(e.target.checked)}
-        />
-        even spacing
       </label>
     </div>
   )

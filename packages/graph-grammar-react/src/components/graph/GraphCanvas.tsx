@@ -6,7 +6,7 @@ import { useContextMenu } from '../ContextMenu.tsx'
 import { GraphRenderer, type GraphMode, type ContextPayload, type GraphRoutes } from '../../graphRenderer.ts'
 import { hasClip } from '../../clipboard.ts'
 import type { NodeStyleResolver } from '../../nodeStyle.ts'
-import { LAYOUTS, type LayoutNode } from '../../layout/index.ts'
+import type { LayoutNode } from '../../layout/index.ts'
 import { GraphToolbar } from './GraphToolbar.tsx'
 import { GraphNodeInspector } from './GraphNodeInspector.tsx'
 import { GraphEdgeInspector } from './GraphEdgeInspector.tsx'
@@ -27,7 +27,7 @@ interface GraphCanvasProps {
 /**
  * React wrapper around the imperative GraphRenderer. React owns the chrome
  * (toolbar, node inspector, context menu); the renderer owns the canvas, the
- * d3-force layout, and pointer interaction. `active` is true when the graph tab
+ * grid layout, and pointer interaction. `active` is true when the graph tab
  * is visible , used to (re)frame after the canvas gains real dimensions.
  */
 export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, readOnly = false }: GraphCanvasProps) {
@@ -42,13 +42,18 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, read
   const [selectedEdge, setSelectedEdge] = useState<GEdge | null>(null)
   const [mode, setMode] = useState<GraphMode>('select')
   const [brush, setBrush] = useState('A')
-  const [routes, setRoutes] = useState<GraphRoutes>({ measure: undefined, gym: undefined, planar: undefined })
+  const [routes, setRoutes] = useState<GraphRoutes>({
+    measure: undefined,
+    measureStops: 0,
+    gym: undefined,
+    planar: undefined,
+  })
   // Display toggles AND the label filter live in app.settings (persisted +
   // serialisable). The renderer self-applies them off the `settings` event, so
   // these are read-only mirrors for the toolbar / legend; flipping one routes
   // through app.setSettings(...). Keeping the hidden sets in settings is what lets
   // the legend chips (Stats) and the filter popover stay in sync.
-  const { showLabels, preview, reflow, respread, showRoute, showPlanarity, evenSpacing } = app.settings
+  const { showLabels, preview, reflow, respread, showRoute, showPlanarity } = app.settings
   const hiddenNodes = new Set(app.settings.hiddenNodes)
   const hiddenEdges = new Set(app.settings.hiddenEdges)
 
@@ -124,7 +129,6 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, read
         { label: 'Delete edge', danger: true, action: () => r.deleteEdge(edge) },
       ])
     } else {
-      const activeLayout = app.settings.layout
       menu.open(p.clientX, p.clientY, [
         {
           label: `Add “${brushRef.current}” node here`,
@@ -139,12 +143,6 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, read
         ...(r.hasDimmed()
           ? [{ label: `Show all (${r.dimmedCount()} dimmed)`, hint: '⇧H', action: () => r.clearDimmed() }]
           : []),
-        { separator: true },
-        ...LAYOUTS.map((l) => ({
-          label: `${l.kind === activeLayout ? '✓ ' : '    '}${l.label} layout`,
-          hint: l.kind === activeLayout ? undefined : l.blurb,
-          action: () => app.setSettings({ layout: l.kind }),
-        })),
       ])
     }
   }
@@ -201,7 +199,6 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, read
   const setRespread = (v: boolean) => app.setSettings({ respread: v })
   const setShowRoute = (v: boolean) => app.setSettings({ showRoute: v })
   const setShowPlanarity = (v: boolean) => app.setSettings({ showPlanarity: v })
-  const setEvenSpacing = (v: boolean) => app.setSettings({ evenSpacing: v })
   const setHiddenEdgesBoth = (next: Set<string>) => app.setSettings({ hiddenEdges: [...next] })
   const setHiddenNodesBoth = (next: Set<string>) => app.setSettings({ hiddenNodes: [...next] })
 
@@ -267,9 +264,6 @@ export function GraphCanvas({ active, nodeStyle, inspectorHost, onRenderer, read
         showPlanarity={showPlanarity}
         setShowPlanarity={setShowPlanarity}
         setShowRoute={setShowRoute}
-        evenSpacing={evenSpacing}
-        setEvenSpacing={setEvenSpacing}
-        isForce={app.settings.layout === 'force'}
       />
       <GraphRouteReadout routes={routes} />
       <GraphShortcuts />

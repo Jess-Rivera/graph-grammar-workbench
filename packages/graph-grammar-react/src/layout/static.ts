@@ -1,14 +1,13 @@
 import type { GraphLayout, LayoutLink, LayoutHandlers, LayoutKind, LayoutNode } from './types.ts'
 
 // ============================================================================
-// Base for one-shot (non-physics) layouts like Dagre and ELK. They compute node
-// positions in a single pass; recomputes are debounced so rapid graph changes
-// (e.g. during Play) coalesce. Dragging a node just moves it , no relayout.
+// Base for one-shot (non-physics) layouts, now only the grid. It computes node
+// positions in a single pass; `run` here debounces recomputes (the grid
+// overrides it to place nodes at once). Dragging a node just moves it.
 // ============================================================================
 
 export abstract class StaticLayout implements GraphLayout {
   abstract readonly kind: LayoutKind
-  readonly interactive = false
   protected nodes: LayoutNode[] = []
   protected links: LayoutLink[] = []
   protected disposed = false
