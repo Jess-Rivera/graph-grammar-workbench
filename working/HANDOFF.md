@@ -1,48 +1,29 @@
-# Handoff: graph-grammar-workbench fork
+# Handoff
 
-Updated 2026-12-21, session 14 (end). Rewrite each session; keep it short (under 4 KB). Longer design lives in `working/docs/`.
+Updated 2026-12-21, session 15. Keep under 2 KB. Rewrite each session.
 
 ## Working with Jess
 
-- Jess's own tool for sketching PokeSurvivor #130 map rules. Nothing goes upstream. Never touch `packages/graph-grammar-native`.
-- Jess is a beginner at JS and grammars. They write populate logic and grammar rules themselves: explain fixes with full rule names and example expressions, never write their grammars. Build editor/engine code directly when asked.
-- Design mode: no code until Jess says a design is settled. Read `populate.js` and the grammar before asking; never ask what the code or grammar already answers (Jess was frustrated by obvious questions this session). Do not write story designs into docs: Jess keeps their own notes.
-- All story enforcement lives in `populate.js`. The map editor only builds the base layout and picks the story.
-- Give only git commands. Commits: no Co-Authored-By, no AI signature. No em-dashes.
+- PokeSurvivor #130 map tool. Fork only; never touch `packages/graph-grammar-native`.
+- Jess writes populate logic and grammar rules. Explain with full rule names; never write their grammars or story designs. Jess keeps their own design notes.
+- Design mode until Jess says settled. Read `populate.js`, the grammar and `populate info.xlsx` first. Never ask plumbing questions or what pass order already answers: state the obvious choice and move on.
+- All story enforcement lives in `populate.js`; grammar only builds layout and picks the story.
+- Give git commands only. No Co-Authored-By, no AI signature, no em-dashes.
 
-## Git state
+## State
 
-- Branch `grid-cycle`. Everything from this session is uncommitted (react package, `apps/video` one line, `pnpm-lock.yaml`). Checked: tsc clean, 102 react tests pass, eslint clean except the old `RunControls.tsx` warning.
-
-## Built this session (editor)
-
-- Labels match case-insensitively for the Start to Gym readout (`routes.ts nodesLabelled`).
-- Start to Gym and "Selected n" walk labelled links only, never `base` nodes (`MAP_ROUTES`, `startToGym` in `routes.ts`). Selected n chains Ctrl+click stops in order.
-- Grid is the only layout: force, dagre, elk, route removed with their UI, settings, deps. `apps/video` no longer sets a layout (its force baking will look wrong; Jess does not use it).
-- Batch summary has a Start to Gym avg/min/max row; runs with no route are excluded and counted.
-
-## Story props (populate), settled with Jess
-
-- Pass order: defaults, then story enforcement (sets a story-placed marker), then upgrades. Later passes and `pathCells` skip marked rooms. Story pass may overwrite defaults.
-- Kind boosts go in a new `KIND_OVERRIDES` (story, arc, role, full replacement table), falling back to `KIND_WEIGHTS`.
-- Settled: extremeDanger, hiddenShortcut (Devon Scope, Big Chest/Key on B), redHerringBoss, lockKey (one key, two locks, group id), oneWayShortcut. Jess holds details. Nothing implemented.
-- Object notes: "pair id" is now "group id"; story-mandated objects (Step 0) are placed first in the objects pass and do not use the extra-group roll. Dead groups across one-way links are fine. `working/docs/prevSessionDesignNotes.md` not yet updated for this.
-- Open: hub (LL). Jess wanted a `hub` node inside the A/B loop; paused while fixing corridor maps. Then Short-Short: openField, puzzleChase, simpleLockKey.
-
-## Grammar work Jess did (verify next session)
-
-- `debugMap` global ("random", "LL", "LL:hub") gates cycle-type and story rules.
-- Start placement retries: writable `startMaxBand` (0.9) and `startSet`; `PSG2c Goal Placement fallback` resets Start and lowers the band. Both PSG1 and PSG2c need max applications 0. Reset leaves `cycleSet` on the old base node.
-- Gym placed right after Goal (priority 950) on Goal's far side; check must be one line with `or`.
-- `minGap` 4. Corridor-width check in `R2 Walk` offered, not done.
+- Branch `grid-cycle`. Only this file is uncommitted.
+- Every story is designed (Jess has details): LL brawnOrBrain, hub; LS hiddenShortcut, extremeDanger, lockKey, redHerringBoss, oneWayShortcut; SS openField, puzzleChase, simpleLockKey. None implemented. The xlsx simpleLockKey row is outdated.
+- `minGap` is 5, which guarantees cells inside the A/B loop.
 
 ## Next
 
-- Elite Four: its own grammar. Map 9 of each loop, fixed small grid, Start at (0, 0), one arena per quadrant, few rooms, web-like links. Exit is game code. Normal grammar `gymMax` becomes 8 (adjust `progress` sizing). Legendary hub and arena are game rooms, not grammar.
-- Batch on big maps (Loop 6, Gym 12) is slow; Jess is fine with it. Chunked batch or profiling offered.
+- Implement stories in the `populate.js` story pass (defaults, story, upgrades; story-placed rooms skipped later).
+- Pinned until story work is done: Elite Four grammar (map 9, small fixed grid, Start at (0, 0), arena per quadrant; normal `gymMax` becomes 8).
 
 ## Traps
 
-- Rule checks: every line is ANDed; use `or` with brackets on one line. `=` compares. Missing prop: comparisons fail, `!prop` is true.
-- Populate: syntax error shows no line. Ctrl+Z on Populate undoes the main grammar. `console.log` of a missing prop shows `null`.
-- `graphRenderer.ts` has 2 NUL bytes; several files are CRLF.
+- Grid already links every neighbour pair (unlabelled). Spokes, field and locks relabel those links; `addLink` makes duplicates.
+- `pathCells` and `arcOf` need `side`; `pathCells` is collected before the story pass.
+- Rule checks: lines are ANDed; `or` with brackets on one line. `=` compares. Missing prop: comparisons fail, `!prop` is true.
+- Populate syntax errors show no line. Ctrl+Z on Populate undoes the main grammar.
