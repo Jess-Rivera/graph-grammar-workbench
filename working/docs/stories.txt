@@ -1,0 +1,124 @@
+extremeDanger (Long-Short map)
+
+- Which arc: the short arc. In a Long-Short map only route A can be long, so the short arc is always B.
+- Pass order in populate.js: three passes over pathCells.
+  a. Defaults: every cell gets encounter / wildPokemon / null.
+  b. Story enforcement: places the story's guaranteed rooms and gives them a story-placed marker.
+  c. Upgrades: rolls each cell's upgrade chance and skips any room with the story-placed marker.
+- Guaranteed placement: exactly one special elite on B, placed in pass 2.
+  - Position: Start is node 0, and the room goes on node 2 of B, counting from Start.
+  - Eligible nodes: it must be a loop or path node, never a detour or dead end. Every short arc has at least 2 such nodes, so a valid room always exists and no fallback is needed.
+  - What gets set: roomType, roleKind elitePokemon, kindVariant Dangerous Elite, and the story-placed marker, all set directly. Normal elite rooms keep null as their kindVariant.
+- Weights: B's rooms get higher elitePokemon weights through a new KIND_OVERRIDES table, keyed by story, then arc, then role.
+  - Full replacement: an override entry is a complete kind table with the same shape as the matching KIND_WEIGHTS entry. For extremeDanger, B, encounter, it lists all four kinds with elite raised (placeholder 3, 1, 1, 1).
+  - Fallback: the upgrade pass takes the override for this story, arc and role if one exists, and otherwise uses KIND_WEIGHTS.
+  - Upkeep: if a new kind is added to a role in KIND_WEIGHTS, every override for that role needs it too.
+  - Not implemented yet.
+- Exclusions: the Dangerous Elite room sits outside the weight boost. The upgrade pass skips it through the story-placed marker.
+- Lean or guarantee: guarantee.
+
+hiddenShortcut (Long-Short map)
+
+- Arc: B, the short one.
+- Hidden door:
+  - The link between Start and B node 1 gets two props: a hidden flag, and a required-item prop set to Devon Scope (key-item devon-scope).
+  - It's set in pass 2, story enforcement, and is hidden from both sides.
+  - The B door at the Goal end stays open.
+- Item source: from outside the map. The story places no item.
+- What the item buys: the shortcut, not the loot.
+  - Players without it take A to Goal, then can backtrack into B before entering the gym.
+  - The gym is the point of no return, and the map timer makes the gym leader level up past a set time. So backtracking for the Big Key is sometimes a real choice between the loot and a stronger gym leader.
+- Rooms: B node 1 is not claimed. It gets the default and can roll an upgrade, with no story-placed marker.
+- Mandated objects: Big Chest and Big Key, both on B.
+  - Each goes on any eligible loop node, with no order between them and one object per room.
+  - They're placed first in the objects pass, before the map-level rolls.
+  - The mandated pair doesn't use up the map's extra-pair roll.
+- Lean: B's other rooms get a higher small-chest chance in the per-room free-object roll, through a story-by-arc object override.
+- Lean or guarantee: the hidden door and the Big Chest pair are guaranteed. The small chests are a lean.
+- Depends on:
+  - Object pass: not built yet.
+  - Gym node: connected to Goal. You'll add it to the map rules and regenerate.
+  
+redHerringBoss (Long-Short map)
+- Arc: B.
+- Your map rules: B's last node before Goal becomes redHerringBoss, with the story-placed marker and a one-way link redHerringBoss → Goal. A players can't enter it from Goal. B players can retreat along B.
+- Contents: this map's gym arena and roster, with each Pokémon as a herringElite instead of a gym leader. The game builds it.
+- Misdirection: B players think they're in the real gym, and the only tell is weaker AI.
+- Why B is the slow choice: B is short, but the herring is a full gym-length fight. B players reach the real gym later, closer to when the gym leader starts levelling up.
+- Reward: none beyond the fight.
+- Populate: pathCells skips it through the story-placed marker, so it's out of the roomType, upgrade and objects passes.
+- Lean or guarantee: guarantee.
+
+lockKey (Long-Short map)
+
+- Arc: B.
+- Locks: two lock objects, both on links. One is between B node 1 and B node 2, the other between B's last node and Goal.
+  - B node 1 stays open from Start and rolls normally.
+  - B node 2 through B's last node can only be entered with the key.
+- Key: one key, randomly placed on any node of A, including detours and dead ends off A. It's always reachable, since A is never locked.
+- Group id: the key and both locks share one group id. One key opens both locks.
+- Key use: not consumed. The player keeps it, so B can be entered and left from either end.
+- Props: each lock link gets a lock prop plus the group id, and the key room gets a key prop plus the group id.
+- Variance: a key near Start makes B a fetch-and-return shortcut. A key deep on A means B is only worth opening as a return trip before the gym, against the timer.
+- Order: the mandated objects are placed first in the objects pass. They don't use up the map's extra-pair roll.
+- Lean or guarantee: guarantee.
+
+oneWayShortcut (Long-Short map)
+- Arc: B.
+- Populate story pass: the Start to B node 1 link and the B last node to Goal link both become one-way, pointing toward Goal.
+- What that means: B is a commitment. It's fast, but the player can't return to Start or A once they're in, and nobody can enter B from Goal. Links inside B stay two-way.
+- Visuals: the game shows the one-way tiles, read from the link direction.
+- Rooms: no room is claimed, and B rolls normally.
+- Objects: no mandated objects. Random groups can end up split across the one-way divide, and dead pairs are allowed as the cost of taking B.
+- Lean or guarantee: guarantee.
+
+hub (Long-Long map)
+
+- Arc: both. The hub sits inside the A/B loop and links into both routes.
+- Hub cell: the interior base cell closest to the midpoint between Start and Goal, by grid steps (|dx| + |dy|). If there are no interior base cells, the closest interior detour instead. Ties are broken randomly.
+- Interior space: always there. minGap 5 keeps Start and Goal at least 5 cells apart on both axes.
+- Spokes: the hub links to all four grid neighbours with spoke links, overwriting any existing label.
+  - Each spoke grows in a straight line. While the end cell is not a loop node, it becomes a detour and gets a spoke link to the next cell in the same direction.
+  - Spokes pass through existing detours; they stay detours.
+  - If the next cell would be Start or Goal, the spoke turns toward route A's side of the Start-Goal line (the R2 Walk side test) and keeps going.
+  - All four spokes always end on loop nodes, and between them they reach both routes.
+- Props: the hub has a set room type and the story-placed marker. Each spoke detour gets the side of the route its spoke ends on, so pathCells and arcOf can see it.
+- Links: spokes relabel the existing grid links between neighbours. They never use addLink, which would create duplicates.
+- Order: story pass, after defaults and before upgrades. Later passes skip the hub.
+- Lean or guarantee: guarantee.
+
+openField (Short-Short map)
+
+- Arc: both. The field fills the whole inside of the A/B loop.
+- Interior space: always there. minGap 5 keeps Start and Goal at least 5 cells apart on both axes.
+- Field: a flood of the interior. Every node inside the loop becomes field, whatever its label (base, detour, dead, deadTip). There's no cap; the field takes the whole interior.
+- Links: every pair of neighbouring cells is linked with a field link. That covers field to field and field to the loop nodes around it, and overwrites any existing label. Like the spokes, they relabel the existing grid links, so no addLink.
+- Props: field rooms get the props pathCells and arcOf need, including side.
+- Rolls: field rooms are not story-placed. They get the default room, then the upgrade roll like loop and detour rooms, through STORY_WEIGHTS.openField and KIND_WEIGHTS.
+- Order: story pass (the flood), then the upgrade pass.
+- Lean or guarantee: the field is guaranteed; what's inside it is rolled.
+
+puzzleChase (Short-Short map)
+
+- Arc: both.
+- puzzleGoal: Goal is relabelled puzzleGoal. It's story-placed and holds the Uber-Elite.
+- Puzzles: four puzzle rooms, two per route. Each route's loop nodes are put in order from Start to Goal and split into a first half and a second half, with one puzzle in each half. For an odd count, the middle node goes in the first half. Detours and dead ends are never picked.
+  - Each puzzle room is story-placed, with roomType puzzle and its kind rolled from KIND_WEIGHTS.puzzle.
+- Lock: puzzleGoal's door onward to the Gym opens only once all four puzzles are solved.
+- Group id: the four puzzle rooms and puzzleGoal's door share one group id.
+- No other puzzles: STORY_WEIGHTS.puzzleChase has a puzzle weight of 0 on both arcs, so the upgrade pass never rolls a puzzle anywhere else.
+- Route lean: Encounters on both arcs, set through the STORY_WEIGHTS.puzzleChase weights.
+- Chasing: game behaviour, read from story = "puzzleChase". Populate does nothing for it.
+- Order: story pass (puzzleGoal and the four puzzle rooms), then the upgrade pass.
+- Lean or guarantee: guarantee for puzzleGoal and the four puzzles; lean for the route rooms.
+
+simpleLockKey (Short-Short map)
+
+- Arc: both.
+- Lock: a single lock object on the link between Goal and the Gym.
+- Key: one key, placed randomly on any room except Start, Goal and the Gym. That covers loop nodes on either route, detours and dead ends. Base cells aren't rooms, so they're never picked.
+- Guard: the key room is story-placed and guarded by either an Uber-Elite or a puzzle, chosen 50/50. A puzzle guard's kind is rolled from all of KIND_WEIGHTS.puzzle.
+- Group id: the key and the lock share one group id.
+- Props: the lock link gets a lock prop plus the group id, and the key room gets a key prop plus the group id.
+- Order: the story pass picks the key room and sets its guard, and the upgrade pass skips it. The mandated objects (key and lock) are placed first in the objects pass, and they don't use up the map's extra-group roll.
+- Lean or guarantee: guarantee.
