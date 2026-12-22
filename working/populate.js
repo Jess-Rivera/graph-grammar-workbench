@@ -80,6 +80,8 @@ export function populate({ graph, globals, rng }) {
 
   const start = graph.nodes.find((n) => n.label === 'start')
   const goal = graph.nodes.find((n) => n.label === 'goal')
+  if (!start || !goal) throw new Error('graph has no start or goal')
+  const story = start.props.story
 
   // ---- neighbours and links ----
 
@@ -285,6 +287,38 @@ export function populate({ graph, globals, rng }) {
     n.props.kindVariant = null
   }
 
+  /** @param {Node} n */
+  const upgradeRoom = (n) => {
+    const arc = arcOf(n)
+    const storyLean = STORY_WEIGHTS[story][arc]
+    const role = rollDeep(storyLean)[0]
+    const kind = rollDeep(KIND_WEIGHTS[role])
+
+    n.props.roomUpgraded = true
+    n.props.roomType = role
+    n.props.roleKind = kind[0]
+    n.props.kindVariant = kind[1] ?? null
+  }
+
+  /** @param {string} arc */
+  const walkLoopNodes = (arc) => {
+    let position = 0
+    let current = start
+    current.props.position = position
+    position++
+    let next = neighbours(current).find(
+      (n) => !exists(n.props.position) && linkBetween(current, n)?.label && n.label === 'loop' && arcOf(n) === arc,
+    )
+    while (next) {
+      current = next
+      current.props.position = position
+      position++
+      next = neighbours(current).find(
+        (n) => !exists(n.props.position) && linkBetween(current, n)?.label && n.label === 'loop' && arcOf(n) === arc,
+      )
+    }
+  }
+
   /**
    * Roll a table whose entries are a weight, or { weights, kinds } for a sub-table.
    * Returns the names it passed through: ['horde'], or ['logic', 'slidingBlocks'].
@@ -307,37 +341,19 @@ export function populate({ graph, globals, rng }) {
   // ============================== actions ================================
   // =======================================================================
 
-  const story = get(start, 'story')
-
-  if (!start || !goal) throw new Error('graph has no start or goal')
-
   for (const n of pathCells()) {
     setRoomDefaultType(n)
   }
 
-  const upgradedRooms = 0
-  /*
+  let upgradedRooms = 0
   for (const n of pathCells()) {
-    n.props.roomType = 'encounter'
-    n.props.roleKind = 'wildPokemon'
-    n.props.kindVariant = null
-
     if (chance(UPGRADE_CHANCE)) {
-      const arc = arcOf(n)
-      const storyLean = STORY_WEIGHTS[story][arc]
-      const role = rollDeep(storyLean)[0]
-      const kind = rollDeep(KIND_WEIGHTS[role])
-
-      n.props.roomUpgraded = true
-      n.props.roomType = role
-      n.props.roleKind = kind[0]
-      n.props.kindVariant = kind[1] ?? null
+      upgradeRoom(n)
       upgradedRooms++
     }
-
     console.log(arcOf(n), getAll(n, ['label', 'gx', 'gy', 'roomType', 'roleKind', 'kindVariant']))
   }
-*/
+
   const upgradedPercent = Math.round((upgradedRooms / pathCells().length) * 100)
   console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells().length, '(' + upgradedPercent + '%)')
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)

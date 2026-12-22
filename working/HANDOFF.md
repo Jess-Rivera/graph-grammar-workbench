@@ -1,29 +1,37 @@
 # Handoff
 
-Updated 2026-12-21, session 15. Keep under 2 KB. Rewrite each session.
+Updated 2026-12-22, session 16. Keep under 2 KB. Rewrite each session.
 
 ## Working with Jess
 
-- PokeSurvivor #130 map tool. Fork only; never touch `packages/graph-grammar-native`.
-- Jess writes populate logic and grammar rules. Explain with full rule names; never write their grammars or story designs. Jess keeps their own design notes.
-- Design mode until Jess says settled. Read `populate.js`, the grammar and `populate info.xlsx` first. Never ask plumbing questions or what pass order already answers: state the obvious choice and move on.
-- All story enforcement lives in `populate.js`; grammar only builds layout and picks the story.
-- Give git commands only. No Co-Authored-By, no AI signature, no em-dashes.
+- PokeSurvivor #130 map tool. Fork only.
+- Jess writes `populate.js`; never edit it without a clear yes. They read code well but are rusty at writing: show a similar example, they write, you check. Keep their pseudocode in their own style.
+- Never write their grammars or story designs. Use full rule names. Skip plumbing questions.
+- Give git commands only. No AI signature, no em-dashes.
 
 ## State
 
-- Branch `grid-cycle`. Only this file is uncommitted.
-- Every story is designed (Jess has details): LL brawnOrBrain, hub; LS hiddenShortcut, extremeDanger, lockKey, redHerringBoss, oneWayShortcut; SS openField, puzzleChase, simpleLockKey. None implemented. The xlsx simpleLockKey row is outdated.
-- `minGap` is 5, which guarantees cells inside the A/B loop.
+- Branch `grid-cycle`. `populate.js` and this file are uncommitted. The commit hook reformats files: save before committing.
+- `populate.js`: settings above `populate()`; inside it helpers, populate functions (one task each), actions.
+- Actions: defaults loop, (story gap), upgrade loop. No story implemented.
+- `walkLoopNodes(arc)` in progress, body was unsaved at handoff. It stamps `position` on loop nodes from Start (0). Last fix: both `.find`s need `n.label === 'loop'`.
 
 ## Next
 
-- Implement stories in the `populate.js` story pass (defaults, story, upgrades; story-placed rooms skipped later).
-- Pinned until story work is done: Elite Four grammar (map 9, small fixed grid, Start at (0, 0), arena per quadrant; normal `gymMax` becomes 8).
+1. Finish `walkLoopNodes`, call it for 'A' and 'B' before the story gap, check numbers in the Inspector.
+2. Skip `storyPlaced` rooms in the upgrade loop (not in `upgradeRoom`).
+3. Stories, from `docs/stories.txt`.
+
+## Open, ask Jess
+
+- lockKey: a detour joining B nodes 1 and 2 bypasses the lock (28 of 200 LS maps). Suggested: lock that detour link too.
+- hub: spokes missed one route on 1 of 200 LL maps. Suggested: closest cell reaching both.
+- redHerringBoss: stories.txt says map rules place it; the grammar does not.
+- brawnOrBrain is missing from stories.txt. Hub `roomType` is unnamed.
 
 ## Traps
 
-- Grid already links every neighbour pair (unlabelled). Spokes, field and locks relabel those links; `addLink` makes duplicates.
-- `pathCells` and `arcOf` need `side`; `pathCells` is collected before the story pass.
-- Rule checks: lines are ANDed; `or` with brackets on one line. `=` compares. Missing prop: comparisons fail, `!prop` is true.
-- Populate syntax errors show no line. Ctrl+Z on Populate undoes the main grammar.
+- All grid neighbours are linked; walkable links have a label. `path()` ignores labels.
+- Start's links stay `cycle`, not `routeA`/`routeB`.
+- Relabel links; `addLink` makes duplicates.
+- Pinned: Elite Four grammar.
