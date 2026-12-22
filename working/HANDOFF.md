@@ -1,26 +1,27 @@
 # Handoff
 
-Updated 2026-12-22, session 16. Keep under 2 KB. Rewrite each session.
+Updated 2026-12-22, session 17. Keep under 2 KB. Rewrite each session.
 
 ## Working with Jess
 
 - PokeSurvivor #130 map tool. Fork only.
-- Jess writes `populate.js`; never edit it without a clear yes. They read code well but are rusty at writing: show a similar example, they write, you check. Keep their pseudocode in their own style.
-- Never write their grammars or story designs. Use full rule names. Skip plumbing questions.
+- Jess writes `populate.js`; never edit it without a clear yes. One small step at a time: plain words first, a line or two of syntax if stuck, not a near-copy of the answer.
+- `docs/stories.txt` is Jess's own notes, not a spec. Don't police it.
+- Never write their grammars or story designs. Use full rule names.
 - Give git commands only. No AI signature, no em-dashes.
 
 ## State
 
 - Branch `grid-cycle`. `populate.js` and this file are uncommitted. The commit hook reformats files: save before committing.
-- `populate.js`: settings above `populate()`; inside it helpers, populate functions (one task each), actions.
-- Actions: defaults loop, (story gap), upgrade loop. No story implemented.
-- `walkLoopNodes(arc)` in progress, body was unsaved at handoff. It stamps `position` on loop nodes from Start (0). Last fix: both `.find`s need `n.label === 'loop'`.
+- File order: constants, functions, actions. Story functions are `const` arrows, with `SET_STORY` below them.
+- Working: defaults, `walkLoopNodes` A and B, story lookup (`SET_STORY[story]`), upgrades that skip `storyPlaced`.
+- `extremeDanger` places its elite on B node 2.
 
 ## Next
 
-1. Finish `walkLoopNodes`, call it for 'A' and 'B' before the story gap, check numbers in the Inspector.
-2. Skip `storyPlaced` rooms in the upgrade loop (not in `upgradeRoom`).
-3. Stories, from `docs/stories.txt`.
+1. `KIND_OVERRIDES` is saved as a full table but nothing reads it. Last discussed: make it multipliers (suggested name `KIND_MULTIPLIERS`), only `elitePokemon: 3` for extremeDanger B encounter.
+2. A function that returns a NEW table: every name in either table, normal x multiplier, missing on either side = 1 (so story-only kinds work). Use it in `upgradeRoom`. Puzzle groups are nested `{ weights, kinds }`: handle them.
+3. Next story, Jess picks.
 
 ## Open, ask Jess
 

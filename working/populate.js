@@ -47,6 +47,14 @@ const KIND_WEIGHTS = {
     teamCheck: { weights: 1, kinds: { evoPlates: 1, dualTypeAltar: 1, statAltar: 1 } },
   },
 }
+/** @type {Record<string, any>} */
+const KIND_OVERRIDES = {
+  extremeDanger: {
+    B: {
+      encounter: { elitePokemon: 3, rescue: 1, lost: 1, horde: 1 },
+    },
+  },
+}
 
 const UPGRADE_CHANCE = 0.35
 // =======================================================================
@@ -333,6 +341,22 @@ export function populate({ graph, globals, rng }) {
     return typeof entry === 'number' ? [name] : [name, ...rollDeep(entry.kinds)]
   }
 
+  // ==== story placement ====
+
+  const extremeDangerStory = () => {
+    const specialEliteRoom = pathCells().find((n) => n.label === 'loop' && arcOf(n) === 'B' && n.props.position === 2)
+    if (!specialEliteRoom) throw new Error('No valid node at Loop B Node 2')
+    specialEliteRoom.props.roomType = 'encounter'
+    specialEliteRoom.props.roleKind = 'elitePokemon'
+    specialEliteRoom.props.kindVariant = 'dangerousElite'
+    specialEliteRoom.props.storyPlaced = true
+  }
+
+  /** @type {Record<string, any>} */
+  const SET_STORY = {
+    extremeDanger: extremeDangerStory,
+  }
+
   // =======================================================================
   // =======================================================================
   // =======================================================================
@@ -341,13 +365,23 @@ export function populate({ graph, globals, rng }) {
   // ============================== actions ================================
   // =======================================================================
 
+  // --- variables for actions ---
+  const activeStory = SET_STORY[story]
+  let upgradedRooms = 0
+
+  // --- set up the defaults on map ---
   for (const n of pathCells()) {
     setRoomDefaultType(n)
   }
+  walkLoopNodes('A')
+  walkLoopNodes('B')
 
-  let upgradedRooms = 0
+  // --- place the story override ---
+  if (activeStory) activeStory()
+
+  // --- upgrade the rooms ---
   for (const n of pathCells()) {
-    if (chance(UPGRADE_CHANCE)) {
+    if (!n.props.storyPlaced && chance(UPGRADE_CHANCE)) {
       upgradeRoom(n)
       upgradedRooms++
     }
@@ -355,6 +389,7 @@ export function populate({ graph, globals, rng }) {
   }
 
   const upgradedPercent = Math.round((upgradedRooms / pathCells().length) * 100)
+  console.log(story, activeStory)
   console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells().length, '(' + upgradedPercent + '%)')
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)
   console.log('start and goal:', [start, goal])
