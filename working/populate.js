@@ -19,6 +19,39 @@
  * @typedef {{ next(): number, int(lo: number, hi: number): number, float(lo: number, hi: number): number }} Rng
  */
 
+// =======================================================================
+// ============================== settings ===============================
+// =======================================================================
+
+/** @type {Record<string, any>} */
+const STORY_WEIGHTS = {
+  brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  hub: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  hiddenShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  extremeDanger: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  lockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  redHerringBoss: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  oneWayShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  openField: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  puzzleChase: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  simpleLockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+}
+/** @type {Record<string, any>} */
+const KIND_WEIGHTS = {
+  encounter: { elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
+  obstacle: { ground: 1, wall: 1, air: 1 },
+  puzzle: {
+    logic: { weights: 1, kinds: { slidingBlocks: 1, lightsOut: 1, simonSays: 1 } },
+    typeKnow: { weights: 1, kinds: { typeTotems: 1, typeOfferings: 1, immunityPlates: 1 } },
+    movement: { weights: 1, kinds: { obstacleCourse: 1, fallingFloor: 1, knockback: 1, timedChests: 1 } },
+    teamCheck: { weights: 1, kinds: { evoPlates: 1, dualTypeAltar: 1, statAltar: 1 } },
+  },
+}
+
+const UPGRADE_CHANCE = 0.35
+// =======================================================================
+// =======================================================================
+// =======================================================================
 /**
  * @param {object} input
  * @param {Graph} input.graph The working copy. Change it freely; the imported graph never changes.
@@ -26,7 +59,9 @@
  * @param {Rng} input.rng Seeded with the grammar's seed, so the same graph gives the same result.
  */
 export function populate({ graph, globals, rng }) {
-  // ============================== helpers ==============================
+  // =======================================================================
+  // ============================== helpers ================================
+  // =======================================================================
 
   // ---- find ----
   // Add and remove nodes with the change helpers below so node() keeps up.
@@ -233,37 +268,23 @@ export function populate({ graph, globals, rng }) {
   /** Remove a link. @param {Link} l */
   const removeLink = (l) => removeWhere(graph.edges, (e) => e.id === l.id)
 
-  // ============================== your script ==============================
+  // =======================================================================
+  // ============================== populate functions =====================
+  // =======================================================================
 
-  /** @type {Record<string, any>} */
-  const STORY_WEIGHTS = {
-    brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    hub: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    hiddenShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    extremeDanger: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    lockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    redHerringBoss: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    oneWayShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    openField: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    puzzleChase: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-    simpleLockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-  }
-  /** @type {Record<string, any>} */
-  const KIND_WEIGHTS = {
-    encounter: { elitePokemon: 1, rescue: 1, lost: 1, horde: 1 },
-    obstacle: { ground: 1, wall: 1, air: 1 },
-    puzzle: {
-      logic: { weights: 1, kinds: { slidingBlocks: 1, lightsOut: 1, simonSays: 1 } },
-      typeKnow: { weights: 1, kinds: { typeTotems: 1, typeOfferings: 1, immunityPlates: 1 } },
-      movement: { weights: 1, kinds: { obstacleCourse: 1, fallingFloor: 1, knockback: 1, timedChests: 1 } },
-      teamCheck: { weights: 1, kinds: { evoPlates: 1, dualTypeAltar: 1, statAltar: 1 } },
-    },
-  }
-  const pathCells = cells((n) => exists(get(n, 'side')))
-  if (!start || !goal) throw new Error('graph has no start or goal')
   /** @param {Node} n */
   const arcOf = (n) => (get(n, 'side') === get(start, 'routeASide') ? 'A' : 'B')
-  const story = get(start, 'story')
+
+  /** Every room on the map right now: any node with a side. */
+  const pathCells = () => cells((n) => exists(get(n, 'side')))
+
+  /** @param {Node} n */
+  const setRoomDefaultType = (n) => {
+    n.props.roomType = 'encounter'
+    n.props.roleKind = 'wildPokemon'
+    n.props.kindVariant = null
+  }
+
   /**
    * Roll a table whose entries are a weight, or { weights, kinds } for a sub-table.
    * Returns the names it passed through: ['horde'], or ['logic', 'slidingBlocks'].
@@ -278,9 +299,25 @@ export function populate({ graph, globals, rng }) {
     return typeof entry === 'number' ? [name] : [name, ...rollDeep(entry.kinds)]
   }
 
-  const UPGRADE_CHANCE = 0.35
-  let upgradedRooms = 0
-  for (const n of pathCells) {
+  // =======================================================================
+  // =======================================================================
+  // =======================================================================
+
+  // =======================================================================
+  // ============================== actions ================================
+  // =======================================================================
+
+  const story = get(start, 'story')
+
+  if (!start || !goal) throw new Error('graph has no start or goal')
+
+  for (const n of pathCells()) {
+    setRoomDefaultType(n)
+  }
+
+  const upgradedRooms = 0
+  /*
+  for (const n of pathCells()) {
     n.props.roomType = 'encounter'
     n.props.roleKind = 'wildPokemon'
     n.props.kindVariant = null
@@ -300,9 +337,9 @@ export function populate({ graph, globals, rng }) {
 
     console.log(arcOf(n), getAll(n, ['label', 'gx', 'gy', 'roomType', 'roleKind', 'kindVariant']))
   }
-
-  const upgradedPercent = Math.round((upgradedRooms / pathCells.length) * 100)
-  console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells.length, '(' + upgradedPercent + '%)')
+*/
+  const upgradedPercent = Math.round((upgradedRooms / pathCells().length) * 100)
+  console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells().length, '(' + upgradedPercent + '%)')
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)
   console.log('start and goal:', [start, goal])
 }
