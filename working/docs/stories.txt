@@ -1,4 +1,4 @@
-extremeDanger (Long-Short map)
+X extremeDanger (Long-Short map)
 
 - Which arc: the short arc. In a Long-Short map only route A can be long, so the short arc is always B.
 - Pass order in populate.js: three passes over pathCells.
@@ -17,7 +17,7 @@ extremeDanger (Long-Short map)
 - Exclusions: the Dangerous Elite room sits outside the weight boost. The upgrade pass skips it through the story-placed marker.
 - Lean or guarantee: guarantee.
 
-hiddenShortcut (Long-Short map)
+X hiddenShortcut (Long-Short map)
 
 - Arc: B, the short one.
 - Hidden door:
@@ -49,7 +49,7 @@ redHerringBoss (Long-Short map)
 - Populate: pathCells skips it through the story-placed marker, so it's out of the roomType, upgrade and objects passes.
 - Lean or guarantee: guarantee.
 
-lockKey (Long-Short map)
+X lockKey (Long-Short map)
 
 - Arc: B.
 - Locks: two lock objects, both on links. One is between B node 1 and B node 2, the other between B's last node and Goal.
@@ -63,7 +63,7 @@ lockKey (Long-Short map)
 - Order: the mandated objects are placed first in the objects pass. They don't use up the map's extra-pair roll.
 - Lean or guarantee: guarantee.
 
-oneWayShortcut (Long-Short map)
+X oneWayShortcut (Long-Short map)
 - Arc: B.
 - Populate story pass: the Start to B node 1 link and the B last node to Goal link both become one-way, pointing toward Goal.
 - What that means: B is a commitment. It's fast, but the player can't return to Start or A once they're in, and nobody can enter B from Goal. Links inside B stay two-way.
