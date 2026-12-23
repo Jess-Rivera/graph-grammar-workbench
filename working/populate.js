@@ -33,7 +33,7 @@ const STORY_WEIGHTS = {
   redHerringBoss: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   oneWayShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   openField: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-  puzzleChase: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  puzzleChase: { A: { encounter: 1, puzzle: 0, obstacle: 1 }, B: { encounter: 1, puzzle: 0, obstacle: 1 } },
   simpleLockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
 }
 /** @type {Record<string, any>} */
@@ -51,7 +51,7 @@ const KIND_WEIGHTS = {
 const KIND_MULT = {
   extremeDanger: {
     B: {
-      encounter: { elitePokemon: 1000 },
+      encounter: { elitePokemon: 3 },
     },
   },
 }
@@ -360,6 +360,16 @@ export function populate({ graph, globals, rng }) {
     const entry = table[name]
     return typeof entry === 'number' ? [name] : [name, ...rollDeep(entry.kinds)]
   }
+  /** @param {Node} n */
+  const puzzleMaker = (n) => {
+    const arc = arcOf(n)
+    const role = 'puzzle'
+    const kind = rollDeep(buildKindTable(arc, role))
+
+    n.props.roomType = role
+    n.props.roleKind = kind[0]
+    n.props.kindVariant = kind[1] ?? null
+  }
 
   // ==== story placement ====
 
@@ -452,16 +462,41 @@ export function populate({ graph, globals, rng }) {
       gymKey.props.roleKind = 'elitePokemon'
       gymKey.props.kindVariant = 'uberElite'
     } else {
-      const arc = arcOf(gymKey)
-      const role = 'puzzle'
-      const kind = rollDeep(buildKindTable(arc, role))
-
-      gymKey.props.roomType = role
-      gymKey.props.roleKind = kind[0]
-      gymKey.props.kindVariant = kind[1] ?? null
+      puzzleMaker(gymKey)
     }
 
     console.log('Uber or Puzzle:', gymKey.props.roleKind, 'at', gymKey)
+  }
+
+  const puzzleChaseStory = () => {
+    const gymLinkPuzzle = linkBetween(goal, gym)
+    if (!gymLinkPuzzle) throw new Error('No link from goal to gym')
+    gymLinkPuzzle.props.locked = true
+    gymLinkPuzzle.props.lockID = 'puzzleChaseKey'
+
+    goal.label = 'puzzleGoal'
+    goal.props.roomType = 'encounter'
+    goal.props.roleKind = 'elitePokemon'
+    goal.props.kindVariant = 'uberElite'
+    goal.props.storyPlaced = true
+
+    /** @param {string} arc */
+    const routePuzzle = (arc) => {
+      const routePath = pathCells().filter((n) => n.label === 'loop' && arcOf(n) === arc)
+      const midPoint = Math.ceil(routePath.length / 2)
+
+      const firstHalfRoom = shuffle(routePath.filter((n) => n.props.position <= midPoint))[0]
+      puzzleMaker(firstHalfRoom)
+      firstHalfRoom.props.storyPlaced = true
+      firstHalfRoom.props.lockID = 'puzzleChaseKey'
+      const secondHalfRoom = shuffle(routePath.filter((n) => n.props.position > midPoint))[0]
+      puzzleMaker(secondHalfRoom)
+      secondHalfRoom.props.storyPlaced = true
+      secondHalfRoom.props.lockID = 'puzzleChaseKey'
+    }
+
+    routePuzzle('A')
+    routePuzzle('B')
   }
 
   /** @type {Record<string, any>} */
@@ -471,6 +506,7 @@ export function populate({ graph, globals, rng }) {
     hiddenShortcut: hiddenShortcutStory,
     lockKey: lockKeyStory,
     simpleLockKey: simpleLockKeyStory,
+    puzzleChase: puzzleChaseStory,
   }
 
   // =======================================================================
