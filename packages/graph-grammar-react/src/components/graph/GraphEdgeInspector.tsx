@@ -7,9 +7,11 @@ interface Props {
   edge: GEdge
   renderer: GraphRenderer
   onClose: () => void
-  /** Show the link's label and direction as text, with nothing to edit (the Populate tab). */
+  /** Show the link's label, direction and props as text, with nothing to edit (the Populate tab). */
   readOnly?: boolean
 }
+
+const valueText = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v))
 
 /** Floating inspector for a selected host edge (overlay on the canvas). */
 export function GraphEdgeInspector({ edge, renderer, onClose, readOnly }: Props) {
@@ -27,6 +29,16 @@ export function GraphEdgeInspector({ edge, renderer, onClose, readOnly }: Props)
         <div className="pred-row">
           <span className="prop-key">direction</span>
           <code className="ni-readonly">{edge.directed ? 'directed' : 'undirected'}</code>
+        </div>
+        <div className="ni-props">
+          {Object.entries(edge.props ?? {})
+            .sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))
+            .map(([k, v]) => (
+              <div className="pred-row" key={k}>
+                <span className="prop-key">{k}</span>
+                <code className="ni-readonly">{valueText(v)}</code>
+              </div>
+            ))}
         </div>
       </div>
     )

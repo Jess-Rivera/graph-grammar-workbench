@@ -28,7 +28,7 @@ const STORY_WEIGHTS = {
   brawnOrBrain: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   hub: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   hiddenShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
-  extremeDanger: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
+  extremeDanger: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 4, puzzle: 1, obstacle: 1 } },
   lockKey: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   redHerringBoss: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
   oneWayShortcut: { A: { encounter: 1, puzzle: 1, obstacle: 1 }, B: { encounter: 1, puzzle: 1, obstacle: 1 } },
@@ -48,10 +48,10 @@ const KIND_WEIGHTS = {
   },
 }
 /** @type {Record<string, any>} */
-const KIND_OVERRIDES = {
+const KIND_MULT = {
   extremeDanger: {
     B: {
-      encounter: { elitePokemon: 3, rescue: 1, lost: 1, horde: 1 },
+      encounter: { elitePokemon: 1000 },
     },
   },
 }
@@ -88,7 +88,8 @@ export function populate({ graph, globals, rng }) {
 
   const start = graph.nodes.find((n) => n.label === 'start')
   const goal = graph.nodes.find((n) => n.label === 'goal')
-  if (!start || !goal) throw new Error('graph has no start or goal')
+  const gym = graph.nodes.find((n) => n.label === 'gym')
+  if (!start || !goal || !gym) throw new Error('graph has no start, goal or gym')
   const story = start.props.story
 
   // ---- neighbours and links ----
@@ -294,13 +295,32 @@ export function populate({ graph, globals, rng }) {
     n.props.roleKind = 'wildPokemon'
     n.props.kindVariant = null
   }
+  /**
+   * @param {string} arc
+   * @param {string} role
+   */
+  const buildKindTable = (arc, role) => {
+    const multipliers = KIND_MULT[story]?.[arc]?.[role] ?? {}
+    const baseTable = { ...KIND_WEIGHTS[role] }
+
+    for (const name of Object.keys(multipliers)) {
+      const normal = baseTable[name] ?? 1
+
+      if (typeof normal === 'number') {
+        baseTable[name] = normal * multipliers[name]
+      } else {
+        baseTable[name] = { ...normal, weights: normal.weights * multipliers[name] }
+      }
+    }
+    return baseTable
+  }
 
   /** @param {Node} n */
   const upgradeRoom = (n) => {
     const arc = arcOf(n)
     const storyLean = STORY_WEIGHTS[story][arc]
     const role = rollDeep(storyLean)[0]
-    const kind = rollDeep(KIND_WEIGHTS[role])
+    const kind = rollDeep(buildKindTable(arc, role))
 
     n.props.roomUpgraded = true
     n.props.roomType = role
@@ -352,9 +372,105 @@ export function populate({ graph, globals, rng }) {
     specialEliteRoom.props.storyPlaced = true
   }
 
+  const oneWayShortcutStory = () => {
+    const oneWayEntrance = pathCells().find((n) => n.props.position === 1 && arcOf(n) === 'B')
+    if (!oneWayEntrance) throw new Error('No valid node at Route B position 1')
+
+    const lastPosition = pathCells().filter((n) => n.label === 'loop' && arcOf(n) === 'B').length
+    const oneWayExit = pathCells().find((n) => n.props.position === lastPosition && arcOf(n) === 'B')
+    if (!oneWayExit) throw new Error('No valid node at last position on Route B')
+
+    const linkEntry = linkBetween(start, oneWayEntrance)
+    if (!linkEntry) throw new Error('No link from Start to Route B')
+    linkEntry.source = start.id
+    linkEntry.target = oneWayEntrance.id
+    linkEntry.directed = true
+
+    const linkExit = linkBetween(oneWayExit, goal)
+    if (!linkExit) throw new Error('No link from last position on Route B to Goal')
+    linkExit.source = oneWayExit.id
+    linkExit.target = goal.id
+    linkExit.directed = true
+  }
+
+  const hiddenShortcutStory = () => {
+    const hiddenEntrance = pathCells().find((n) => n.props.position === 1 && arcOf(n) === 'B')
+    if (!hiddenEntrance) throw new Error('No valid node at Route B position 1')
+
+    const linkHiddenEntry = linkBetween(start, hiddenEntrance)
+    if (!linkHiddenEntry) throw new Error('No link from Start to Route B')
+
+    linkHiddenEntry.props.hidden = true
+  }
+
+  const lockKeyStory = () => {
+    const lockedEntrance = pathCells().find((n) => n.props.position === 1 && arcOf(n) === 'B')
+    if (!lockedEntrance) throw new Error('No valid node at Route B position 1')
+
+    const lastPosition = pathCells().filter((n) => n.label === 'loop' && arcOf(n) === 'B').length
+    const lockedExit = pathCells().find((n) => n.props.position === lastPosition && arcOf(n) === 'B')
+    if (!lockedExit) throw new Error('No valid node at last position on Route B')
+
+    const linkEntry = linkBetween(start, lockedEntrance)
+    if (!linkEntry) throw new Error('No link from Start to Route B')
+    linkEntry.props.locked = true
+    linkEntry.props.lockID = 'lockKey'
+
+    const linkExit = linkBetween(lockedExit, goal)
+    if (!linkExit) throw new Error('No link from last position on Route B to Goal')
+    linkExit.props.locked = true
+    linkExit.props.lockID = 'lockKey'
+
+    const keyRoom = shuffle(pathCells().filter((n) => arcOf(n) === 'A'))[0]
+    keyRoom.props.hasKey = true
+    keyRoom.props.lockID = 'lockKey'
+
+    const treasurePosition = pathCells().find(
+      (n) => n.props.position === Math.ceil(lastPosition / 2) && arcOf(n) === 'B',
+    )
+    if (!treasurePosition) throw new Error('No valid room found for treasure Position')
+    treasurePosition.props.payday = true
+    treasurePosition.props.storyPlaced = true
+
+    console.log('key room:', keyRoom)
+    console.log('treasure:', treasurePosition)
+  }
+
+  const simpleLockKeyStory = () => {
+    const gymLink = linkBetween(goal, gym)
+    if (!gymLink) throw new Error('No link from goal to gym')
+    gymLink.props.locked = true
+    gymLink.props.lockID = 'simpleLockKey'
+
+    const gymKey = shuffle(pathCells())[0]
+    gymKey.props.hasKey = true
+    gymKey.props.lockID = 'simpleLockKey'
+    gymKey.props.storyPlaced = true
+
+    if (chance(0.5)) {
+      gymKey.props.roomType = 'encounter'
+      gymKey.props.roleKind = 'elitePokemon'
+      gymKey.props.kindVariant = 'uberElite'
+    } else {
+      const arc = arcOf(gymKey)
+      const role = 'puzzle'
+      const kind = rollDeep(buildKindTable(arc, role))
+
+      gymKey.props.roomType = role
+      gymKey.props.roleKind = kind[0]
+      gymKey.props.kindVariant = kind[1] ?? null
+    }
+
+    console.log('Uber or Puzzle:', gymKey.props.roleKind, 'at', gymKey)
+  }
+
   /** @type {Record<string, any>} */
   const SET_STORY = {
     extremeDanger: extremeDangerStory,
+    oneWayShortcut: oneWayShortcutStory,
+    hiddenShortcut: hiddenShortcutStory,
+    lockKey: lockKeyStory,
+    simpleLockKey: simpleLockKeyStory,
   }
 
   // =======================================================================
@@ -389,7 +505,9 @@ export function populate({ graph, globals, rng }) {
   }
 
   const upgradedPercent = Math.round((upgradedRooms / pathCells().length) * 100)
+  console.log(dist(start, goal, 'loop'))
   console.log(story, activeStory)
+
   console.log('Upgraded Rooms:', upgradedRooms, 'of', pathCells().length, '(' + upgradedPercent + '%)')
   console.log('story:', start?.props.story, '| path cells:', cells((n) => exists(n.props.side)).length)
   console.log('start and goal:', [start, goal])

@@ -106,6 +106,8 @@ export interface GraphRoutes {
 }
 
 const ROUTE_GYM = '#38bdf8'
+const ROUTE_GYM_BAND = 'rgba(56,189,248,0.4)' // see-through, so the link on top stands out
+const ROUTE_GYM_LINK = '#f1f5f9' // links and arrows on top of the band
 const ROUTE_MEASURE = '#f472b6'
 /** Grid layout dots: their colour, radius in screen px, and the smallest gap in screen px that still draws them. */
 const GRID_DOT_COLOR = 'rgba(150,160,175,0.45)'
@@ -1296,22 +1298,39 @@ export class GraphRenderer {
     ctx.lineWidth = 1.2 / this.transform.k
     const showEdgeLabels = this.showLabels && this.transform.k > 0.8
     const anyDimmed = this.dimmedIds.size > 0
+    // The Start to Gym route is a band under every link, so links and arrows stay readable.
     for (const l of this.links) {
-      if (this.isLinkHidden(l)) continue // switched off in the filter (own label or an endpoint's)
-      // An edge fades when either endpoint is dimmed, so it recedes with them.
+      if (this.routeEdges.get(l.edge.id) !== ROUTE_GYM || this.isLinkHidden(l)) continue
       ctx.globalAlpha = anyDimmed && (this.dimmedIds.has(l.source.id) || this.dimmedIds.has(l.target.id)) ? DIM_EDGE : 1
-      const created = highlightOn && hl!.created.has(l.edge.id)
-      const sel = l.edge.id === this.selectedEdgeId
-      const route = this.routeEdges.get(l.edge.id)
-      ctx.strokeStyle = sel ? '#7b5dcd' : (route ?? (created ? '#4beb8f' : 'rgba(150,160,175,0.55)'))
-      ctx.lineWidth = (sel ? 3 : route ? 4 : created ? 2.4 : 1.2) / this.transform.k
+      ctx.strokeStyle = ROUTE_GYM_BAND
+      ctx.lineWidth = 6 / this.transform.k
       const gm = this.edgeGeom(l)
       ctx.beginPath()
       ctx.moveTo(gm.ax, gm.ay)
       if (gm.curved) ctx.quadraticCurveTo(gm.cx, gm.cy, gm.bx, gm.by)
       else ctx.lineTo(gm.bx, gm.by)
       ctx.stroke()
-      if (l.edge.directed) this.drawArrow(ctx, gm, l.target)
+    }
+    for (const l of this.links) {
+      if (this.isLinkHidden(l)) continue // switched off in the filter (own label or an endpoint's)
+      // An edge fades when either endpoint is dimmed, so it recedes with them.
+      ctx.globalAlpha = anyDimmed && (this.dimmedIds.has(l.source.id) || this.dimmedIds.has(l.target.id)) ? DIM_EDGE : 1
+      const created = highlightOn && hl!.created.has(l.edge.id)
+      const sel = l.edge.id === this.selectedEdgeId
+      const routeColor = this.routeEdges.get(l.edge.id)
+      const onGymBand = routeColor === ROUTE_GYM // its band is already drawn below
+      const route = onGymBand ? undefined : routeColor
+      ctx.strokeStyle = sel
+        ? '#7b5dcd'
+        : (route ?? (created ? '#4beb8f' : onGymBand ? ROUTE_GYM_LINK : 'rgba(150,160,175,0.55)'))
+      ctx.lineWidth = (sel ? 3 : route ? 4 : created ? 2.4 : onGymBand ? 1.6 : 1.2) / this.transform.k
+      const gm = this.edgeGeom(l)
+      ctx.beginPath()
+      ctx.moveTo(gm.ax, gm.ay)
+      if (gm.curved) ctx.quadraticCurveTo(gm.cx, gm.cy, gm.bx, gm.by)
+      else ctx.lineTo(gm.bx, gm.by)
+      ctx.stroke()
+      if (l.edge.directed) this.drawArrow(ctx, gm, l.target, onGymBand ? ROUTE_GYM_LINK : undefined)
       if (showEdgeLabels && l.edge.label) {
         // apex of the quadratic (t=0.5): 0.25·A + 0.5·C + 0.25·B (= midpoint when straight)
         const lx = gm.curved ? (gm.ax + 2 * gm.cx + gm.bx) / 4 : (gm.ax + gm.bx) / 2
@@ -1436,6 +1455,7 @@ export class GraphRenderer {
     ctx: CanvasRenderingContext2D,
     gm: { ax: number; ay: number; bx: number; by: number; cx: number; cy: number; curved: boolean },
     target: LayoutNode,
+    color = 'rgba(150,160,175,0.7)',
   ) {
     // Tangent at the target end: for a quadratic that's (end − control), else the
     // straight source→target direction.
@@ -1450,7 +1470,7 @@ export class GraphRenderer {
     const ax = gm.bx - ux * edge
     const ay = gm.by - uy * edge
     const size = 5 / this.transform.k
-    ctx.fillStyle = 'rgba(150,160,175,0.7)'
+    ctx.fillStyle = color
     ctx.beginPath()
     ctx.moveTo(ax, ay)
     ctx.lineTo(ax - ux * size * 2 - uy * size, ay - uy * size * 2 + ux * size)
