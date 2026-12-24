@@ -113,6 +113,17 @@ const ROUTE_MEASURE = '#f472b6'
 const GRID_DOT_COLOR = 'rgba(150,160,175,0.45)'
 const GRID_DOT_RADIUS = 2
 const GRID_DOT_MIN_GAP = 8
+/** Heat dots (the Generate tab's showHeat): radius in screen px, the smallest grid gap in
+ *  screen px that shows the values as numbers, and the number size in screen px. */
+const HEAT_DOT_RADIUS = 3
+const HEAT_TEXT_MIN_GAP = 36
+const HEAT_FONT_PX = 11
+
+/** A heat value's colour: green at the lowest value, through yellow, to red at the highest. */
+function heatColor(v: number, lo: number, hi: number): string {
+  const t = hi > lo ? (v - lo) / (hi - lo) : 0
+  return `hsl(${Math.round(120 * (1 - t))}, 70%, 55%)`
+}
 
 export class GraphRenderer {
   private ctx: CanvasRenderingContext2D
@@ -244,6 +255,7 @@ export class GraphRenderer {
     this.unsubs.push(this.app.on('rules', () => this.updateMatchPreview()))
     this.unsubs.push(this.app.on('recenter', () => this.recenter()))
     this.unsubs.push(this.app.on('settings', () => this.applySettings(this.app.settings)))
+    this.unsubs.push(this.app.on('heat', () => this.requestDraw()))
     window.addEventListener('resize', this.onResize)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('keydown', this.onKeyDown)
@@ -1432,23 +1444,69 @@ export class GraphRenderer {
     }
   }
 
-  /** Grid layout: one dot at each grid point in view, drawn under the links and nodes. */
+  /**
+   * Grid layout: one dot at each grid point in view, drawn under the links and
+   * nodes. With heat values (app.heat), a point that has a value is coloured from
+   * green (lowest on the map) to red (highest), and shows its value as a number
+   * once zoomed in far enough to read it. Points with no value stay grey.
+   */
   private drawGridDots(ctx: CanvasRenderingContext2D) {
     const k = this.transform.k
     if (GRID_SPACING * k < GRID_DOT_MIN_GAP) return // too dense to read when zoomed far out
     const topLeft = this.screenToGraph(0, 0)
     const bottomRight = this.screenToGraph(this.canvas.clientWidth, this.canvas.clientHeight)
+    const heat = this.app.heat
+    let lo = Infinity
+    let hi = -Infinity
+    if (heat) {
+      for (const v of heat.values()) {
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
+      }
+    }
+    const showText = heat !== null && GRID_SPACING * k >= HEAT_TEXT_MIN_GAP
     const r = GRID_DOT_RADIUS / k
-    ctx.fillStyle = GRID_DOT_COLOR
-    ctx.beginPath()
+    const hr = HEAT_DOT_RADIUS / k
+    const plain = new Path2D()
+    const byColor = new Map<string, Path2D>()
+    const labels: Array<{ x: number; y: number; text: string; color: string }> = []
     for (let gx = Math.floor(topLeft.x / GRID_SPACING); gx <= Math.ceil(bottomRight.x / GRID_SPACING); gx++)
       for (let gy = Math.floor(topLeft.y / GRID_SPACING); gy <= Math.ceil(bottomRight.y / GRID_SPACING); gy++) {
         const x = gx * GRID_SPACING
         const y = gy * GRID_SPACING
-        ctx.moveTo(x + r, y)
-        ctx.arc(x, y, r, 0, Math.PI * 2)
+        // The loop walks canvas rows (y grows down); heat keys use the map's gy (grows up).
+        const v = heat?.get(`${gx},${0 - gy}`)
+        if (v === undefined) {
+          plain.moveTo(x + r, y)
+          plain.arc(x, y, r, 0, Math.PI * 2)
+          continue
+        }
+        const color = heatColor(v, lo, hi)
+        if (showText) {
+          labels.push({ x, y, text: Number.isInteger(v) ? String(v) : v.toFixed(1), color })
+          continue
+        }
+        let p = byColor.get(color)
+        if (!p) byColor.set(color, (p = new Path2D()))
+        p.moveTo(x + hr, y)
+        p.arc(x, y, hr, 0, Math.PI * 2)
       }
-    ctx.fill()
+    ctx.fillStyle = GRID_DOT_COLOR
+    ctx.fill(plain)
+    for (const [color, p] of byColor) {
+      ctx.fillStyle = color
+      ctx.fill(p)
+    }
+    if (labels.length === 0) return
+    ctx.save()
+    ctx.font = `600 ${HEAT_FONT_PX / k}px ui-sans-serif, system-ui`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const l of labels) {
+      ctx.fillStyle = l.color
+      ctx.fillText(l.text, l.x, l.y)
+    }
+    ctx.restore()
   }
 
   private drawArrow(

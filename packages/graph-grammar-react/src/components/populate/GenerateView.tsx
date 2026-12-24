@@ -54,7 +54,8 @@ export function GenerateView({ io, active, onGenerated }: GenerateViewProps) {
       setEntries((es) => [...es, ...res.entries])
       const wasEmpty = app.engine.graph.nodes.length === 0
       app.engine.reset(res.graph ?? { nodes: [], edges: [] })
-      app.emit('graph')
+      app.heat = res.heat ?? null
+      app.emit('graph', 'heat')
       // Keep the view between runs; frame the map only when the canvas was blank.
       if (wasEmpty && res.graph) app.emit('recenter')
       onGenerated(res.graph && { graph: res.graph, seed: withSeed })
@@ -67,7 +68,8 @@ export function GenerateView({ io, active, onGenerated }: GenerateViewProps) {
   /** Blank the canvas. The seed and the console stay. */
   const reset = () => {
     app.engine.reset({ nodes: [], edges: [] })
-    app.emit('graph')
+    app.heat = null
+    app.emit('graph', 'heat')
     onGenerated(null)
   }
 

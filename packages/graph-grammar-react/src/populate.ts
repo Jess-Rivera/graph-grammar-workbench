@@ -71,6 +71,8 @@ export interface PopulateResult {
   /** The populated graph, or null when the run failed. */
   graph: Graph | null
   globals: Props
+  /** The last values the script passed to showHeat(), keyed 'gx,gy'. Generate only. */
+  heat?: Map<string, number>
 }
 
 /** Longest text a logged value prints before it is cut. */
@@ -257,6 +259,19 @@ function errorEntry(e: unknown, url: string, lines: string[]): ConsoleEntry {
 const LEVELS = ['log', 'info', 'warn', 'error'] as const
 
 /**
+ * A showHeat() argument as a Map of 'gx,gy' to number. Takes a Map or a plain
+ * object. Entries whose value is not a number are dropped. The copy means a
+ * later change to the script's Map does not show.
+ */
+function heatValues(values: unknown): Map<string, number> {
+  if (!values || typeof values !== 'object') throw new TypeError('showHeat needs a Map of "gx,gy" keys to numbers')
+  const pairs = values instanceof Map ? [...values] : Object.entries(values)
+  const out = new Map<string, number>()
+  for (const [key, v] of pairs) if (typeof v === 'number' && Number.isFinite(v)) out.set(String(key), v)
+  return out
+}
+
+/**
  * While a run is going, copy the script's console calls into `entries` (they
  * still reach the browser console). Calls that do not come from the script
  * pass through untouched. Returns the function that puts the console back.
@@ -280,6 +295,8 @@ interface ScriptRun extends PopulateInput {
   file: string
   /** The function the script must export. */
   fn: string
+  /** Hand the script a showHeat(values) helper that colours the grid dots. */
+  heat?: boolean
 }
 
 /**
@@ -298,13 +315,18 @@ async function runScript(input: ScriptRun): Promise<PopulateResult> {
     return { entries, graph: null, globals: input.globals }
   }
   const restoreConsole = captureConsole(url, entries)
+  let heat: Map<string, number> | undefined
+  const showHeat = (field: unknown) => {
+    heat = heatValues(field)
+  }
+  const extras = input.heat ? { showHeat } : {}
   const t0 = performance.now()
   try {
     const mod = await import(/* @vite-ignore */ url)
     if (typeof mod[input.fn] !== 'function') {
       throw new Error(`${input.file} must export a function named ${input.fn}`)
     }
-    await mod[input.fn]({ graph, globals: globalsView(values, input.writable), rng: new RNG(input.seed) })
+    await mod[input.fn]({ graph, globals: globalsView(values, input.writable), rng: new RNG(input.seed), ...extras })
   } catch (e) {
     return failed(e)
   } finally {
@@ -318,7 +340,7 @@ async function runScript(input: ScriptRun): Promise<PopulateResult> {
     ms: performance.now() - t0,
     diff: diffGraphs(input.base, graph, input.globals, values),
   })
-  return { entries, graph, globals: values }
+  return { entries, graph, globals: values, heat }
 }
 
 /** Run populate.js over a copy of an imported graph. */
@@ -329,5 +351,14 @@ export function runPopulate(input: PopulateInput): Promise<PopulateResult> {
 /** Run generate.js on an empty graph. It has no globals: its settings live in the script. */
 export function runGenerate(source: PopulateSource, seed: number): Promise<PopulateResult> {
   const base: Graph = { nodes: [], edges: [] }
-  return runScript({ source, base, globals: {}, writable: new Set(), seed, file: 'generate.js', fn: 'generate' })
+  return runScript({
+    source,
+    base,
+    globals: {},
+    writable: new Set(),
+    seed,
+    file: 'generate.js',
+    fn: 'generate',
+    heat: true,
+  })
 }

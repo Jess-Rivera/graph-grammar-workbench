@@ -105,6 +105,7 @@ export type AppEvent =
   | 'modules' // the set of loaded grammar modules changed (add/remove/replace)
   | 'batch' // batch-run results changed (new batch, navigation, or cleared)
   | 'settings' // view preferences changed (display toggles, filters, colours)
+  | 'heat' // the grid heat values changed (Generate tab's showHeat)
 
 type Listener = () => void
 
@@ -163,6 +164,10 @@ export class AppState {
   /** Optional per-node appearance override for the host graph canvas. The
    *  renderer reads this each frame; set it via `<Workbench nodeStyle={…}>`. */
   nodeStyle?: NodeStyleResolver
+  /** Grid values the Generate tab's script passed to showHeat(), keyed 'gx,gy'. The
+   *  renderer colours the grid dots by them; null draws plain dots. Display only:
+   *  never saved, never in undo. */
+  heat: Map<string, number> | null = null
   /**
    * Frequently-adjusted view preferences (display toggles, filters, colours).
    * Distinct from the authored grammar/graph: these are workspace prefs, kept
