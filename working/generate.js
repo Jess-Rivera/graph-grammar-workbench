@@ -26,11 +26,20 @@
 // =======================================================================
 const loop = 1
 const loopMax = 6
-const gym = 1
+const gymMap = 1
 const gymMax = 9
 const sizeMin = 7
+const distMin = 14
 const sizeMax = 23
+const distMax = 30
 const sizeJitter = 1
+
+const DIRECTIONS = [
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+]
 
 /**
  * @param {object} input
@@ -242,42 +251,48 @@ export function generate({ graph, rng }) {
   /** Remove a link. @param {Link} l */
   const removeLink = (l) => removeWhere(graph.edges, (e) => e.id === l.id)
 
-  const rollSize = () => {
-    return Math.max(Math.round(sizeMin + progress * (sizeMax - sizeMin) + randInt(-sizeJitter, sizeJitter)), sizeMin)
-  }
+  // =======================================================================
+  // ============================== map setup ======== =====================
+  // =======================================================================
+  // --- map setup variables ---
+  const progress = ((loop - 1) * gymMax + gymMap - 1) / (loopMax * gymMax - 1)
+  const distance = Math.round(distMin + progress * (distMax - distMin))
+
+  // --- set base graph ---
+  const start = addNode('start', { gx: 0, gy: 0 })
+  const goalX = randInt(-distance, distance)
+  let goalY = distance - Math.abs(goalX)
+  if (chance(0.5)) goalY = -goalY
+  const goal = addNode('goal', { gx: goalX, gy: goalY })
+  const gymSide = shuffle(DIRECTIONS)[0]
+  const gym = addNode('gym', { gx: goalX + gymSide.x, gy: goalY + gymSide.y })
+  addLink(goal, gym, 'Gym', true)
 
   // =======================================================================
   // ============================== generate functions =====================
   // =======================================================================
-  /** Makes a grid of 'base' nodes at mapWidth x mapHeight. @param {number} width @param {number} height */
-  const makeGrid = (width, height) => {
-    for (let x = -width; x <= width; x++) {
-      for (let y = -height; y <= height; y++) {
-        addNode('base', { gx: x, gy: y })
-      }
-    }
+
+  /** @param {Node} n */
+  const openSpots = (n) => {
+    return DIRECTIONS.filter((d) => !at(n.props.gx + d.x, n.props.gy + d.y))
   }
 
-  const linkGrid = () => {
-    for (const n of cells()) {
-      const rightNode = at(n.props.gx + 1, n.props.gy)
-      const upNode = at(n.props.gx, n.props.gy + 1)
-      if (rightNode) addLink(n, rightNode)
-      if (upNode) addLink(n, upNode)
-    }
+  /** @param {Node} n */
+  const takeStep = (n) => {
+    const nextStep = shuffle(openSpots(n))[0]
+    const room = addNode('loop', { gx: n.props.gx + nextStep.x, gy: n.props.gy + nextStep.y })
+    addLink(n, room, 'routeA')
+    return room
   }
 
   // =======================================================================
   // ============================== actions ================================
   // =======================================================================
-  // --- map setup variables ---
-  const progress = ((loop - 1) * gymMax + gym - 1) / (loopMax * gymMax - 1)
-  const mapWidth = rollSize()
-  const mapHeight = rollSize()
 
-  // --- set base graph ---
-  makeGrid(mapWidth, mapHeight)
-  linkGrid()
+  const first = takeStep(start)
+  const second = takeStep(first)
+  const third = takeStep(second)
 
+  console.log('distance:', distance)
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }

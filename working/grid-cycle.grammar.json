@@ -43,7 +43,7 @@
       "weight": 1,
       "probability": 1,
       "priority": 953,
-      "maxApplications": 1,
+      "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
@@ -57,7 +57,7 @@
           }
         ],
         "edges": [],
-        "checks": "abs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.9 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.9 * mapHeight"
+        "checks": "abs(base1.gx) >= startMinBand * mapWidth\nabs(base1.gx) <= startMaxBand * mapWidth\nabs(base1.gy) >= startMinBand * mapHeight\nabs(base1.gy) <= startMaxBand * mapHeight\n!startSet"
       },
       "rhs": {
         "nodes": [
@@ -79,7 +79,7 @@
         }
       ],
       "embedding": [],
-      "script": "on:\n  startX = base1.gx\n  startY = base1.gy\n  base1.cycleSet = false",
+      "script": "on:\n  startX = base1.gx\n  startY = base1.gy\n  base1.cycleSet = false\n  startSet = true",
       "refSeq": {
         "base": 1
       },
@@ -92,7 +92,7 @@
       "weight": 1,
       "probability": 1,
       "priority": 952,
-      "maxApplications": 1,
+      "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
@@ -106,7 +106,7 @@
           }
         ],
         "edges": [],
-        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth\nabs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap  "
+        "checks": "!goalSet\nabs(base1.gx) >= goalMinBand * mapWidth\nabs(base1.gx) <= goalMaxBand * mapWidth\nabs(base1.gy) >= goalMinBand * mapHeight\nabs(base1.gy) <= goalMaxBand * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)\nabs(base1.gx - startX) <= mapWidth\nabs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap  "
       },
       "rhs": {
         "nodes": [
@@ -156,7 +156,7 @@
           }
         ],
         "edges": [],
-        "checks": "!start1.cycleSet\n"
+        "checks": "!start1.cycleSet\ndebugMap = \"random\" or contains(debugMap, \"LL\")"
       },
       "rhs": {
         "nodes": [
@@ -205,7 +205,7 @@
           }
         ],
         "edges": [],
-        "checks": "!start1.cycleSet\n"
+        "checks": "!start1.cycleSet\ndebugMap = \"random\" or contains(debugMap, \"LS\")"
       },
       "rhs": {
         "nodes": [
@@ -254,7 +254,7 @@
           }
         ],
         "edges": [],
-        "checks": "!start1.cycleSet\n"
+        "checks": "!start1.cycleSet\ndebugMap = \"random\" or contains(debugMap, \"SS\")"
       },
       "rhs": {
         "nodes": [
@@ -1036,7 +1036,7 @@
       "weight": 1,
       "probability": 1,
       "priority": 951,
-      "maxApplications": 1,
+      "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
@@ -1050,7 +1050,7 @@
           }
         ],
         "edges": [],
-        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth || abs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap"
+        "checks": "!goalSet\nabs(base1.gx) >= goalMinBand * mapWidth\nabs(base1.gx) <= goalMaxBand * mapWidth\nabs(base1.gy) >= goalMinBand * mapHeight\nabs(base1.gy) <= goalMaxBand * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth || abs(base1.gy - startY) <= mapHeight\nabs(base1.gx - startX) >= minGap\nabs(base1.gy - startY) >= minGap"
       },
       "rhs": {
         "nodes": [
@@ -1081,50 +1081,53 @@
     },
     {
       "id": "rulemxupro36_148v_oki",
-      "name": "PSG2c Goal Placement fallback",
+      "name": "PSG2c Goal Placement Reset",
       "enabled": true,
       "weight": 1,
       "probability": 1,
       "priority": 950,
-      "maxApplications": 1,
+      "maxApplications": 0,
       "lhs": {
         "nodes": [
           {
-            "id": "lmxul15j2_c1_3slz",
-            "label": "base",
+            "id": "lmxxc8odi_3092_cdux",
+            "label": "start",
             "props": {},
             "x": 198,
-            "y": 242,
-            "ref": "base1",
-            "refAuto": true
+            "y": 198,
+            "ref": "a1",
+            "refAuto": false
           }
         ],
         "edges": [],
-        "checks": "!goalSet\nabs(base1.gx) >= 0.3 * mapWidth\nabs(base1.gx) <= 0.66 * mapWidth\nabs(base1.gy) >= 0.3 * mapHeight\nabs(base1.gy) <= 0.66 * mapHeight\nsign(base1.gx) != sign(startX) || sign(base1.gy) != sign(startY)   // another quadrant\nabs(base1.gx - startX) <= mapWidth || abs(base1.gy - startY) <= mapHeight\nbase1.gx != startX\nbase1.gy != startY"
+        "checks": "!goalSet\nstartMaxBand > 0.35"
       },
       "rhs": {
         "nodes": [
           {
-            "id": "rmxul16m7_c2_55k2",
-            "label": "goal",
+            "id": "rmxxc8pt2_3093_dxr7",
+            "label": "base",
             "props": {},
-            "x": 110,
-            "y": 242,
-            "mapFrom": "lmxul15j2_c1_3slz"
+            "x": 132,
+            "y": 198,
+            "mapFrom": "lmxxc8odi_3092_cdux"
           }
         ],
         "edges": []
       },
       "morphism": [
         {
-          "lhsNodeId": "lmxul15j2_c1_3slz",
-          "rhsNodeId": "rmxul16m7_c2_55k2"
+          "lhsNodeId": "lmxxc8odi_3092_cdux",
+          "rhsNodeId": "rmxxc8pt2_3093_dxr7"
         }
       ],
       "embedding": [],
-      "script": "on:\n  goalX = base1.gx\n  goalY = base1.gy\n  goalSet = true",
+      "script": "on:\n  startSet = false\n  startMaxBand = startMaxBand - 0.05",
       "refSeq": {
-        "base": 1
+        "base": 1,
+        "goal": 1,
+        "start": 1,
+        "a": 1
       },
       "group": "Base Map 1000-901/Place Start and Gym 953-950",
       "link": 2
@@ -1150,7 +1153,7 @@
           }
         ],
         "edges": [],
-        "checks": "start1.cycleSet\n!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong"
+        "checks": "start1.cycleSet\n!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong\ndebugMap = \"random\" or debugMap = \"LL\" or debugMap = \"LL:brawnOrBrain\""
       },
       "rhs": {
         "nodes": [
@@ -1199,7 +1202,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \nstart1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LL\" or debugMap = \"LL:hub\""
       },
       "rhs": {
         "nodes": [
@@ -1248,7 +1251,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LS\" or debugMap = \"LS:hiddenShortcut\""
       },
       "rhs": {
         "nodes": [
@@ -1277,6 +1280,98 @@
       "group": "Set Story 900/Long-Short"
     },
     {
+      "id": "rulemxx92dv6_jf_f2ls",
+      "name": "Gym",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 950,
+      "maxApplications": 1,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxx92pgi_jg_9n5k",
+            "label": "goal",
+            "props": {},
+            "x": 220,
+            "y": 220,
+            "ref": "g1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxx93fdl_jh_aq74",
+            "label": "base",
+            "props": {},
+            "x": 220,
+            "y": 330,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxx93fdl_ji_g7br",
+            "source": "lmxx92pgi_jg_9n5k",
+            "target": "lmxx93fdl_jh_aq74",
+            "label": "",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "(b1.gx == goalX + sign(goalX - startX) and b1.gy == goalY) or (b1.gy == goalY + sign(goalY - startY) and b1.gx == goalX)"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxx93vi7_jj_f0hb",
+            "label": "goal",
+            "props": {},
+            "x": 154,
+            "y": 220,
+            "mapFrom": "lmxx92pgi_jg_9n5k"
+          },
+          {
+            "id": "rmxx93xt7_jk_ajbb",
+            "label": "gym",
+            "props": {},
+            "x": 154,
+            "y": 330,
+            "mapFrom": "lmxx93fdl_jh_aq74"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxx9402l_jl_7s5e",
+            "source": "rmxx93vi7_jj_f0hb",
+            "target": "rmxx93xt7_jk_ajbb",
+            "label": "Gym",
+            "props": {},
+            "directed": true,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxx92pgi_jg_9n5k",
+          "rhsNodeId": "rmxx93vi7_jj_f0hb"
+        },
+        {
+          "lhsNodeId": "lmxx93fdl_jh_aq74",
+          "rhsNodeId": "rmxx93xt7_jk_ajbb"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "goal": 2,
+        "base": 1,
+        "g": 1,
+        "b": 1
+      },
+      "group": "Base Map 1000-901/Place Start and Gym 953-950"
+    },
+    {
       "id": "rulemxuqongy_2kwk_bumf",
       "name": "LS2 Extreme Danger",
       "enabled": true,
@@ -1297,7 +1392,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LS\" or debugMap = \"LS:extremeDanger\""
       },
       "rhs": {
         "nodes": [
@@ -1346,7 +1441,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LS\" or debugMap = \"LS:lockKey\""
       },
       "rhs": {
         "nodes": [
@@ -1395,7 +1490,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LS\" or debugMap = \"LS:redHerringBoss\""
       },
       "rhs": {
         "nodes": [
@@ -1444,7 +1539,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\nstart1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"LS\" or debugMap = \"LS:oneWayShortcut\""
       },
       "rhs": {
         "nodes": [
@@ -1493,7 +1588,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"SS\" or debugMap = \"SS:openField\""
       },
       "rhs": {
         "nodes": [
@@ -1542,7 +1637,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"SS\" or debugMap = \"SS:puzzleChase\""
       },
       "rhs": {
         "nodes": [
@@ -1591,7 +1686,7 @@
           }
         ],
         "edges": [],
-        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet"
+        "checks": "!exists(start1.story)\n!start1.routeALong \n!start1.routeBLong\nstart1.cycleSet\ndebugMap = \"random\" or debugMap = \"SS\" or debugMap = \"SS:simpleLockKey\""
       },
       "rhs": {
         "nodes": [
@@ -2430,6 +2525,140 @@
       "group": "Renames 100"
     },
     {
+      "id": "rulemxz8xlmz_1qn_1rv1",
+      "name": "RE1 Rename Route A Start",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 100,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuuf24u_iz_68ur",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxuuf6fp_j1_6eia",
+            "label": "*",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxuufayl_j2_34jf",
+            "label": "*",
+            "props": {},
+            "x": 242,
+            "y": 352,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxz8y0n7_1qo_1llv",
+            "source": "lmxuuf24u_iz_68ur",
+            "target": "lmxuuf6fp_j1_6eia",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxz8y4w6_1qq_aljr",
+            "source": "lmxuuf6fp_j1_6eia",
+            "target": "lmxuufayl_j2_34jf",
+            "label": "routeA",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "a1.side == start1.routeASide"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuuf38q_j0_6aav",
+            "label": "start",
+            "props": {},
+            "x": 198,
+            "y": 22,
+            "mapFrom": "lmxuuf24u_iz_68ur"
+          },
+          {
+            "id": "rmxuufzx6_j4_858",
+            "label": "*",
+            "props": {},
+            "x": 198,
+            "y": 352,
+            "mapFrom": "lmxuufayl_j2_34jf"
+          },
+          {
+            "id": "rmxuug30x_j5_1o9a",
+            "label": "*",
+            "props": {},
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxuuf6fp_j1_6eia"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxz8y3ke_1qp_d9g2",
+            "source": "rmxuuf38q_j0_6aav",
+            "target": "rmxuug30x_j5_1o9a",
+            "label": "routeA",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          },
+          {
+            "id": "emxz8ybb9_1qr_4ljh",
+            "source": "rmxuug30x_j5_1o9a",
+            "target": "rmxuufzx6_j4_858",
+            "label": "routeA",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxz8y4w6_1qq_aljr",
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuuf24u_iz_68ur",
+          "rhsNodeId": "rmxuuf38q_j0_6aav"
+        },
+        {
+          "lhsNodeId": "lmxuufayl_j2_34jf",
+          "rhsNodeId": "rmxuufzx6_j4_858"
+        },
+        {
+          "lhsNodeId": "lmxuuf6fp_j1_6eia",
+          "rhsNodeId": "rmxuug30x_j5_1o9a"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "start": 1,
+        "loop": 1,
+        "a": 1,
+        "any": 2,
+        "v": 1,
+        "b": 1
+      },
+      "group": "Renames 100"
+    },
+    {
       "id": "rulemxuuggh5_j7_4h2t",
       "name": "RE2 Rename Route B",
       "enabled": true,
@@ -2543,11 +2772,145 @@
         "b": 1
       },
       "group": "Renames 100"
+    },
+    {
+      "id": "rulemxz8zbhc_1qt_gmfd",
+      "name": "RE2 Rename Route start",
+      "enabled": true,
+      "weight": 1,
+      "probability": 1,
+      "priority": 100,
+      "maxApplications": 0,
+      "lhs": {
+        "nodes": [
+          {
+            "id": "lmxuuf24u_iz_68ur",
+            "label": "start",
+            "props": {},
+            "x": 440,
+            "y": 22,
+            "ref": "start1",
+            "refAuto": true
+          },
+          {
+            "id": "lmxuuf6fp_j1_6eia",
+            "label": "*",
+            "props": {},
+            "x": 132,
+            "y": 176,
+            "ref": "a1",
+            "refAuto": false
+          },
+          {
+            "id": "lmxuufayl_j2_34jf",
+            "label": "*",
+            "props": {},
+            "x": 242,
+            "y": 352,
+            "ref": "b1",
+            "refAuto": false
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuufhji_j3_l6yw",
+            "source": "lmxuuf6fp_j1_6eia",
+            "target": "lmxuufayl_j2_34jf",
+            "label": "routeB",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          },
+          {
+            "id": "emxz8zhea_1qu_30g4",
+            "source": "lmxuuf24u_iz_68ur",
+            "target": "lmxuuf6fp_j1_6eia",
+            "label": "cycle",
+            "props": {},
+            "directed": false,
+            "predicates": []
+          }
+        ],
+        "checks": "a1.side == -start1.routeASide"
+      },
+      "rhs": {
+        "nodes": [
+          {
+            "id": "rmxuuf38q_j0_6aav",
+            "label": "start",
+            "props": {},
+            "x": 448,
+            "y": 22,
+            "mapFrom": "lmxuuf24u_iz_68ur"
+          },
+          {
+            "id": "rmxuufzx6_j4_858",
+            "label": "*",
+            "props": {},
+            "x": 198,
+            "y": 352,
+            "mapFrom": "lmxuufayl_j2_34jf"
+          },
+          {
+            "id": "rmxuug30x_j5_1o9a",
+            "label": "*",
+            "props": {},
+            "x": 88,
+            "y": 176,
+            "mapFrom": "lmxuuf6fp_j1_6eia"
+          }
+        ],
+        "edges": [
+          {
+            "id": "emxuug51v_j6_fcx0",
+            "source": "rmxuug30x_j5_1o9a",
+            "target": "rmxuufzx6_j4_858",
+            "label": "routeB",
+            "props": {},
+            "directed": false,
+            "mapFrom": "emxuufhji_j3_l6yw",
+            "setProps": {}
+          },
+          {
+            "id": "emxz8zj0e_1qv_1a11",
+            "source": "rmxuuf38q_j0_6aav",
+            "target": "rmxuug30x_j5_1o9a",
+            "label": "routeB",
+            "props": {},
+            "directed": false,
+            "setProps": {}
+          }
+        ]
+      },
+      "morphism": [
+        {
+          "lhsNodeId": "lmxuuf24u_iz_68ur",
+          "rhsNodeId": "rmxuuf38q_j0_6aav"
+        },
+        {
+          "lhsNodeId": "lmxuufayl_j2_34jf",
+          "rhsNodeId": "rmxuufzx6_j4_858"
+        },
+        {
+          "lhsNodeId": "lmxuuf6fp_j1_6eia",
+          "rhsNodeId": "rmxuug30x_j5_1o9a"
+        }
+      ],
+      "embedding": [],
+      "refSeq": {
+        "start": 1,
+        "loop": 1,
+        "a": 1,
+        "any": 2,
+        "v": 1,
+        "b": 1
+      },
+      "group": "Renames 100"
     }
   ],
   "config": {
     "strategy": "priority",
-    "seed": 537446714,
+    "seed": 581172050,
     "maxSteps": 1000,
     "maxNodes": 0,
     "descendOnly": false
@@ -2567,6 +2930,11 @@
     "edges": []
   },
   "globals": [
+    {
+      "name": "debugMap",
+      "value": "LL:hub",
+      "writable": false
+    },
     {
       "name": "difficulty",
       "value": 5,
@@ -2629,7 +2997,7 @@
     },
     {
       "name": "minGap",
-      "value": 3,
+      "value": 5,
       "writable": false
     },
     {
@@ -2715,6 +3083,31 @@
     {
       "name": "detourDeepMax",
       "value": 2,
+      "writable": false
+    },
+    {
+      "name": "startSet",
+      "value": false,
+      "writable": true
+    },
+    {
+      "name": "startMinBand",
+      "value": 0.3,
+      "writable": false
+    },
+    {
+      "name": "startMaxBand",
+      "value": 0.9,
+      "writable": true
+    },
+    {
+      "name": "goalMinBand",
+      "value": 0.3,
+      "writable": false
+    },
+    {
+      "name": "goalMaxBand",
+      "value": 0.66,
       "writable": false
     }
   ],
