@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Workflow, SquarePen, Sprout } from 'lucide-react'
+import { Workflow, SquarePen, Sprout, Grid3x3 } from 'lucide-react'
 import { EXAMPLES, type ExampleEntry } from 'graph-grammar/examples'
 import type { AppState } from './state.ts'
 import type { NodeStyleResolver } from './nodeStyle.ts'
@@ -14,9 +14,10 @@ import { RuleList } from './components/rules/RuleList.tsx'
 import { GraphCanvas } from './components/graph/GraphCanvas.tsx'
 import { RuleEditor } from './components/editor/RuleEditor.tsx'
 import { PopulateView } from './components/populate/PopulateView.tsx'
+import { GenerateView, type Generated } from './components/populate/GenerateView.tsx'
 import type { PopulateIO } from './populate.ts'
 
-type Tab = 'graph' | 'editor' | 'populate'
+type Tab = 'graph' | 'editor' | 'generate' | 'populate'
 
 // rail width bounds (px)
 const RAIL_MIN = 190
@@ -46,7 +47,7 @@ export interface WorkbenchProps {
   examples?: boolean | ExampleEntry[]
   /**
    * Controlled view selection. Omit for normal interactive switching (the
-   * default); pass `'graph'`, `'editor'` or `'populate'` to drive the tab from outside ,
+   * default); pass `'graph'`, `'editor'`, `'generate'` or `'populate'` to drive the tab from outside ,
    * e.g. a scripted walkthrough that flips between the canvas and the rule
    * editor. While controlled, the header's switcher buttons have no effect.
    */
@@ -56,6 +57,8 @@ export interface WorkbenchProps {
    * where a finished run goes. Omit to leave the tab out.
    */
   populate?: PopulateIO
+  /** Turns on the Generate tab, the same way: a script that builds a map from nothing. */
+  generate?: PopulateIO
 }
 
 /**
@@ -69,12 +72,23 @@ export interface WorkbenchProps {
  * For finer-grained embedding, compose the building blocks directly
  * (`AppProvider` + `GraphCanvas` / `RuleEditor` / `RuleList` / `ControlPanel`).
  */
-export function Workbench({ app, header = true, nodeStyle, examples = false, view, populate }: WorkbenchProps) {
+export function Workbench({
+  app,
+  header = true,
+  nodeStyle,
+  examples = false,
+  view,
+  populate,
+  generate,
+}: WorkbenchProps) {
   const [ownTab, setTab] = useState<Tab>('graph')
   // Bumped on each click of the Populate tab, which asks to import the graph again.
   const [askImport, setAskImport] = useState(0)
+  // The Generate tab's last finished map, which Populate can import.
+  const [generated, setGenerated] = useState<Generated | null>(null)
   // Controlled-or-uncontrolled: an explicit `view` prop wins over the local tab.
   const tab = view ?? ownTab
+  const scriptTab = tab === 'populate' || tab === 'generate'
   const [leftW, setLeftW] = useState(290)
   const [midW, setMidW] = useState(270)
 
@@ -100,10 +114,19 @@ export function Workbench({ app, header = true, nodeStyle, examples = false, vie
         >
           <SquarePen size={15} /> Rule editor
         </button>
+        {generate && (
+          <button
+            className={'tab' + (tab === 'generate' ? ' active' : '')}
+            title="Build a map from nothing with generate.js"
+            onClick={() => setTab('generate')}
+          >
+            <Grid3x3 size={15} /> Generate
+          </button>
+        )}
         {populate && (
           <button
             className={'tab' + (tab === 'populate' ? ' active' : '')}
-            title="Import the generated graph and run populate.js on it"
+            title="Import a graph and run populate.js on it"
             onClick={() => {
               setTab('populate')
               setAskImport((n) => n + 1)
@@ -131,20 +154,23 @@ export function Workbench({ app, header = true, nodeStyle, examples = false, vie
               <ControlPanel />
             </aside>
             <ResizeHandle value={leftW} min={RAIL_MIN} max={RAIL_MAX} onChange={setLeftW} hidden={tab !== 'graph'} />
-            <aside className="rail mid" style={{ width: midW, display: tab === 'populate' ? 'none' : undefined }}>
+            <aside className="rail mid" style={{ width: midW, display: scriptTab ? 'none' : undefined }}>
               {/* Loaded modules sit on top (collapsible) as the "what's composed
                   in" control, with the resulting rules below. */}
               <ModulesSidebar />
               <RuleList />
             </aside>
-            <ResizeHandle value={midW} min={RAIL_MIN} max={RAIL_MAX} onChange={setMidW} hidden={tab === 'populate'} />
+            <ResizeHandle value={midW} min={RAIL_MIN} max={RAIL_MAX} onChange={setMidW} hidden={scriptTab} />
             <section className="right">
               <div className="right-content">
                 <div style={{ flex: 1, minWidth: 0, display: tab === 'graph' ? 'flex' : 'none' }}>
                   <GraphCanvas active={tab === 'graph'} nodeStyle={nodeStyle} />
                 </div>
                 {tab === 'editor' && <RuleEditor />}
-                {populate && <PopulateView io={populate} active={tab === 'populate'} askTick={askImport} />}
+                {generate && <GenerateView io={generate} active={tab === 'generate'} onGenerated={setGenerated} />}
+                {populate && (
+                  <PopulateView io={populate} active={tab === 'populate'} askTick={askImport} generated={generated} />
+                )}
               </div>
             </section>
           </div>

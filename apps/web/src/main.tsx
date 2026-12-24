@@ -107,22 +107,25 @@ const root = document.getElementById('app')
 if (root) {
   const app = new AppState()
   if (import.meta.env.DEV) mirrorToWorkingFolder(app)
-  const populate = import.meta.env.DEV ? populateFromWorkingFolder() : undefined
-  createRoot(root).render(<Workbench app={app} nodeStyle={nodeStyle} examples populate={populate} />)
+  const populate = import.meta.env.DEV ? scriptFromWorkingFolder('populate', 'populated') : undefined
+  const generate = import.meta.env.DEV ? scriptFromWorkingFolder('generate', 'generated') : undefined
+  createRoot(root).render(
+    <Workbench app={app} nodeStyle={nodeStyle} examples populate={populate} generate={generate} />,
+  )
 }
 
-/** Dev server only: the Populate tab reads working/populate.js on each Run and
- *  sends each finished run to working/live.populated.json (apps/web/vite.config.ts). */
-function populateFromWorkingFolder(): PopulateIO {
+/** Dev server only: a script tab reads working/<script>.js on each Run and sends
+ *  each finished run to working/live.<result>.json (apps/web/vite.config.ts). */
+function scriptFromWorkingFolder(script: string, result: string): PopulateIO {
   return {
     async load() {
-      const res = await fetch('/__mirror/populate', { cache: 'no-store' })
+      const res = await fetch(`/__mirror/${script}`, { cache: 'no-store' })
       if (!res.ok) return null
       const savedAt = Number(res.headers.get('X-Saved-At'))
       return { source: await res.text(), savedAt: savedAt > 0 ? savedAt : undefined }
     },
-    save(result) {
-      fetch('/__mirror/populated', { method: 'POST', body: JSON.stringify(result, null, 2) }).catch(() => {
+    save(graph) {
+      fetch(`/__mirror/${result}`, { method: 'POST', body: JSON.stringify(graph, null, 2) }).catch(() => {
         /* dev server gone: the mirror is best effort */
       })
     },

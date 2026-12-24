@@ -19,12 +19,12 @@ export interface PopulateSource {
   savedAt?: number
 }
 
-/** How the Populate tab reads the script and where it sends a finished run. */
+/** How the Populate or Generate tab reads its script and where it sends a finished run. */
 export interface PopulateIO {
   /** Read the script. Null when there is none. */
   load(): Promise<PopulateSource | null>
   /** Called with the result of each run that finished without an error. */
-  save?(result: Graph & { globals: Props }): void
+  save?(result: Graph & { globals: Props; seed?: number }): void
 }
 
 /** One stack frame inside the script. */
@@ -274,12 +274,20 @@ function captureConsole(url: string, entries: ConsoleEntry[]): () => void {
   return () => LEVELS.forEach((level, i) => (console[level] = originals[i]))
 }
 
+/** What one run hands to the script, and which function it calls. */
+interface ScriptRun extends PopulateInput {
+  /** The script's file name, for messages. */
+  file: string
+  /** The function the script must export. */
+  fn: string
+}
+
 /**
- * Run the script once on a fresh copy of the base graph. The base is never
+ * Run a script once on a fresh copy of the base graph. The base is never
  * changed. On an error, or when the script leaves the graph broken, the result
  * has no graph and the entries end with the error.
  */
-export async function runPopulate(input: PopulateInput): Promise<PopulateResult> {
+async function runScript(input: ScriptRun): Promise<PopulateResult> {
   const entries: ConsoleEntry[] = [{ kind: 'run', at: Date.now(), savedAt: input.source.savedAt }]
   const graph = cloneGraph(input.base)
   const values: Props = { ...input.globals }
@@ -293,8 +301,10 @@ export async function runPopulate(input: PopulateInput): Promise<PopulateResult>
   const t0 = performance.now()
   try {
     const mod = await import(/* @vite-ignore */ url)
-    if (typeof mod.populate !== 'function') throw new Error('populate.js must export a function named populate')
-    await mod.populate({ graph, globals: globalsView(values, input.writable), rng: new RNG(input.seed) })
+    if (typeof mod[input.fn] !== 'function') {
+      throw new Error(`${input.file} must export a function named ${input.fn}`)
+    }
+    await mod[input.fn]({ graph, globals: globalsView(values, input.writable), rng: new RNG(input.seed) })
   } catch (e) {
     return failed(e)
   } finally {
@@ -309,4 +319,15 @@ export async function runPopulate(input: PopulateInput): Promise<PopulateResult>
     diff: diffGraphs(input.base, graph, input.globals, values),
   })
   return { entries, graph, globals: values }
+}
+
+/** Run populate.js over a copy of an imported graph. */
+export function runPopulate(input: PopulateInput): Promise<PopulateResult> {
+  return runScript({ ...input, file: 'populate.js', fn: 'populate' })
+}
+
+/** Run generate.js on an empty graph. It has no globals: its settings live in the script. */
+export function runGenerate(source: PopulateSource, seed: number): Promise<PopulateResult> {
+  const base: Graph = { nodes: [], edges: [] }
+  return runScript({ source, base, globals: {}, writable: new Set(), seed, file: 'generate.js', fn: 'generate' })
 }

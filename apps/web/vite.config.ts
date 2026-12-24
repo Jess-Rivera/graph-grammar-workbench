@@ -3,26 +3,31 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 
-// Dev-only mirror: the workbench POSTs its grammar, host graph and last Populate
-// result here on each change, and this writes them to working/live.*.json so tools
-// outside the browser (an AI assistant, a diff) can read the live workspace. A GET
-// of /__mirror/populate reads working/populate.js for the Populate tab's Run, with
-// its save time in the X-Saved-At header. `apply: 'serve'` keeps it out of
+// Dev-only mirror: the workbench POSTs its grammar, host graph and last Generate and
+// Populate results here on each change, and this writes them to working/live.*.json so
+// tools outside the browser (an AI assistant, a diff) can read the live workspace. A GET
+// of /__mirror/generate or /__mirror/populate reads that tab's script from working/ for
+// its Run, with the save time in the X-Saved-At header. `apply: 'serve'` keeps it out of
 // production builds.
 function liveMirror(): Plugin {
   const workingDir = fileURLToPath(new URL('../../working/', import.meta.url))
   const targets: Record<string, string> = {
     '/__mirror/grammar': 'live.grammar.json',
     '/__mirror/graph': 'live.graph.json',
+    '/__mirror/generated': 'live.generated.json',
     '/__mirror/populated': 'live.populated.json',
   }
-  const script = 'populate.js'
+  const scripts: Record<string, string> = {
+    '/__mirror/generate': 'generate.js',
+    '/__mirror/populate': 'populate.js',
+  }
   return {
     name: 'live-mirror',
     apply: 'serve',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        if (req.method === 'GET' && req.url?.split('?')[0] === '/__mirror/populate') {
+        const script = req.method === 'GET' ? scripts[req.url?.split('?')[0] ?? ''] : undefined
+        if (script) {
           try {
             const path = workingDir + script
             res.setHeader('Content-Type', 'text/javascript; charset=utf-8')

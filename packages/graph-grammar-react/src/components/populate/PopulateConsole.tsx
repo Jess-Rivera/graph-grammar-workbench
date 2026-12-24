@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react'
 import { Trash2 } from 'lucide-react'
 import type { ConsoleEntry, GraphDiff, LogPart } from '../../populate.ts'
 
-const FILE = 'populate.js'
-
 const time = (ms: number) => new Date(ms).toLocaleTimeString()
 
 function Parts({ parts, onNode }: { parts: LogPart[]; onNode: (id: string) => void }) {
@@ -33,18 +31,18 @@ function summaryText(ms: number, d: GraphDiff): string {
   ].join(' · ')
 }
 
-function Entry({ entry, onNode }: { entry: ConsoleEntry; onNode: (id: string) => void }) {
+function Entry({ entry, file, onNode }: { entry: ConsoleEntry; file: string; onNode: (id: string) => void }) {
   switch (entry.kind) {
     case 'run':
       return (
         <div className="pc-run">
-          Run {time(entry.at)} · {FILE} saved {entry.savedAt ? time(entry.savedAt) : 'at an unknown time'}
+          Run {time(entry.at)} · {file} saved {entry.savedAt ? time(entry.savedAt) : 'at an unknown time'}
         </div>
       )
     case 'log':
       return (
         <div className={'pc-log pc-' + entry.level}>
-          {entry.line !== undefined && <span className="pc-at">{`${FILE}:${entry.line}`}</span>}
+          {entry.line !== undefined && <span className="pc-at">{`${file}:${entry.line}`}</span>}
           <Parts parts={entry.parts} onNode={onNode} />
         </div>
       )
@@ -54,14 +52,14 @@ function Entry({ entry, onNode }: { entry: ConsoleEntry; onNode: (id: string) =>
           <div>{entry.message}</div>
           {entry.line !== undefined && (
             <div className="pc-at">
-              {FILE}:{entry.line}:{entry.col}
+              {file}:{entry.line}:{entry.col}
             </div>
           )}
           {entry.code && <code className="pc-code">{entry.code}</code>}
           {entry.frames.length > 1 &&
             entry.frames.map((f, i) => (
               <div key={i} className="pc-frame">
-                at {f.fn || '(anonymous)'} ({FILE}:{f.line}:{f.col})
+                at {f.fn || '(anonymous)'} ({file}:{f.line}:{f.col})
               </div>
             ))}
         </div>
@@ -71,13 +69,16 @@ function Entry({ entry, onNode }: { entry: ConsoleEntry; onNode: (id: string) =>
   }
 }
 
-/** The Populate tab's console: one block per Run, kept until Clear. */
+/** The Populate or Generate tab's console: one block per Run, kept until Clear. */
 export function PopulateConsole({
   entries,
+  file,
   onNode,
   onClear,
 }: {
   entries: ConsoleEntry[]
+  /** The script's file name, shown beside each line number. */
+  file: string
   onNode: (id: string) => void
   onClear: () => void
 }) {
@@ -93,7 +94,7 @@ export function PopulateConsole({
         {entries.length === 0 ? (
           <div className="muted">Nothing yet. Click Run.</div>
         ) : (
-          entries.map((e, i) => <Entry key={i} entry={e} onNode={onNode} />)
+          entries.map((e, i) => <Entry key={i} entry={e} file={file} onNode={onNode} />)
         )}
       </div>
       <div className="pc-foot">
