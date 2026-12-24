@@ -17,3 +17,6 @@ skills/
 skills-lock.json
 # Live workbench mirror (dev server writes these on each change)
 working/live.*.json
+
+# Office lock files
+~$*
