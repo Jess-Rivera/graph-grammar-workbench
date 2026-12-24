@@ -1,39 +1,37 @@
 # Handoff
 
-Updated 2026-12-24, session 20. Keep under 2 KB. Rewrite each session.
+Updated 2026-12-24, session 21. Keep under 2 KB. Rewrite each session.
 
 ## Working with Jess
 
 - PokeSurvivor #130 map tool. Fork only. Help size is in `CLAUDE.md`.
-- Jess writes `generate.js` and `populate.js`. Session 20 he asked the AI to write the route plan; that was a one-off.
+- Jess writes `generate.js` and `populate.js`. Sessions 20-21 the AI coded after an agreed plan; one-offs.
 - "Check" means read the saved file and `live.generated.json` first. Quote code, not line numbers.
-- `docs/stories.txt` is Jess's notes. Git commands only.
+- `docs/stories.txt` is Jess's notes. Git commands only. Design calls are his: options, no rulings.
 
 ## State
 
-- Branch `grid-cycle`, pushed. `generate.js` builds the base loop:
-  Start, Goal, Gym; box (`margin` 5); Perlin height map (3 octaves); fence on the Start-Goal line, box edge to edge; halves by flood; LL/LS/SS roll (6/6/4); walk A then B by score `(1 + c*stall)*distance + k*height`, toward = lowest, then `pick`; redo up to 5; edge flood finds the inside.
-- `heatView` picks what `showHeat` shows. `showHeat` is a workbench helper, Generate tab only.
-- `ROUTE_KINDS` is first tuning. Sim: LL about 2x, LS A 2x and B 1.2x, SS 1.3x.
+- Branch `grid-cycle`. Base loop as session 20 (box, heights, fence, halves, LL/LS/SS, walk A then B, redo 5).
+- Step 11: `STORIES` roll after the walks, weight 1 each, sets `start.props.story`.
+- Step 12, daughters: one roll per route room (`daughterChance` 0.4). Outside first, 1 inside per map. Good (`goodChance` 0.5) pairs nearest on the grid, same route and side, else rejoins its route; a fail trims to bad. Bad walks `badLen` 2. A rejoined fork rolls 1 child (`childChance` 0.3). No node may get a shorter way to Goal.
+- Step 13: `findInside` again.
+- `at()` reads `byCell`. Never change `gx`/`gy` by hand.
+- Not run on the canvas yet. Sandbox, 40 seeds: about 4 rejoin and 8.5 dead ends a map, no shortcuts.
 
-## Calls made for Jess (confirm)
+## Calls to confirm
 
-1. All 5 tries fail: keep the last, `console.warn`.
-2. Halves by flood, not the cross product.
-3. Noise uses `rng` first, so every seed changed.
+`goodLenMin` 3; a pair is one fork; children get no children; A rolls before B; no cross forks.
 
 ## Next
 
-1. Run seeds on the canvas, tune `ROUTE_KINDS`. Try lowest score if `pick` looks bad.
-2. Story roll after the length roll.
+1. Run seeds on the canvas; tune daughters and `ROUTE_KINDS`.
+2. Webbing: a ring over 6 rooms rolls `webChance` to link two ring rooms that touch but are not linked. No new cell. Ask: split rings roll again? guard on route rooms or every node? even split or random pair?
 3. Store the inside cells and the props populate needs.
-4. `populate.js`: swap `arcOf` for `get(n, 'side')` ('A'/'B'), 16 call sites.
+4. `populate.js`: `arcOf` to `get(n, 'side')`.
 
 ## Open, ask Jess
 
-- redHerringBoss: who places it.
-- brawnOrBrain is missing from stories.txt.
-- `gymMax` is 9 in generate.js, 12 in the grammar.
+- redHerringBoss: who places it. brawnOrBrain missing from stories.txt. `gymMax` 9 vs 12.
 
 ## Traps
 

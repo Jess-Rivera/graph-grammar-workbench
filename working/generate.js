@@ -59,6 +59,39 @@ const LENGTH_COMBOS = [
   { name: 'SS', a: 'short', b: 'short', weight: 4 },
 ]
 
+// Story roll: the stories each length combo can get, and the roll weight. Rolled after the walks.
+/** @type {Record<string, { name: string, weight: number }[]>} */
+const STORIES = {
+  LL: [
+    { name: 'brawnOrBrain', weight: 1 },
+    { name: 'hub', weight: 1 },
+  ],
+  LS: [
+    { name: 'hiddenShortcut', weight: 1 },
+    { name: 'extremeDanger', weight: 1 },
+    { name: 'lockKey', weight: 1 },
+    { name: 'redHerringBoss', weight: 1 },
+    { name: 'oneWayShortcut', weight: 1 },
+  ],
+  SS: [
+    { name: 'openField', weight: 1 },
+    { name: 'puzzleChase', weight: 1 },
+    { name: 'simpleLockKey', weight: 1 },
+  ],
+}
+
+// Daughters: forks grown off the route rooms after the story roll. Each route room rolls once
+// (one daughter per room on a grid). A good daughter walks out and rejoins; a bad one stops short.
+const daughterChance = 0.4 // chance a route room grows a daughter
+const goodChance = 0.5 // chance a daughter is good (rejoins) instead of bad (dead end)
+const childChance = 0.3 // chance a good daughter that rejoined grows one child
+const goodLenMin = 3 // rooms a good daughter walks out before it may rejoin
+const badLen = 2 // rooms in a bad daughter
+const daughterStepsMax = 40 // a good daughter still walking after this many steps gives up
+// Daughter walk: pick weights for the lowest score and the rest, and how much the height map bends it.
+/** @type {{ towardWeight: number, awayWeight: number, hillWeight: number }} */
+const DAUGHTER_WALK = { towardWeight: 6, awayWeight: 1, hillWeight: 0.5 }
+
 const DIRECTIONS = [
   { x: 1, y: 0, name: 'right' },
   { x: -1, y: 0, name: 'left' },
@@ -78,10 +111,14 @@ export function generate({ graph, rng, showHeat }) {
   // =======================================================================
 
   // ---- find ----
-  // Add and remove nodes with the change helpers below so node() keeps up.
+  // Add and remove nodes with the change helpers below so node() and at() keep up.
+  // Do not move a node by changing its gx or gy: at() would lose it.
 
   /** @type {Map<string, Node>} */
   const byId = new Map(graph.nodes.map((n) => [n.id, n]))
+
+  /** Nodes by grid cell, keyed 'gx,gy' like cellKey. @type {Map<string, Node>} */
+  const byCell = new Map(graph.nodes.map((n) => [`${n.props.gx},${n.props.gy}`, n]))
 
   /** The node with this id, or undefined. @param {string} id */
   const node = (id) => byId.get(id)
@@ -90,7 +127,7 @@ export function generate({ graph, rng, showHeat }) {
   const cells = (fn = () => true) => graph.nodes.filter(fn)
 
   /** The node at a grid cell, or undefined. @param {number} gx @param {number} gy */
-  const at = (gx, gy) => graph.nodes.find((n) => n.props.gx === gx && n.props.gy === gy)
+  const at = (gx, gy) => byCell.get(`${gx},${gy}`)
 
   // ---- neighbours and links ----
 
@@ -256,6 +293,7 @@ export function generate({ graph, rng, showHeat }) {
     const n = { id: freshId('gn'), label, props: { ...props } }
     graph.nodes.push(n)
     byId.set(n.id, n)
+    byCell.set(`${n.props.gx},${n.props.gy}`, n)
     return n
   }
 
@@ -264,6 +302,8 @@ export function generate({ graph, rng, showHeat }) {
     removeWhere(graph.edges, (e) => e.source === n.id || e.target === n.id)
     removeWhere(graph.nodes, (m) => m.id === n.id)
     byId.delete(n.id)
+    const key = `${n.props.gx},${n.props.gy}`
+    if (byCell.get(key) === n) byCell.delete(key)
   }
 
   /** Add a link from a to b and return it. Undirected unless `directed`. @param {Node} a @param {Node} b @param {string} [label] @param {boolean} [directed] */
@@ -335,8 +375,9 @@ export function generate({ graph, rng, showHeat }) {
    * useFence, fence cells block it too. A cell the flood cannot reach gets no value.
    * @param {{ gx: number, gy: number }[]} sources
    * @param {boolean} useFence
+   * @param {(gx: number, gy: number) => boolean} [canUse] when given, the flood only enters cells where it is true
    */
-  const flood = (sources, useFence) => {
+  const flood = (sources, useFence, canUse = () => true) => {
     /** @type {Map<string, number>} */
     const distances = new Map()
     const queue = []
@@ -353,6 +394,7 @@ export function generate({ graph, rng, showHeat }) {
         const key = cellKey(gx, gy)
         if (!inBox(gx, gy) || distances.has(key) || at(gx, gy)) continue
         if (useFence && fence.has(key)) continue
+        if (!canUse(gx, gy)) continue
         distances.set(key, cellValue + 1)
         queue.push({ gx, gy })
       }
@@ -648,14 +690,340 @@ export function generate({ graph, rng, showHeat }) {
   // 9. Fence off, then inside and outside of the loop.
   const { inside, outside } = findInside()
 
+  // 11. Story roll, after the walks so the story does not change the routes.
+  const storyOptions = STORIES[combo.name]
+  const story = pick(
+    storyOptions.map((s) => s.weight),
+    storyOptions,
+  )
+  start.props.story = story.name
+
+  // =======================================================================
+  // ============================== generate functions =====================
+  // =======================================================================
+
+  // --- daughters ---
+  // A daughter is a fork grown off one room. A good daughter walks out and rejoins: its paired
+  // good daughter, or else its route. A bad daughter stops after badLen rooms. Good daughters
+  // are 'detour' rooms with 'detour' links; bad ones are 'deadEnd' rooms with 'spur' links.
+
+  /**
+   * @typedef {{
+   *   route: string,
+   *   parent: Node,
+   *   rooms: Node[],
+   *   good: boolean,
+   *   inside: boolean,
+   * }} Daughter
+   */
+
+  /** Grid steps between two nodes. @param {Node} a @param {Node} b */
+  const cellGap = (a, b) => Math.abs(a.props.gx - b.props.gx) + Math.abs(a.props.gy - b.props.gy)
+
+  /** The rooms of one route in order, Start first and Goal last. @param {string} route 'A' or 'B' */
+  const routeRooms = (route) => {
+    const rooms = [start]
+    let current = start
+    /** @type {Node | null} */
+    let previous = null
+    while (current !== goal) {
+      /** @type {Node | undefined} */
+      let next
+      for (const m of neighbours(current)) {
+        if (m !== previous && linkBetween(current, m)?.label === `route${route}`) next = m
+      }
+      if (!next) break
+      rooms.push(next)
+      previous = current
+      current = next
+    }
+    return rooms
+  }
+
+  /** Rooms of a daughter's route it may rejoin: not Start, Goal or its own parent. @param {Daughter} d */
+  const routeTargets = (d) => routeRooms(d.route).filter((n) => n !== start && n !== goal && n !== d.parent)
+
+  /** True when a daughter of this route may use the cell: free, in the box, not next to the other route. @param {string} route @param {number} gx @param {number} gy */
+  const daughterCanUse = (route, gx, gy) => {
+    if (!inBox(gx, gy) || at(gx, gy)) return false
+    for (const d of DIRECTIONS) {
+      const m = at(gx + d.x, gy + d.y)
+      if (m && exists(m.props.side) && m.props.side !== route) return false
+    }
+    return true
+  }
+
+  /** Free cells next to n that a daughter of this route may use. @param {Node} n @param {string} route */
+  const sproutCells = (n, route) => {
+    const out = []
+    for (const d of DIRECTIONS) {
+      const gx = n.props.gx + d.x
+      const gy = n.props.gy + d.y
+      if (daughterCanUse(route, gx, gy)) out.push({ gx, gy })
+    }
+    return out
+  }
+
+  /** The cells of every room of this route, its daughters included. @param {string} route */
+  const ownRoomCells = (route) => cells((n) => n.props.side === route).map((n) => ({ gx: n.props.gx, gy: n.props.gy }))
+
+  /** Links from `from` to every node it can reach, by any link. @param {Node} from */
+  const linkDistances = (from) => {
+    /** @type {Map<string, number>} */
+    const steps = new Map([[from.id, 0]])
+    const queue = [from]
+    for (let i = 0; i < queue.length; i++) {
+      const n = queue[i]
+      for (const m of neighbours(n)) {
+        if (steps.has(m.id)) continue
+        steps.set(m.id, (steps.get(n.id) ?? 0) + 1)
+        queue.push(m)
+      }
+    }
+    return steps
+  }
+
+  /** True when some node is now fewer links from Goal than it was in `before`. @param {Map<string, number>} before */
+  const madeShortcut = (before) => {
+    const after = linkDistances(goal)
+    for (const [id, steps] of before) {
+      if ((after.get(id) ?? Infinity) < steps) return true
+    }
+    return false
+  }
+
+  /**
+   * Add a daughter's first room on a cell next to its parent, and roll good or bad.
+   * @param {Node} parent
+   * @param {{ gx: number, gy: number }} cell
+   * @param {string} route
+   * @param {boolean} inside
+   * @returns {Daughter}
+   */
+  const sprout = (parent, cell, route, inside) => {
+    const good = chance(goodChance)
+    const room = addNode(good ? 'detour' : 'deadEnd', { gx: cell.gx, gy: cell.gy, side: route })
+    addLink(parent, room, good ? 'detour' : 'spur')
+    return { route, parent, rooms: [room], good, inside }
+  }
+
+  /**
+   * One step of a daughter's walk from its last room. Until it has leaveRooms rooms it heads
+   * away from its route's rooms; after that, toward the targets. Score per cell:
+   * hillWeight * height, plus the steps to a target (or minus the steps from its route while
+   * leaving). Toward = the lowest score; pick rolls by DAUGHTER_WALK. With targets, only cells
+   * that can still reach one count. Returns the new room, or null when there is no cell.
+   * @param {Daughter} daughter
+   * @param {Node[]} targets
+   * @param {number} leaveRooms
+   */
+  const daughterStep = (daughter, targets, leaveRooms) => {
+    const last = daughter.rooms[daughter.rooms.length - 1]
+    /** @param {number} gx @param {number} gy */
+    const canUse = (gx, gy) => daughterCanUse(daughter.route, gx, gy)
+    const leaving = daughter.rooms.length < leaveRooms
+    const toTarget =
+      targets.length > 0
+        ? flood(
+            targets.map((t) => ({ gx: t.props.gx, gy: t.props.gy })),
+            false,
+            canUse,
+          )
+        : null
+    const fromOwn = leaving ? flood(ownRoomCells(daughter.route), false, canUse) : null
+    const options = []
+    const scores = []
+    for (const cell of sproutCells(last, daughter.route)) {
+      const key = cellKey(cell.gx, cell.gy)
+      if (toTarget && !toTarget.has(key)) continue
+      const hill = DAUGHTER_WALK.hillWeight * (heights.get(key) ?? 0)
+      const score = leaving ? hill - (fromOwn?.get(key) ?? 0) : hill + (toTarget?.get(key) ?? 0)
+      options.push(cell)
+      scores.push(score)
+    }
+    if (options.length === 0) return null
+    const lowest = Math.min(...scores)
+    const weights = scores.map((s) => (s === lowest ? DAUGHTER_WALK.towardWeight : DAUGHTER_WALK.awayWeight))
+    const cell = pick(weights, options)
+    const room = addNode(last.label, { gx: cell.gx, gy: cell.gy, side: daughter.route })
+    addLink(last, room, daughter.good ? 'detour' : 'spur')
+    daughter.rooms.push(room)
+    return room
+  }
+
+  /**
+   * Walk a good daughter until it has goodLenMin rooms and is next to a target, then link it
+   * there. If that link would give any node a shorter way to Goal, or the walk is boxed in or
+   * passes daughterStepsMax, the walk is taken back to the first room and this returns false.
+   * @param {Daughter} daughter
+   * @param {Node[]} targets
+   */
+  const growGood = (daughter, targets) => {
+    const before = linkDistances(goal)
+    for (let steps = 0; steps < daughterStepsMax; steps++) {
+      const last = daughter.rooms[daughter.rooms.length - 1]
+      const target = daughter.rooms.length >= goodLenMin ? targets.find((t) => cellGap(t, last) === 1) : undefined
+      if (target) {
+        const closing = addLink(last, target, 'detour')
+        if (!madeShortcut(before)) return true
+        removeLink(closing)
+        break
+      }
+      if (!daughterStep(daughter, targets, goodLenMin)) break
+    }
+    for (const room of daughter.rooms.slice(1)) removeNode(room)
+    daughter.rooms = daughter.rooms.slice(0, 1)
+    return false
+  }
+
+  /** Grow a bad daughter out to badLen rooms, away from its route. Stops early when boxed in. @param {Daughter} daughter */
+  const growBad = (daughter) => {
+    while (daughter.rooms.length < badLen) {
+      if (!daughterStep(daughter, [], Infinity)) break
+    }
+  }
+
+  /** A good daughter that found no way back becomes a bad one. growGeneration grows it after. @param {Daughter} daughter */
+  const trimToBad = (daughter) => {
+    daughter.good = false
+    daughter.rooms[0].label = 'deadEnd'
+    const link = linkBetween(daughter.parent, daughter.rooms[0])
+    if (link) link.label = 'spur'
+  }
+
+  /**
+   * Pair good daughters, nearest on the grid first. Two can pair only on the same route and
+   * the same side of the loop, and only when their gap + 2 is not less than the links between
+   * their parents: any walk between them is then at least as long as the route stretch.
+   * @param {Daughter[]} goods
+   */
+  const pairUp = (goods) => {
+    const options = []
+    for (let i = 0; i < goods.length; i++) {
+      for (let j = i + 1; j < goods.length; j++) {
+        const a = goods[i]
+        const b = goods[j]
+        if (a.route !== b.route || a.inside !== b.inside) continue
+        const gap = cellGap(a.rooms[0], b.rooms[0])
+        if (gap + 2 < (dist(a.parent, b.parent) ?? Infinity)) continue
+        options.push({ a, b, gap })
+      }
+    }
+    options.sort((x, y) => x.gap - y.gap)
+    /** @type {Set<Daughter>} */
+    const paired = new Set()
+    const pairs = []
+    for (const o of options) {
+      if (paired.has(o.a) || paired.has(o.b)) continue
+      paired.add(o.a)
+      paired.add(o.b)
+      pairs.push(o)
+    }
+    return pairs
+  }
+
+  /**
+   * Grow one generation: pairs first (one walk from a to b), then the good daughters left over
+   * toward rejoinTargets, then the bad ones (trimmed good ones too). Returns the good daughters
+   * that rejoined; a pair counts once, with b's room added to a's rooms.
+   * @param {Daughter[]} daughters
+   * @param {(d: Daughter) => Node[]} rejoinTargets
+   */
+  const growGeneration = (daughters, rejoinTargets) => {
+    const goods = daughters.filter((d) => d.good)
+    /** @type {Daughter[]} */
+    const grown = []
+    /** @type {Set<Daughter>} */
+    const done = new Set()
+    for (const { a, b } of pairUp(goods)) {
+      if (!growGood(a, [b.rooms[0]])) continue
+      a.rooms.push(...b.rooms)
+      grown.push(a)
+      done.add(a)
+      done.add(b)
+    }
+    for (const d of goods) {
+      if (done.has(d)) continue
+      if (growGood(d, rejoinTargets(d))) grown.push(d)
+      else trimToBad(d)
+    }
+    for (const d of daughters) if (!d.good) growBad(d)
+    return grown
+  }
+
+  /**
+   * Generation 1: each route room rolls once for a daughter. It takes an outside cell when the
+   * room has one; it goes inside only when the room has none and the map's one inside slot is free.
+   */
+  const rollDaughters = () => {
+    /** @type {Daughter[]} */
+    const daughters = []
+    let insideUsed = false
+    for (const route of ['A', 'B']) {
+      for (const room of routeRooms(route)) {
+        if (room === start || room === goal || !chance(daughterChance)) continue
+        const free = sproutCells(room, route)
+        const outsideCells = free.filter((c) => outside.has(cellKey(c.gx, c.gy)))
+        const insideCells = free.filter((c) => inside.has(cellKey(c.gx, c.gy)))
+        if (outsideCells.length > 0) {
+          daughters.push(sprout(room, shuffle(outsideCells)[0], route, false))
+        } else if (insideCells.length > 0 && !insideUsed) {
+          insideUsed = true
+          daughters.push(sprout(room, shuffle(insideCells)[0], route, true))
+        }
+      }
+    }
+    return daughters
+  }
+
+  /**
+   * Generation 2: each good daughter that rejoined rolls once for one child, off any of its
+   * rooms. The inside fork gets none, so the map keeps one fork inside.
+   * @param {Daughter[]} grown
+   */
+  const rollChildren = (grown) => {
+    /** @type {Daughter[]} */
+    const children = []
+    for (const d of grown) {
+      if (d.inside || !chance(childChance)) continue
+      const spots = []
+      for (const room of d.rooms) {
+        for (const cell of sproutCells(room, d.route)) spots.push({ room, cell })
+      }
+      if (spots.length === 0) continue
+      const spot = shuffle(spots)[0]
+      children.push(sprout(spot.room, spot.cell, d.route, false))
+    }
+    return children
+  }
+
+  // =======================================================================
+  // ============================== actions ================================
+  // =======================================================================
+
+  // 12. Daughters: each route room rolls once for a fork, then each good daughter that
+  //     rejoined rolls once for one child. A child can also rejoin a good daughter.
+  const firstGen = rollDaughters()
+  const firstGrown = growGeneration(firstGen, (d) => routeTargets(d))
+  const grownRooms = firstGrown.flatMap((d) => d.rooms)
+  const secondGen = rollChildren(firstGrown)
+  const secondGrown = growGeneration(secondGen, (d) =>
+    [...routeTargets(d), ...grownRooms].filter((n) => n !== d.parent && n.props.side === d.route),
+  )
+  const goodForks = firstGrown.length + secondGrown.length
+  const deadEnds = [...firstGen, ...secondGen].filter((d) => !d.good).length
+
+  // 13. Inside and outside again, with the daughters in.
+  const finalSides = findInside()
+
   // --- heat view ---
   /** @type {Map<string, number>} */
   let heat = heights
   if (heatView === 'distance') heat = goalFlood()
   if (heatView === 'inside') {
     heat = new Map()
-    for (const key of outside.keys()) heat.set(key, 0)
-    for (const key of inside) heat.set(key, 1)
+    for (const key of finalSides.outside.keys()) heat.set(key, 0)
+    for (const key of finalSides.inside) heat.set(key, 1)
   }
   if (heatView === 'fence') {
     heat = new Map()
@@ -663,16 +1031,8 @@ export function generate({ graph, rng, showHeat }) {
   }
   showHeat(heat)
 
-  // =======================================================================
-  // ============================== generate functions =====================
-  // =======================================================================
-
-  // =======================================================================
-  // ============================== actions ================================
-  // =======================================================================
-
   console.log(
-    `${combo.name} | tries: ${tries} | A: ${routeA.rooms} rooms | B: ${routeB.rooms} rooms | inside: ${inside.size} cells | distance: ${distance}`,
+    `${combo.name} ${story.name} | tries: ${tries} | A: ${routeA.rooms} rooms | B: ${routeB.rooms} rooms | forks: ${goodForks} rejoin, ${deadEnds} dead ends | inside: ${finalSides.inside.size} cells | distance: ${distance}`,
   )
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
