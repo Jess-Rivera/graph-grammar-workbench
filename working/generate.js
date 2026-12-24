@@ -24,29 +24,32 @@
 // =======================================================================
 // ============================== settings ===============================
 // =======================================================================
-const loop = 1
+const loop = 6
 const loopMax = 6
-const gymMap = 1
+const gymMap = 9
 const gymMax = 9
-const sizeMin = 7
 const distMin = 14
-const sizeMax = 23
 const distMax = 30
-const sizeJitter = 1
+const towardWeight = 4
+const awayWeight = 1
+const straightWeightMult = 0.6
+const maxSteps = 200
+const margin = 5
 
 const DIRECTIONS = [
-  { x: 1, y: 0 },
-  { x: -1, y: 0 },
-  { x: 0, y: 1 },
-  { x: 0, y: -1 },
+  { x: 1, y: 0, name: 'right' },
+  { x: -1, y: 0, name: 'left' },
+  { x: 0, y: 1, name: 'up' },
+  { x: 0, y: -1, name: 'down' },
 ]
 
 /**
  * @param {object} input
  * @param {Graph} input.graph Starts empty. Add nodes and links to it.
  * @param {Rng} input.rng Seeded with the tab's seed, so the same seed gives the same map.
+ * @param {(field: Map<string, number>) => void} input.showHeat Colours the grid dots by these values ('gx,gy' keys). The last call wins.
  */
-export function generate({ graph, rng }) {
+export function generate({ graph, rng, showHeat }) {
   // =======================================================================
   // ============================== helpers ================================
   // =======================================================================
@@ -255,10 +258,9 @@ export function generate({ graph, rng }) {
   // ============================== map setup ======== =====================
   // =======================================================================
   // --- map setup variables ---
+  // ---------------------------
   const progress = ((loop - 1) * gymMax + gymMap - 1) / (loopMax * gymMax - 1)
   const distance = Math.round(distMin + progress * (distMax - distMin))
-
-  // --- set base graph ---
   const start = addNode('start', { gx: 0, gy: 0 })
   const goalX = randInt(-distance, distance)
   let goalY = distance - Math.abs(goalX)
@@ -267,10 +269,64 @@ export function generate({ graph, rng }) {
   const gymSide = shuffle(DIRECTIONS)[0]
   const gym = addNode('gym', { gx: goalX + gymSide.x, gy: goalY + gymSide.y })
   addLink(goal, gym, 'Gym', true)
+  /** @type {{ gx: number, gy: number } | undefined} */
+  let lastStep = { gx: 0, gy: 0 }
+  let currentRoom = start
+  let roomStepCount = 0
+  const boundingBox = {
+    leftEdge: Math.min(start.props.gx, goal.props.gx) - margin,
+    rightEdge: Math.max(start.props.gx, goal.props.gx) + margin,
+    topEdge: Math.max(start.props.gy, goal.props.gy) + margin,
+    bottomEdge: Math.min(start.props.gy, goal.props.gy) - margin,
+  }
 
-  // =======================================================================
-  // ============================== generate functions =====================
-  // =======================================================================
+  // --- set base graph ---
+  // ----------------------
+
+  /** @param {number} gx @param {number} gy */
+  const distanceToGoal = (gx, gy) => {
+    const gapX = Math.abs(goal.props.gx - gx)
+    const gapY = Math.abs(goal.props.gy - gy)
+    return gapX + gapY
+  }
+
+  /** @param {number} gx @param {number} gy */
+  const inBox = (gx, gy) => {
+    return (
+      boundingBox.leftEdge <= gx &&
+      gx <= boundingBox.rightEdge &&
+      boundingBox.bottomEdge <= gy &&
+      gy <= boundingBox.topEdge
+    )
+  }
+
+  const goalFlood = () => {
+    const distances = new Map()
+    distances.set(`${goal.props.gx},${goal.props.gy}`, 0)
+    const queue = [{ gx: goal.props.gx, gy: goal.props.gy }]
+    for (let i = 0; i < queue.length; i++) {
+      const cell = queue[i]
+      const cellValue = distances.get(`${cell.gx},${cell.gy}`)
+
+      for (const d of DIRECTIONS) {
+        const gx = cell.gx + d.x
+        const gy = cell.gy + d.y
+        const key = `${gx},${gy}`
+        if (!inBox(gx, gy) || distances.has(key) || at(gx, gy)) continue
+        distances.set(key, cellValue + 1)
+        queue.push({ gx, gy })
+      }
+    }
+    return distances
+  }
+
+  // /** @param {Node} n @param {{x: number, y: number}} d */
+  /* 
+  const closerToGoal = (n , d) => {
+    const checkCurrent = distanceToGoal(n.props.gx, n.props.gy)
+    const checkOpen = distanceToGoal(n.props.gx + d.x, n.props.gy + d.y)
+    return checkOpen < checkCurrent
+  } */
 
   /** @param {Node} n */
   const openSpots = (n) => {
@@ -279,20 +335,60 @@ export function generate({ graph, rng }) {
 
   /** @param {Node} n */
   const takeStep = (n) => {
-    const nextStep = shuffle(openSpots(n))[0]
-    const room = addNode('loop', { gx: n.props.gx + nextStep.x, gy: n.props.gy + nextStep.y })
+    const distances = goalFlood()
+    const lastDirection = { x: n.props.gx - lastStep.gx, y: n.props.gy - lastStep.gy }
+    const openNextStep = openSpots(n).filter((d) => distances.has(`${n.props.gx + d.x},${n.props.gy + d.y}`))
+    const nextStepChecksList = []
+    let smallest = Infinity
+    for (const d of openNextStep) {
+      const key = `${n.props.gx + d.x},${n.props.gy + d.y}`
+      if (distances.get(key) < smallest) smallest = distances.get(key)
+    }
+    for (const d of openNextStep) {
+      const key = `${n.props.gx + d.x},${n.props.gy + d.y}`
+      const checksCloser = distances.get(key) === smallest
+      const checksStraight = d.x === lastDirection.x && d.y === lastDirection.y
+      nextStepChecksList.push({ d, closer: checksCloser, straight: checksStraight })
+    }
+    const weights = []
+    const directions = []
+    for (const entry of nextStepChecksList) {
+      let weight = 0
+      if (entry.closer) weight = towardWeight
+      else weight = awayWeight
+      if (entry.straight) weight = weight * straightWeightMult
+      weights.push(weight)
+      directions.push(entry.d)
+    }
+
+    const nextStep = pick(weights, directions)
+    const room = addNode('loop', { gx: n.props.gx + nextStep.x, gy: n.props.gy + nextStep.y, side: 'A' })
     addLink(n, room, 'routeA')
+    lastStep = { gx: n.props.gx, gy: n.props.gy }
     return room
   }
+
+  const walkToGoal = () => {
+    while (
+      distanceToGoal(currentRoom.props.gx, currentRoom.props.gy) > 1 &&
+      maxSteps > roomStepCount &&
+      openSpots(currentRoom).length > 0
+    ) {
+      currentRoom = takeStep(currentRoom)
+      roomStepCount++
+    }
+    showHeat(goalFlood())
+    if (distanceToGoal(currentRoom.props.gx, currentRoom.props.gy) === 1) addLink(currentRoom, goal, 'routeA')
+  }
+
+  // =======================================================================
+  // ============================== generate functions =====================
+  // =======================================================================
 
   // =======================================================================
   // ============================== actions ================================
   // =======================================================================
 
-  const first = takeStep(start)
-  const second = takeStep(first)
-  const third = takeStep(second)
-
-  console.log('distance:', distance)
+  walkToGoal()
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
