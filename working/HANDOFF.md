@@ -5,7 +5,7 @@ Updated 2026-12-24, session 21. Keep under 2 KB. Rewrite each session.
 ## Working with Jess
 
 - PokeSurvivor #130 map tool. Fork only. Help size is in `CLAUDE.md`.
-- Jess writes `generate.js` and `populate.js`. Sessions 20-21 the AI coded after an agreed plan; one-offs.
+- Jess writes the `generate_*.js` scripts and `populate.js`. The Generate tab picks one (`generate_loop_first.js` is the old `generate.js`). Sessions 20-21 the AI coded after an agreed plan; one-offs.
 - "Check" means read the saved file and `live.generated.json` first. Quote code, not line numbers.
 - `docs/stories.txt` is Jess's notes. Git commands only. Design calls are his: options, no rulings.
 

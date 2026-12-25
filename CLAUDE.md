@@ -16,7 +16,7 @@ From a 10-question quiz answered from memory on 2026-12-23, plus the 2026-12-22 
 - **Planning: strong.** Knows what the code should do and can write it as pseudocode. Small slips in the details.
 - **Reading: good.** Follows `filter`, `find`, `?.` and `??`.
 - **Simple loops, ifs, setting props, arrow functions: good.** Can write these from memory.
-- **Loops inside loops, and small functions that take an input: good.** Written in `generate.js` on 2026-12-23.
+- **Loops inside loops, and small functions that take an input: good.** Written in `generate.js` (now `generate_loop_first.js`) on 2026-12-23.
 - **`Map` with `set`, `get`, `has`, a queue loop, `push`: can write from a skeleton.** Wrote `goalFlood` from TODOs on 2026-12-24.
 - **Adapting their own code: strong.** Sometimes copies a line that does not belong.
 - **Knows the idea, cannot type it from memory:** `sort`, and building a table with changing keys (`table[key]`).
@@ -29,7 +29,7 @@ From a 10-question quiz answered from memory on 2026-12-23, plus the 2026-12-22 
   - Object shorthand `{ x, y }` only works with plain names, not `{ d.x }`.
   - A function needs `return` to hand its result back.
 
-How to help with `working/generate.js` and `working/populate.js`:
+How to help with the `working/generate_*.js` scripts and `working/populate.js`:
 
 - Jess writes it. Never edit it without a clear yes.
 - List the whole feature as numbered "chunks" first, each a few sentences, then name the function of theirs to copy from for each one.
