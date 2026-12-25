@@ -21,6 +21,9 @@
 // Steps so far:
 //   1. Sites: a Poisson disc with a field gap. Each spot's minimum gap comes from a
 //      noise field, so cells come out big in some patches and small in others.
+//   2. Cells: each site's Voronoi cell, cut from the box by the halfway line to each
+//      nearby site, and the neighbour pairs (two cells that share an edge). The pairs
+//      stay in this script as a list and a layer; no links yet.
 
 /**
  * @typedef {{ id: string, label: string, props: Record<string, any>, x?: number, y?: number }} Node
@@ -30,6 +33,9 @@
  * @typedef {import('../packages/graph-grammar-react/src/scriptHelpers.ts').ScriptHelpers<Node, Link>} Helpers
  * @typedef {{ gx: number, gy: number }} Point
  * @typedef {{ gx: number, gy: number, gap: number }} Site
+ * @typedef {{ gx: number, gy: number, tag: number }} CellCorner A cell corner. tag is the site whose halfway line makes the edge from this corner to the next one, or -1 for the box.
+ * @typedef {{ site: number, points: Point[], neighbours: { site: number, border: number }[], area: number, edge: boolean }} Cell edge is true when the box cut the cell.
+ * @typedef {{ a: number, b: number, border: number, from: Point, to: Point }} NeighbourPair Sites a and b (a < b) whose cells share the edge from-to; border is its length.
  */
 
 // =======================================================================
@@ -61,6 +67,8 @@ const siteTries = 40000
 const fieldStep = 0.5
 // Sides on each gap circle in the 'gap circles' layer.
 const circleSides = 24
+// Neighbour pairs whose shared border is shorter than this show in the 'thin neighbours' layer.
+const thinBorder = 0.25
 
 /**
  * @param {object} input
@@ -271,6 +279,144 @@ export function generate({ graph, rng, helpers, showLayer }) {
   }
 
   // =======================================================================
+  // ============================== cells ==================================
+  // =======================================================================
+  // A site's cell is every spot closer to it than to any other site. Start from the box and cut it
+  // with the halfway line to each nearby site, keeping the site's side. Each corner remembers which
+  // line made the edge that leaves it, so the finished cell's edges name its neighbours.
+
+  /** An edge shorter than this is a rounding leftover, not a border. */
+  const minEdge = 1e-6
+
+  /** The box as a cell to cut down. Its edges are tagged -1 (the box). @returns {CellCorner[]} */
+  const boxCorners = () => [
+    { gx: -boxHalfWidth, gy: -boxHalfHeight, tag: -1 },
+    { gx: boxHalfWidth, gy: -boxHalfHeight, tag: -1 },
+    { gx: boxHalfWidth, gy: boxHalfHeight, tag: -1 },
+    { gx: -boxHalfWidth, gy: boxHalfHeight, tag: -1 },
+  ]
+
+  /**
+   * Cut a cell by the halfway line between site s and site o (index oi), keeping s's side. Corners
+   * on s's side stay. Where an edge crosses the line, a new corner goes in: the one where the cell
+   * leaves s's side starts an edge along the line, tagged oi.
+   * @param {CellCorner[]} corners
+   * @param {Site} s
+   * @param {Site} o
+   * @param {number} oi
+   */
+  const cutCell = (corners, s, o, oi) => {
+    const nx = o.gx - s.gx
+    const ny = o.gy - s.gy
+    const mx = (s.gx + o.gx) / 2
+    const my = (s.gy + o.gy) / 2
+    /** Above 0 on o's side of the line, 0 or below on s's side. @param {Point} p */
+    const side = (p) => (p.gx - mx) * nx + (p.gy - my) * ny
+    /** @type {CellCorner[]} */
+    const out = []
+    for (let k = 0; k < corners.length; k++) {
+      const cur = corners[k]
+      const next = corners[(k + 1) % corners.length]
+      const a = side(cur)
+      const b = side(next)
+      /** Where the edge cur-next crosses the line, as a corner whose edge is tagged `tag`. @param {number} tag */
+      const cross = (tag) => {
+        const t = a / (a - b)
+        return { gx: cur.gx + t * (next.gx - cur.gx), gy: cur.gy + t * (next.gy - cur.gy), tag }
+      }
+      if (a <= 0) {
+        out.push(cur)
+        if (b > 0) out.push(cross(oi))
+      } else if (b <= 0) out.push(cross(cur.tag))
+    }
+    return out
+  }
+
+  /**
+   * The corners of site i's cell: the box cut by the halfway line to every site in the buckets
+   * within `reach` of its own. Only a site closer than twice the cell's farthest corner can cut
+   * it, so when that corner is far enough out for a site past `reach` to matter, the cut runs
+   * again with a wider reach. With a packed box the first try almost always holds.
+   * @param {Site[]} sites
+   * @param {Map<string, number[]>} buckets
+   * @param {number} i
+   */
+  const cellCorners = (sites, buckets, i) => {
+    const s = sites[i]
+    const { bx, by } = bucketOf(s.gx, s.gy)
+    let reach = 2
+    for (;;) {
+      let corners = boxCorners()
+      for (let dx = -reach; dx <= reach; dx++) {
+        for (let dy = -reach; dy <= reach; dy++) {
+          for (const j of buckets.get(cellKey(bx + dx, by + dy)) ?? []) {
+            if (j !== i) corners = cutCell(corners, s, sites[j], j)
+          }
+        }
+      }
+      let far = 0
+      for (const c of corners) far = Math.max(far, Math.hypot(c.gx - s.gx, c.gy - s.gy))
+      const need = Math.ceil((2 * far) / gapMax)
+      if (need <= reach) return corners
+      reach = need
+    }
+  }
+
+  /** A polygon's area. @param {Point[]} points */
+  const polygonArea = (points) => {
+    let twice = 0
+    points.forEach((p, k) => {
+      const q = points[(k + 1) % points.length]
+      twice += p.gx * q.gy - q.gx * p.gy
+    })
+    return Math.abs(twice) / 2
+  }
+
+  /**
+   * Every site's cell, and the neighbour pairs: two sites whose cells share an edge. Both cells
+   * of a pair are checked, so a pair whose shared edge rounds to nothing on one side still
+   * counts, with the longer of the two edges as its border.
+   * @param {Site[]} sites
+   * @param {Map<string, number[]>} buckets
+   */
+  const makeCells = (sites, buckets) => {
+    /** @type {Map<string, NeighbourPair>} */
+    const byPair = new Map()
+    /** @type {Cell[]} */
+    const cellList = sites.map((s, i) => {
+      const corners = cellCorners(sites, buckets, i)
+      let edge = false
+      corners.forEach((c, k) => {
+        const next = corners[(k + 1) % corners.length]
+        const border = Math.hypot(next.gx - c.gx, next.gy - c.gy)
+        if (border <= minEdge) return
+        if (c.tag < 0) {
+          edge = true
+          return
+        }
+        const key = cellKey(Math.min(i, c.tag), Math.max(i, c.tag))
+        const pair = byPair.get(key)
+        if (pair && pair.border >= border) return
+        byPair.set(key, {
+          a: Math.min(i, c.tag),
+          b: Math.max(i, c.tag),
+          border,
+          from: { gx: c.gx, gy: c.gy },
+          to: { gx: next.gx, gy: next.gy },
+        })
+      })
+      const points = corners.map((c) => ({ gx: c.gx, gy: c.gy }))
+      return { site: i, points, neighbours: [], area: polygonArea(points), edge }
+    })
+    const pairs = [...byPair.values()]
+    for (const p of pairs) {
+      cellList[p.a].neighbours.push({ site: p.b, border: p.border })
+      cellList[p.b].neighbours.push({ site: p.a, border: p.border })
+    }
+    return { cellList, pairs }
+  }
+
+  // =======================================================================
   // ============================== layers =================================
   // =======================================================================
 
@@ -319,6 +465,37 @@ export function generate({ graph, rng, helpers, showLayer }) {
     return { kind: 'lines', lines, color: 'rgba(116,192,252,0.6)', width: 1 }
   }
 
+  /** Each cell as a polygon, coloured by its area. @param {Cell[]} cellList */
+  const cellsLayer = (cellList) => ({
+    kind: 'polygons',
+    shapes: cellList.map((c) => ({ points: c.points, value: round(c.area, 2) })),
+  })
+
+  /** The edge each neighbour pair shares. @param {NeighbourPair[]} pairs */
+  const bordersLayer = (pairs) => ({
+    kind: 'lines',
+    lines: pairs.map((p) => ({ from: p.from, to: p.to })),
+    color: '#ced4da',
+    width: 1,
+  })
+
+  /**
+   * A line from site to site for each neighbour pair: where a link may go.
+   * @param {Site[]} sites
+   * @param {NeighbourPair[]} pairs
+   * @param {string} color
+   * @param {number} width
+   */
+  const neighboursLayer = (sites, pairs, color, width) => ({
+    kind: 'lines',
+    lines: pairs.map((p) => ({
+      from: { gx: sites[p.a].gx, gy: sites[p.a].gy },
+      to: { gx: sites[p.b].gx, gy: sites[p.b].gy },
+    })),
+    color,
+    width,
+  })
+
   // =======================================================================
   // ============================== actions ================================
   // =======================================================================
@@ -328,14 +505,42 @@ export function generate({ graph, rng, helpers, showLayer }) {
   /** @param {number} gx @param {number} gy */
   const gapAt = (gx, gy) => gapMin + (gapMax - gapMin) * gapField(gx, gy)
   const { sites, buckets } = placeSites(gapAt)
-  for (const s of sites) addNode('site', { gx: round(s.gx, 3), gy: round(s.gy, 3), gap: round(s.gap, 2) })
+  const siteNodes = sites.map((s) => addNode('site', { gx: round(s.gx, 3), gy: round(s.gy, 3), gap: round(s.gap, 2) }))
+
+  // 2. Cells: each site's cell and the neighbour pairs. The pairs stay in this script as a list
+  //    (and a layer to look at), so the graph has no links until rooms and halls are placed.
+  const { cellList, pairs } = makeCells(sites, buckets)
+  cellList.forEach((c, i) => {
+    siteNodes[i].props.area = round(c.area, 2)
+    siteNodes[i].props.exits = c.neighbours.length
+    siteNodes[i].props.edge = c.edge
+  })
 
   showLayer('gap field', gapFieldLayer(gapAt))
+  showLayer('cells', cellsLayer(cellList))
+  showLayer('cell borders', bordersLayer(pairs))
   showLayer('gap circles', gapCirclesLayer(sites))
+  showLayer('neighbours', neighboursLayer(sites, pairs, 'rgba(233,236,239,0.45)', 1))
+  showLayer(
+    'thin neighbours',
+    neighboursLayer(
+      sites,
+      pairs.filter((p) => p.border < thinBorder),
+      '#4dabf7',
+      2,
+    ),
+  )
   showLayer('box', boxLayer())
 
+  const inside = cellList.filter((c) => !c.edge)
+  const areas = inside.map((c) => c.area)
+  const exitCounts = inside.map((c) => c.neighbours.length)
+  const thinCount = pairs.filter((p) => p.border < thinBorder).length
   console.log(
     `${sites.length} sites from ${siteTries} tries | gap ${gapMin} to ${gapMax}, rule '${GAP_RULE}' | closest pair: ${closestPair(sites, buckets).toFixed(3)} | box ${boxHalfWidth * 2} x ${boxHalfHeight * 2}`,
+  )
+  console.log(
+    `${cellList.length} cells, ${cellList.length - inside.length} on the box edge | inside cells: area ${Math.min(...areas).toFixed(2)} to ${Math.max(...areas).toFixed(2)}, exits ${Math.min(...exitCounts)} to ${Math.max(...exitCounts)} | ${pairs.length} neighbour pairs, ${thinCount} with a border under ${thinBorder}`,
   )
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
