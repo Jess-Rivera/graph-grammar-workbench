@@ -1,5 +1,7 @@
 # Fungal sim (growth-first step 3), design notes
 
+Parked on 2026-12-25. Commit `ef28eeb` holds the built sim, and its commit body lists the rules it built. The notes below are from before the build, and the built sim differs from them. The maps came out at 50 to 80 rooms against a `roomTarget` of 20 at gym 1, so Jess parked the sim. The web of loops and forks may suit a different style of game.
+
 Talked through with Jess on 2026-12-25. Nothing is built yet. This replaces "grow a blob, keep its edge" as the way growth-first places rooms.
 
 ## Where it runs

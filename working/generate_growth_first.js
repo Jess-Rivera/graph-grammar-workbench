@@ -42,10 +42,20 @@
 // ============================== settings ===============================
 // =======================================================================
 
+// Which map this is, copied from generate_loop_first.js. progress is 0 at loop 1 gym 1 and 1 at
+// the last gym of the last loop.
+const loop = 1
+const loopMax = 6
+const gymMap = 1
+const gymMax = 9
+const progress = ((loop - 1) * gymMax + gymMap - 1) / (loopMax * gymMax - 1)
+
 // Box: the map spans -boxHalfWidth to boxHalfWidth across and -boxHalfHeight to boxHalfHeight
-// up. A stand-in until map size from gym and loop is settled.
-const boxHalfWidth = 10
-const boxHalfHeight = 10
+// up. Both run from boxHalfMin at progress 0 to boxHalfMax at progress 1.
+const boxHalfMin = 5
+const boxHalfMax = 11 // PLACEHOLDER: boxHalfMin times loop-first's distMax / distMin (30 / 14)
+const boxHalfWidth = boxHalfMin + progress * (boxHalfMax - boxHalfMin)
+const boxHalfHeight = boxHalfWidth
 
 // Gap field: smooth noise from 0 to 1 over the box. A spot's gap is how close another site may
 // come to a site placed there: gapMin where the field is 0, gapMax where it is 1.
@@ -59,9 +69,11 @@ const gapNoiseOctaves = 2 // each octave is half the size and half the strength 
 /** @type {'bigger' | 'new' | 'average'} */
 const GAP_RULE = 'bigger'
 
-// Random points tried in the box. A point is kept when it keeps its gap from every site so far.
-// More tries pack the box tighter; past a point, almost every new try is rejected.
-const siteTries = 40000
+// Random points tried in the box, per square map unit. A point is kept when it keeps its gap from
+// every site so far. More tries pack the box tighter; past a point, almost every new try is
+// rejected. Tries scale with the box's area, so a bigger box packs as tightly as a small one.
+const siteTriesPerArea = 400 // 40000 tries on the 10 x 10 box
+const siteTries = Math.round(siteTriesPerArea * (2 * boxHalfWidth) * (2 * boxHalfHeight))
 
 // The gap field layer: one square every fieldStep map units.
 const fieldStep = 0.5
