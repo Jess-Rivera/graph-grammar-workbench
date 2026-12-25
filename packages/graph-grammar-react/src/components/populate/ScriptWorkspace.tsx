@@ -34,6 +34,8 @@ interface ScriptWorkspaceProps {
   file: string
   /** With layers (even none), the map shows on MapCanvas with these drawn under it; without, on GraphCanvas. */
   layers?: MapLayer[]
+  /** MapCanvas only: draw the grid dots. Default on. */
+  gridDots?: boolean
   entries: ConsoleEntry[]
   onClear: () => void
   /** The run buttons, at the top of the pane. */
@@ -52,6 +54,7 @@ export function ScriptWorkspace({
   empty,
   file,
   layers,
+  gridDots,
   entries,
   onClear,
   children,
@@ -110,6 +113,7 @@ export function ScriptWorkspace({
             app={app}
             active={active}
             layers={layers}
+            gridDots={gridDots}
             nodeStyle={nodeStyle}
             inspectorHost={inspectorHost}
             onSelector={(s) => (rendererRef.current = s)}

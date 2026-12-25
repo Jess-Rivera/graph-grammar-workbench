@@ -66,6 +66,8 @@ interface MapCanvasProps {
   active: boolean
   /** The layers to draw, bottom first. Leave hidden ones out. */
   layers: MapLayer[]
+  /** Draw a dot at every whole map unit, as a ruler. Default on. */
+  gridDots?: boolean
   nodeStyle?: NodeStyleResolver
   /** Draw the node inspector into this element instead of over the canvas. */
   inspectorHost?: HTMLElement | null
@@ -114,7 +116,15 @@ interface Body {
   opacity: number
 }
 
-export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSelector }: MapCanvasProps) {
+export function MapCanvas({
+  app,
+  active,
+  layers,
+  gridDots = true,
+  nodeStyle,
+  inspectorHost,
+  onSelector,
+}: MapCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const view = useRef<View>({ x: 0, y: 0, k: 1 })
   const fitted = useRef(false)
@@ -123,8 +133,8 @@ export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSel
   const [selected, setSelected] = useState<GNode | null>(null)
 
   // The draw and fit code reads the latest props through this ref, so the listeners set up once stay current.
-  const latest = useRef({ layers, nodeStyle, selected })
-  latest.current = { layers, nodeStyle, selected }
+  const latest = useRef({ layers, gridDots, nodeStyle, selected })
+  latest.current = { layers, gridDots, nodeStyle, selected }
 
   const size = () => {
     const c = canvasRef.current
@@ -401,7 +411,7 @@ export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSel
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     const v = view.current
     ctx.setTransform(dpr * v.k, 0, 0, dpr * v.k, dpr * v.x, dpr * v.y)
-    drawGridDots(ctx)
+    if (latest.current.gridDots) drawGridDots(ctx)
     for (const layer of latest.current.layers) {
       if (layer.kind === 'heat') drawHeat(ctx, layer)
       else if (layer.kind === 'lines') drawLines(ctx, layer)
@@ -441,7 +451,6 @@ export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSel
       cancelAnimationFrame(frame.current)
       frame.current = 0
     }
-     
   }, [])
 
   // A new run: keep the selection on the same id when the new map has it, and redraw. 'recenter' frames the map.
@@ -459,14 +468,12 @@ export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSel
       offGraph()
       offRecenter()
     }
-     
   }, [app])
 
   useEffect(() => {
     if (active && !fitted.current) fitRef.current()
     requestDraw()
-     
-  }, [active, layers, nodeStyle, selected])
+  }, [active, layers, gridDots, nodeStyle, selected])
 
   // Pan, zoom and click.
   useEffect(() => {
@@ -524,7 +531,6 @@ export function MapCanvas({ app, active, layers, nodeStyle, inspectorHost, onSel
       canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('dblclick', dbl)
     }
-     
   }, [])
 
   // Console node links: select the node and centre the view on it, keeping the zoom.

@@ -16,6 +16,9 @@ const FILE_KEY = 'gg.generateFile'
 /** Where the tab keeps the names of the layers turned off, so they stay off across runs and reloads. */
 const HIDDEN_LAYERS_KEY = 'gg.generateHiddenLayers'
 
+/** Where the tab keeps whether the grid dots show. Its own key, so a script layer can use any name. */
+const GRID_DOTS_KEY = 'gg.generateGridDots'
+
 /** The script name used when the io has no files() to pick from. */
 const DEFAULT_FILE = 'generate.js'
 
@@ -60,6 +63,15 @@ const storedHidden = (): Set<string> => {
   }
 }
 
+/** Whether the grid dots showed last time. On unless turned off. */
+const storedGridDots = () => {
+  try {
+    return localStorage.getItem(GRID_DOTS_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
 /** Keep the layer names turned off for the next load. Best effort. */
 const storeHidden = (hidden: Set<string>) => {
   try {
@@ -91,6 +103,16 @@ export function GenerateView({ io, active, onGenerated }: GenerateViewProps) {
   const [file, setFile] = useState(() => (io.files ? storedFile() : DEFAULT_FILE))
   const [layers, setLayers] = useState<MapLayer[]>([])
   const [hidden, setHidden] = useState(storedHidden)
+  const [gridDots, setGridDots] = useState(storedGridDots)
+
+  const toggleGridDots = (on: boolean) => {
+    setGridDots(on)
+    try {
+      localStorage.setItem(GRID_DOTS_KEY, on ? 'on' : 'off')
+    } catch {
+      /* storage blocked: the choice lasts this session only */
+    }
+  }
 
   const toggleLayer = (name: string, on: boolean) => {
     const next = new Set(hidden)
@@ -166,6 +188,7 @@ export function GenerateView({ io, active, onGenerated }: GenerateViewProps) {
       app={app}
       file={file || DEFAULT_FILE}
       layers={layers.filter((l) => !hidden.has(l.name))}
+      gridDots={gridDots}
       entries={entries}
       onClear={() => setEntries([])}
     >
@@ -214,23 +237,27 @@ export function GenerateView({ io, active, onGenerated }: GenerateViewProps) {
           onChange={(e) => setSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
         />
       </label>
-      {layers.length > 0 && (
-        <div className="field">
-          <span className="field-label">Layers</span>
-          {layers.map((l) => (
-            <label key={l.name} className="field inline map-layer" title={`A ${l.kind} layer from showLayer()`}>
-              <input
-                type="checkbox"
-                checked={!hidden.has(l.name)}
-                onChange={(e) => toggleLayer(l.name, e.target.checked)}
-              />
-              <span>
-                {l.name} <span className="muted">({l.kind})</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
+      <div className="field">
+        <span className="field-label">Layers</span>
+        <label className="field inline map-layer" title="A dot at every whole map unit, as a ruler">
+          <input type="checkbox" checked={gridDots} onChange={(e) => toggleGridDots(e.target.checked)} />
+          <span>
+            grid dots <span className="muted">(ruler)</span>
+          </span>
+        </label>
+        {layers.map((l) => (
+          <label key={l.name} className="field inline map-layer" title={`A ${l.kind} layer from showLayer()`}>
+            <input
+              type="checkbox"
+              checked={!hidden.has(l.name)}
+              onChange={(e) => toggleLayer(l.name, e.target.checked)}
+            />
+            <span>
+              {l.name} <span className="muted">({l.kind})</span>
+            </span>
+          </label>
+        ))}
+      </div>
     </ScriptWorkspace>
   )
 }
