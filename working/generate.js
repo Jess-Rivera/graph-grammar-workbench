@@ -92,6 +92,12 @@ const daughterStepsMax = 40 // a good daughter still walking after this many ste
 /** @type {{ towardWeight: number, awayWeight: number, hillWeight: number }} */
 const DAUGHTER_WALK = { towardWeight: 6, awayWeight: 1, hillWeight: 0.5 }
 
+// Webbing: after the daughters, each ring (a hole in the map that is not the main loop) rolls
+// once to link two of its rooms that touch but are not linked. No new rooms. A link splits the
+// ring in two, and both halves roll again.
+const webChance = 0.5 // chance a ring gets a web link
+const webRingMin = 6 // a ring rolls only when it has more rooms than this
+
 const DIRECTIONS = [
   { x: 1, y: 0, name: 'right' },
   { x: -1, y: 0, name: 'left' },
@@ -783,11 +789,17 @@ export function generate({ graph, rng, showHeat }) {
     return steps
   }
 
-  /** True when some node is now fewer links from Goal than it was in `before`. @param {Map<string, number>} before */
-  const madeShortcut = (before) => {
+  /**
+   * True when some node is now fewer links from Goal than it was in `before`. With `only`,
+   * just the nodes where only(n) is true count.
+   * @param {Map<string, number>} before
+   * @param {(n: Node) => boolean} [only]
+   */
+  const madeShortcut = (before, only = () => true) => {
     const after = linkDistances(goal)
     for (const [id, steps] of before) {
-      if ((after.get(id) ?? Infinity) < steps) return true
+      const n = node(id)
+      if (n && only(n) && (after.get(id) ?? Infinity) < steps) return true
     }
     return false
   }
@@ -997,6 +1009,175 @@ export function generate({ graph, rng, showHeat }) {
     return children
   }
 
+  // --- webbing ---
+  // A square is the gap between four cells: square (sx, sy) has corners (sx, sy), (sx + 1, sy),
+  // (sx, sy + 1) and (sx + 1, sy + 1). Each move out of a square crosses one side, and a link on
+  // that side is a wall. Squares flood until walls stop them, and each region they fill is one
+  // hole in the map: the outside, the main loop, or a ring.
+
+  /**
+   * The two cells at the ends of the side a square crosses when it moves d.
+   * @param {number} sx @param {number} sy @param {{ x: number, y: number }} d
+   */
+  const sideCells = (sx, sy, d) => {
+    if (d.x === 1)
+      return [
+        { gx: sx + 1, gy: sy },
+        { gx: sx + 1, gy: sy + 1 },
+      ]
+    if (d.x === -1)
+      return [
+        { gx: sx, gy: sy },
+        { gx: sx, gy: sy + 1 },
+      ]
+    if (d.y === 1)
+      return [
+        { gx: sx, gy: sy + 1 },
+        { gx: sx + 1, gy: sy + 1 },
+      ]
+    return [
+      { gx: sx, gy: sy },
+      { gx: sx + 1, gy: sy },
+    ]
+  }
+
+  /** True when a link runs along the side a square crosses when it moves d. @param {number} sx @param {number} sy @param {{ x: number, y: number }} d */
+  const isWall = (sx, sy, d) => {
+    const [c1, c2] = sideCells(sx, sy, d)
+    const a = at(c1.gx, c1.gy)
+    const b = at(c2.gx, c2.gy)
+    return !!a && !!b && !!linkBetween(a, b)
+  }
+
+  /** True for squares the flood may use: the box plus one column left and one row below, so the outside is one region. @param {number} sx @param {number} sy */
+  const inSquareRange = (sx, sy) =>
+    boundingBox.leftEdge - 1 <= sx &&
+    sx <= boundingBox.rightEdge &&
+    boundingBox.bottomEdge - 1 <= sy &&
+    sy <= boundingBox.topEdge
+
+  /**
+   * Every square in the same region as (sx, sy), keyed 'sx,sy' like cellKey.
+   * @param {number} sx @param {number} sy
+   * @returns {Map<string, { sx: number, sy: number }>}
+   */
+  const squareRegion = (sx, sy) => {
+    const region = new Map([[cellKey(sx, sy), { sx, sy }]])
+    const queue = [{ sx, sy }]
+    for (let i = 0; i < queue.length; i++) {
+      const square = queue[i]
+      for (const d of DIRECTIONS) {
+        const next = { sx: square.sx + d.x, sy: square.sy + d.y }
+        const key = cellKey(next.sx, next.sy)
+        if (!inSquareRange(next.sx, next.sy) || region.has(key)) continue
+        if (isWall(square.sx, square.sy, d)) continue
+        region.set(key, next)
+        queue.push(next)
+      }
+    }
+    return region
+  }
+
+  /**
+   * True when a region is a ring: not the outside (that holds the corner square past the box)
+   * and not the main loop (Start is a corner of one of its squares).
+   * @param {Map<string, { sx: number, sy: number }>} region
+   */
+  const isRing = (region) => {
+    if (region.has(cellKey(boundingBox.leftEdge - 1, boundingBox.bottomEdge - 1))) return false
+    for (const s of region.values()) {
+      const startX = start.props.gx - s.sx
+      const startY = start.props.gy - s.sy
+      if ((startX === 0 || startX === 1) && (startY === 0 || startY === 1)) return false
+    }
+    return true
+  }
+
+  /**
+   * Rooms on a ring: the links with the region on one side only. A dead end poking in has the
+   * region on both sides of its links, so it does not count.
+   * @param {Map<string, { sx: number, sy: number }>} region
+   */
+  const ringSize = (region) => {
+    let size = 0
+    for (const s of region.values()) {
+      for (const d of DIRECTIONS) {
+        if (!region.has(cellKey(s.sx + d.x, s.sy + d.y)) && isWall(s.sx, s.sy, d)) size++
+      }
+    }
+    return size
+  }
+
+  /**
+   * Pairs of rooms inside a region that touch but are not linked, with the two squares beside
+   * the gap. Dead ends and the gym never web. Each gap is seen once, from its left or lower square.
+   * @param {Map<string, { sx: number, sy: number }>} region
+   */
+  const webPairs = (region) => {
+    const pairs = []
+    for (const s of region.values()) {
+      for (const d of DIRECTIONS) {
+        if (d.x === -1 || d.y === -1) continue
+        const next = { sx: s.sx + d.x, sy: s.sy + d.y }
+        if (!region.has(cellKey(next.sx, next.sy))) continue
+        const [c1, c2] = sideCells(s.sx, s.sy, d)
+        const a = at(c1.gx, c1.gy)
+        const b = at(c2.gx, c2.gy)
+        if (!a || !b || linkBetween(a, b)) continue
+        if ([a, b].some((n) => n.label === 'deadEnd' || n.label === 'gym')) continue
+        pairs.push({ a, b, squares: [s, next] })
+      }
+    }
+    return pairs
+  }
+
+  /** Start and the route's loop rooms: the rooms a web link may not bring closer to Goal. @param {Node} n */
+  const isRouteRoom = (n) => n === start || n.label === 'loop'
+
+  /** One square from each ring, to start the web queue. */
+  const ringSquares = () => {
+    /** @type {Set<string>} */
+    const seen = new Set()
+    const squares = []
+    for (let sx = boundingBox.leftEdge - 1; sx <= boundingBox.rightEdge; sx++) {
+      for (let sy = boundingBox.bottomEdge - 1; sy <= boundingBox.topEdge; sy++) {
+        if (seen.has(cellKey(sx, sy))) continue
+        const region = squareRegion(sx, sy)
+        for (const key of region.keys()) seen.add(key)
+        if (isRing(region)) squares.push({ sx, sy })
+      }
+    }
+    return squares
+  }
+
+  /**
+   * Each ring over webRingMin rooms rolls webChance once. On a hit, one pair that gives no route
+   * room a shorter way to Goal gets a 'web' link, picked at random. The two squares beside the
+   * new link join the queue, so both halves roll. Returns the rings and web links made.
+   */
+  const growWebs = () => {
+    const queue = ringSquares()
+    const rings = queue.length
+    let webs = 0
+    for (let i = 0; i < queue.length; i++) {
+      const region = squareRegion(queue[i].sx, queue[i].sy)
+      if (ringSize(region) <= webRingMin || !chance(webChance)) continue
+      const before = linkDistances(goal)
+      const passing = webPairs(region).filter((p) => {
+        const trial = addLink(p.a, p.b, 'web')
+        const shortcut = madeShortcut(before, isRouteRoom)
+        removeLink(trial)
+        return !shortcut
+      })
+      if (passing.length === 0) continue
+      const web = shuffle(passing)[0]
+      addLink(web.a, web.b, 'web')
+      webs++
+      queue.push(...web.squares)
+    }
+    return { rings, webs }
+  }
+
   // =======================================================================
   // ============================== actions ================================
   // =======================================================================
@@ -1012,6 +1193,10 @@ export function generate({ graph, rng, showHeat }) {
   )
   const goodForks = firstGrown.length + secondGrown.length
   const deadEnds = [...firstGen, ...secondGen].filter((d) => !d.good).length
+
+  // 12b. Webbing: rings that are not the main loop roll for web links, and split rings roll
+  //      again, until no ring over webRingMin rooms is left to roll.
+  const webbing = growWebs()
 
   // 13. Inside and outside again, with the daughters in.
   const finalSides = findInside()
@@ -1032,7 +1217,7 @@ export function generate({ graph, rng, showHeat }) {
   showHeat(heat)
 
   console.log(
-    `${combo.name} ${story.name} | tries: ${tries} | A: ${routeA.rooms} rooms | B: ${routeB.rooms} rooms | forks: ${goodForks} rejoin, ${deadEnds} dead ends | inside: ${finalSides.inside.size} cells | distance: ${distance}`,
+    `${combo.name} ${story.name} | tries: ${tries} | A: ${routeA.rooms} rooms | B: ${routeB.rooms} rooms | forks: ${goodForks} rejoin, ${deadEnds} dead ends | webs: ${webbing.webs} in ${webbing.rings} rings | inside: ${finalSides.inside.size} cells | distance: ${distance}`,
   )
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
