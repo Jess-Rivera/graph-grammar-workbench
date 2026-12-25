@@ -108,18 +108,22 @@ if (root) {
   const app = new AppState()
   if (import.meta.env.DEV) mirrorToWorkingFolder(app)
   const populate = import.meta.env.DEV ? scriptFromWorkingFolder('populate', 'populated') : undefined
-  const generate = import.meta.env.DEV ? scriptFromWorkingFolder('generate', 'generated') : undefined
+  const generate = import.meta.env.DEV
+    ? { ...scriptFromWorkingFolder('generate', 'generated'), files: generateFilesInWorkingFolder }
+    : undefined
   createRoot(root).render(
     <Workbench app={app} nodeStyle={nodeStyle} examples populate={populate} generate={generate} />,
   )
 }
 
 /** Dev server only: a script tab reads working/<script>.js on each Run and sends
- *  each finished run to working/live.<result>.json (apps/web/vite.config.ts). */
+ *  each finished run to working/live.<result>.json (apps/web/vite.config.ts). With a
+ *  file name, Run reads that file instead (the Generate tab's working/generate_*.js). */
 function scriptFromWorkingFolder(script: string, result: string): PopulateIO {
   return {
-    async load() {
-      const res = await fetch(`/__mirror/${script}`, { cache: 'no-store' })
+    async load(file) {
+      const query = file ? `?file=${encodeURIComponent(file)}` : ''
+      const res = await fetch(`/__mirror/${script}${query}`, { cache: 'no-store' })
       if (!res.ok) return null
       const savedAt = Number(res.headers.get('X-Saved-At'))
       return { source: await res.text(), savedAt: savedAt > 0 ? savedAt : undefined }
@@ -130,6 +134,12 @@ function scriptFromWorkingFolder(script: string, result: string): PopulateIO {
       })
     },
   }
+}
+
+/** Dev server only: the working/generate_*.js files the Generate tab can pick. */
+async function generateFilesInWorkingFolder(): Promise<string[]> {
+  const res = await fetch('/__mirror/generate-files', { cache: 'no-store' })
+  return res.ok ? ((await res.json()) as string[]) : []
 }
 
 /** Dev server only: send the grammar and the host graph to the live-mirror

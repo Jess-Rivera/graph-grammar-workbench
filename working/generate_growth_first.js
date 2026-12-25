@@ -22,8 +22,14 @@
 //   1. Sites: a Poisson disc with a field gap. Each spot's minimum gap comes from a
 //      noise field, so cells come out big in some patches and small in others.
 //   2. Cells: each site's Voronoi cell, cut from the box by the halfway line to each
-//      nearby site, and the neighbour pairs (two cells that share an edge). The pairs
-//      stay in this script as a list and a layer; no links yet.
+//      nearby site, and the neighbour pairs (two cells that share an edge). Sites and
+//      pairs are layers, not nodes.
+//   3. Story roll: the length combo and the story, before growth, so the story sets the
+//      loop the sim must grow.
+//   4. Fungal sim (working/docs/fungal-sim.md): spores grow colonies along the pairs
+//      until a loop fits the story. The loop freezes, then bufferTurns more turns grow
+//      the rest of the map around it.
+//   5. Graph: each live cell becomes a node and each live link a link.
 
 /**
  * @typedef {{ id: string, label: string, props: Record<string, any>, x?: number, y?: number }} Node
@@ -36,6 +42,10 @@
  * @typedef {{ gx: number, gy: number, tag: number }} CellCorner A cell corner. tag is the site whose halfway line makes the edge from this corner to the next one, or -1 for the box.
  * @typedef {{ site: number, points: Point[], neighbours: { site: number, border: number }[], area: number, edge: boolean }} Cell edge is true when the box cut the cell.
  * @typedef {{ a: number, b: number, border: number, from: Point, to: Point }} NeighbourPair Sites a and b (a < b) whose cells share the edge from-to; border is its length.
+ * @typedef {{ nutrient: number, owner: number, depth: number, order: number, tip: boolean, frozen: boolean, sealed: boolean, turn: number }} SimCell A cell in the sim. owner is the colony, or -1 when empty. depth is steps from the mother when it grew. order is 0 for a trunk, 1 for its branch, and so on. sealed is the gym: nothing links to it but Goal.
+ * @typedef {{ a: number, b: number, label: string, low: number, frozen: boolean }} SimLink A live link between neighbour cells a and b. low counts the turns in a row its flow sat at or under flowMin.
+ * @typedef {{ id: number, mother: number, pool: number, sent: number, reach: number[] }} Colony reach is the board steps from the mother to every cell, for the spore spacing.
+ * @typedef {{ start: number, goal: number, gym: number, a: number[], b: number[], aRooms: number, bRooms: number }} Skeleton The frozen loop. a and b are the cells between Start and Goal on each arc, in order from Start.
  */
 
 // =======================================================================
@@ -67,8 +77,122 @@ const siteTries = 40000
 const fieldStep = 0.5
 // Sides on each gap circle in the 'gap circles' layer.
 const circleSides = 24
-// Neighbour pairs whose shared border is shorter than this show in the 'thin neighbours' layer.
+// Neighbour pairs whose shared border is shorter than this are thin. They show in the
+// 'thin neighbours' layer.
 const thinBorder = 0.25
+// true: thin pairs are not neighbours (left out of pairs and of each cell's exits).
+// false: they stay neighbours like any other pair.
+const trimThin = true
+
+// =======================================================================
+// ============================== map targets ============================
+// =======================================================================
+// From working/docs/map-timing.md. gymMap 1 to 8 are loop 1's maps. 9 is the Elite Four map, one
+// step past gym 8 on the same ramp.
+const gymMap = 1
+// ramp is 0 at gym 1 and 1 at gym 8. Each target runs from its gym 1 value to its gym 8 value.
+const ramp = (gymMap - 1) / 7
+/** A value on the ramp, rounded. @param {number} atGym1 @param {number} atGym8 */
+const onRamp = (atGym1, atGym8) => Math.round(atGym1 + ramp * (atGym8 - atGym1))
+const routeMin = onRamp(6, 10) // rooms on the shortest arc (the fighter's route)
+const roomTarget = onRamp(20, 32) // rooms on the whole map (the runner's count). Reported, not enforced.
+const bufferTurns = onRamp(4, 8) // PLACEHOLDER. Turns the sim runs after the loop freezes.
+
+// Length roll and story roll, copied from generate_loop_first.js. Rolled before growth.
+const LENGTH_COMBOS = [
+  { name: 'LL', a: 'long', b: 'long', weight: 6 },
+  { name: 'LS', a: 'long', b: 'short', weight: 6 },
+  { name: 'SS', a: 'short', b: 'short', weight: 4 },
+]
+/** @type {Record<string, { name: string, weight: number }[]>} */
+const STORIES = {
+  LL: [
+    { name: 'brawnOrBrain', weight: 1 },
+    { name: 'hub', weight: 1 },
+  ],
+  LS: [
+    { name: 'hiddenShortcut', weight: 1 },
+    { name: 'extremeDanger', weight: 1 },
+    { name: 'lockKey', weight: 1 },
+    { name: 'redHerringBoss', weight: 1 },
+    { name: 'oneWayShortcut', weight: 1 },
+  ],
+  SS: [
+    { name: 'openField', weight: 1 },
+    { name: 'puzzleChase', weight: 1 },
+    { name: 'simpleLockKey', weight: 1 },
+  ],
+}
+// PLACEHOLDER. A short arc has routeMin to routeMin + longExtra - 1 rooms; a long arc has
+// routeMin + longExtra or more.
+const longExtra = 2
+
+// =======================================================================
+// ============================== fungal sim =============================
+// =======================================================================
+// Every number marked PLACEHOLDER is a first guess to tune on the canvas.
+
+// Nutrient field: noise over the box, in whole numbers. A tip only grows while a cell's nutrient
+// is more than its steps from the mother, so nutrientMax sets how far a colony reaches.
+const nutrientMin = 4 // PLACEHOLDER
+const nutrientMax = 14 // PLACEHOLDER
+const nutrientNoiseScale = 6 // map units across one patch in the first octave
+const nutrientNoiseOctaves = 2
+
+const sporeCount = 4 // PLACEHOLDER. Spores per map. Each lands on a cell off the box edge.
+const sporeSpacing = 4 // PLACEHOLDER. The fewest steps over the pairs between two spores.
+const startPool = 4 // PLACEHOLDER. Each mother's pool before her colony feeds.
+
+// Who takes nutrient each turn: 'all' (every colony cell with nutrient left) or 'tips' (tips only,
+// and a mother is a tip until she first grows). Open in fungal-sim.md.
+/** @type {'all' | 'tips'} */
+const ABSORB = 'all'
+// What one grown cell costs the pool: 'flat' (1) or 'distance' (its steps from the mother).
+/** @type {'flat' | 'distance'} */
+const COST_RULE = 'flat'
+
+// growthValue = nutrient - steps from mother - crowd * (own cells next to the target).
+const crowd = 0.5 // PLACEHOLDER. Hyphae avoid their own colony, so colonies spread instead of blobbing.
+// A tip on a cell with this much nutrient or more forks into up to forkMax neighbours. Below it,
+// the tip takes one step. Rich ground branches, poor ground explores.
+const branchAt = 7 // PLACEHOLDER
+const forkMax = 2
+// The chance a tip grows on a turn, by order: trunk, branch, branch of a branch. From the
+// 100 : 62 : 26 extension rates of leading hyphae and their branches.
+const ORDER_GROW = [1, 0.62, 0.26]
+
+// Contact. A link that closes a ring of fewer than loopMin cells never forms.
+const loopMin = 12 // PLACEHOLDER
+const selfFuseChance = 1 // PLACEHOLDER. A tip touching its own colony, far enough back, fuses.
+// A tip touching another colony rolls once by weight. Replace weighs replaceWeight for each point
+// of strength the tip's colony has over the other past closeBand, so a close match never replaces.
+const fuseWeight = 1 // PLACEHOLDER
+const deadlockWeight = 1 // PLACEHOLDER
+const replaceWeight = 0.25 // PLACEHOLDER
+const closeBand = 2
+
+// Starve: a tip on an empty cell whose upstream cell is empty too dies. Open in fungal-sim.md
+// against flow die-off alone.
+const starveTips = false
+// Flow: each cell sends what it took plus what reached it toward the nearest mother, split over
+// every linked cell that is not farther. A link whose flow stays at or under flowMin for rotTurns
+// turns in a row rots. rotTurns 2 lets a new tip feed once before its link is judged.
+const flowMin = 0
+const rotTurns = 2
+
+// After the freeze. Frozen cells and links cannot die or change.
+// Which frozen cells sprout tips: 'tips' (only the ones that were tips) or 'any' (every one).
+/** @type {'tips' | 'any'} */
+const SPROUT_FROM = 'any'
+// A new link is blocked when it gives a cell a shorter way to Goal ('goal') or to Goal or Start ('both').
+/** @type {'goal' | 'both'} */
+const SHORTCUT_TO = 'goal'
+
+const turnMax = 80 // a try that has no loop by this turn is thrown away
+const redoMax = 5 // tries per map; the last one stays either way
+const skeletonTries = 200 // loops checked for shortcuts each turn, at most
+// Stop after this many turns, to watch growth on the canvas. 0 runs the full sim.
+const growSteps = 0
 
 /**
  * @param {object} input
@@ -116,7 +240,7 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places
 
   // =======================================================================
-  // ============================== gap field ==============================
+  // ============================== noise ==================================
   // =======================================================================
 
   /**
@@ -166,15 +290,18 @@ export function generate({ graph, rng, helpers, showLayer }) {
   }
 
   /**
-   * The gap field: Perlin octaves, stretched so the lowest spot in the box is 0 and the highest
+   * A noise field: Perlin octaves, stretched so the lowest spot in the box is 0 and the highest
    * is 1. The lowest and highest come from a sample every fieldStep; a spot between samples can
-   * land a little outside, so the result is clamped to 0..1.
+   * land a little outside, so the result is clamped to 0..1. The gap field and the nutrient field
+   * both use it.
+   * @param {number} scale map units across one patch in the first octave
+   * @param {number} octaveCount each octave is half the size and half the strength of the one before
    */
-  const makeGapField = () => {
+  const makeNoiseField = (scale, octaveCount) => {
     /** @type {{ noise: (gx: number, gy: number) => number, strength: number }[]} */
     const octaves = []
-    for (let o = 0; o < gapNoiseOctaves; o++) {
-      octaves.push({ noise: perlinOctave(gapNoiseScale / 2 ** o), strength: 0.5 ** o })
+    for (let o = 0; o < octaveCount; o++) {
+      octaves.push({ noise: perlinOctave(scale / 2 ** o), strength: 0.5 ** o })
     }
     /** @param {number} gx @param {number} gy */
     const raw = (gx, gy) => {
@@ -408,12 +535,522 @@ export function generate({ graph, rng, helpers, showLayer }) {
       const points = corners.map((c) => ({ gx: c.gx, gy: c.gy }))
       return { site: i, points, neighbours: [], area: polygonArea(points), edge }
     })
-    const pairs = [...byPair.values()]
+    const all = [...byPair.values()]
+    const thinPairs = all.filter((p) => p.border < thinBorder)
+    const pairs = trimThin ? all.filter((p) => p.border >= thinBorder) : all
     for (const p of pairs) {
       cellList[p.a].neighbours.push({ site: p.b, border: p.border })
       cellList[p.b].neighbours.push({ site: p.a, border: p.border })
     }
-    return { cellList, pairs }
+    return { cellList, pairs, thinPairs, borders: all }
+  }
+
+  // =======================================================================
+  // ============================== fungal sim =============================
+  // =======================================================================
+  // Spores land on cells, and each grows a colony along the neighbour pairs. The rules are in
+  // working/docs/fungal-sim.md. One turn runs:
+  //   order, feed, grow, contact, starve, flow, rot, and then the story check.
+  // When the check finds a loop that fits the story, the loop freezes, and the sim runs
+  // bufferTurns more turns around it.
+
+  /** The key for a pair of cells, smaller index first: the same keys makeCells uses. @param {number} a @param {number} b */
+  const pairKey = (a, b) => cellKey(Math.min(a, b), Math.max(a, b))
+
+  /**
+   * Steps from the nearest `from` cell to every cell, walking to the cells next(i) gives. Infinity
+   * where none reach. A queue loop: each cell is walked once, nearest first.
+   * @param {number} count
+   * @param {number[]} from
+   * @param {(i: number) => number[]} next
+   */
+  const stepsFrom = (count, from, next) => {
+    const steps = new Array(count).fill(Infinity)
+    /** @type {number[]} */
+    const queue = []
+    for (const i of from) {
+      if (steps[i] !== Infinity) continue
+      steps[i] = 0
+      queue.push(i)
+    }
+    for (let q = 0; q < queue.length; q++) {
+      const i = queue[q]
+      for (const j of next(i)) {
+        if (steps[j] !== Infinity) continue
+        steps[j] = steps[i] + 1
+        queue.push(j)
+      }
+    }
+    return steps
+  }
+
+  /**
+   * Each cell's starting nutrient: a noise field stretched to nutrientMin..nutrientMax, in whole numbers.
+   * @param {Site[]} sites
+   */
+  const makeNutrients = (sites) => {
+    const field = makeNoiseField(nutrientNoiseScale, nutrientNoiseOctaves)
+    return sites.map((s) => Math.round(nutrientMin + (nutrientMax - nutrientMin) * field(s.gx, s.gy)))
+  }
+
+  /**
+   * One try of the sim: spores, then turns until the loop freezes and bufferTurns more pass, or
+   * until turnMax. Returns the cells, the live links, and the frozen loop (null when none fit).
+   * @param {number[][]} adj each cell's neighbour cells (the pairs)
+   * @param {number[]} nutrients each cell's starting nutrient
+   * @param {number[]} inside the cells a spore may land on
+   * @param {{ a: string, b: string }} combo the arc kinds the story needs
+   */
+  const runSim = (adj, nutrients, inside, combo) => {
+    const count = adj.length
+    /** @type {SimCell[]} */
+    const cell = nutrients.map((n) => ({
+      nutrient: n,
+      owner: -1,
+      depth: 0,
+      order: 0,
+      tip: false,
+      frozen: false,
+      sealed: false,
+      turn: -1,
+    }))
+    /** Live links by pairKey. @type {Map<string, SimLink>} */
+    const linkMap = new Map()
+    /** @type {Colony[]} */
+    const colonies = []
+    /** Pairs of touching cells that already rolled contact, so each pair rolls once. */
+    const rolled = new Set()
+    /** Pairs where two colonies deadlocked. @type {string[]} */
+    const walls = []
+    const counts = { fusions: 0, deadlocks: 0, takes: 0, blocked: 0 }
+    /** @type {Skeleton | null} */
+    let skeleton = null
+    let turn = 0
+    let frozenAt = -1
+
+    /** The cells linked to cell i. @param {number} i */
+    const linksOf = (i) => adj[i].filter((j) => linkMap.has(pairKey(i, j)))
+    /** @param {number} a @param {number} b @param {string} label */
+    const addSimLink = (a, b, label) => linkMap.set(pairKey(a, b), { a, b, label, low: 0, frozen: false })
+    /**
+     * Steps over live links from the nearest `from` cell, never through a cell in `blocked`.
+     * @param {number[]} from
+     * @param {Set<number>} [blocked]
+     */
+    const netSteps = (from, blocked) => stepsFrom(count, from, (i) => linksOf(i).filter((j) => !blocked?.has(j)))
+    /** True when cell i is a colony's mother. @param {number} i */
+    const isMother = (i) => colonies.some((c) => c.mother === i)
+    /** A cell dies: it loses its links and its colony. Frozen cells never die. @param {number} i */
+    const kill = (i) => {
+      if (cell[i].frozen) return
+      for (const j of linksOf(i)) linkMap.delete(pairKey(i, j))
+      cell[i].owner = -1
+      cell[i].tip = false
+    }
+    /** A mother's strength: what her colony sent last turn plus the nutrient in her own cell. @param {Colony} c */
+    const strength = (c) => c.sent + cell[c.mother].nutrient
+
+    // ---- spores ----
+    for (const i of shuffle(inside)) {
+      if (colonies.length >= sporeCount) break
+      if (colonies.some((c) => c.reach[i] < sporeSpacing)) continue
+      cell[i] = { ...cell[i], owner: colonies.length, depth: 0, order: 0, tip: true, turn: 0 }
+      colonies.push({
+        id: colonies.length,
+        mother: i,
+        pool: startPool,
+        sent: 0,
+        reach: stepsFrom(count, [i], (j) => adj[j]),
+      })
+    }
+
+    // ---- 0. order: a weighted roll, the weight being each mother's strength ----
+    const turnOrder = () => {
+      const left = [...colonies]
+      /** @type {Colony[]} */
+      const order = []
+      while (left.length > 0) {
+        const c = pick(
+          left.map((m) => Math.max(strength(m), 0.001)),
+          left,
+        )
+        order.push(c)
+        left.splice(left.indexOf(c), 1)
+      }
+      return order
+    }
+
+    // ---- 1. feed: each feeding cell moves 1 nutrient from its cell to its mother's pool ----
+    const feed = () => {
+      const intake = new Array(count).fill(0)
+      for (const c of colonies) c.sent = 0
+      cell.forEach((k, i) => {
+        if (k.owner < 0 || k.nutrient <= 0) return
+        if (ABSORB === 'tips' && !k.tip) return
+        k.nutrient--
+        intake[i] = 1
+        colonies[k.owner].pool++
+        colonies[k.owner].sent++
+      })
+      return intake
+    }
+
+    // ---- 2. grow ----
+    /** growthValue for tip t pushing into empty cell j. @param {number} t @param {number} j */
+    const growthValue = (t, j) => {
+      let own = 0
+      for (const m of adj[j]) if (m !== t && cell[m].owner === cell[t].owner) own++
+      return cell[j].nutrient - (cell[t].depth + 1) - crowd * own
+    }
+    /** What tip t pays to grow one cell. @param {number} t */
+    const costOf = (t) => (COST_RULE === 'distance' ? cell[t].depth + 1 : 1)
+
+    /** A colony's tips grow, trunks first, while its pool pays. @param {Colony} c */
+    const grow = (c) => {
+      const tips = []
+      for (let i = 0; i < count; i++) if (cell[i].owner === c.id && cell[i].tip) tips.push(i)
+      tips.sort((x, y) => cell[x].order - cell[y].order)
+      for (const t of tips) {
+        const k = cell[t]
+        if (!chance(ORDER_GROW[Math.min(k.order, ORDER_GROW.length - 1)])) continue
+        // Shuffled first, so the sort leaves ties in a random order.
+        const options = shuffle(adj[t].filter((j) => cell[j].owner < 0 && !cell[j].sealed))
+          .map((j) => ({ j, value: growthValue(t, j) }))
+          .filter((o) => o.value > 0)
+        options.sort((x, y) => y.value - x.value)
+        if (options.length === 0) continue
+        const forks = k.nutrient >= branchAt ? Math.min(forkMax, options.length) : 1
+        for (let f = 0; f < forks; f++) {
+          const cost = costOf(t)
+          if (c.pool < cost) return
+          c.pool -= cost
+          const j = options[f].j
+          // The first fork carries the trunk on; the others are branches, one order down.
+          cell[j] = {
+            ...cell[j],
+            owner: c.id,
+            depth: k.depth + 1,
+            order: f === 0 ? k.order : k.order + 1,
+            tip: true,
+            turn,
+          }
+          addSimLink(t, j, 'tendril')
+          k.tip = false
+        }
+      }
+    }
+
+    // ---- 3. contact ----
+    /**
+     * True when a new link u-v gives some cell a shorter way to Goal (or to Start too, by
+     * SHORTCUT_TO). Only checked once the loop is frozen. A cell gets a shorter way only when the
+     * two ends' steps differ by 2 or more.
+     * @param {number} u @param {number} v
+     */
+    const makesShortcut = (u, v) => {
+      if (!skeleton) return false
+      /** @param {number} from */
+      const shorter = (from) => {
+        const steps = netSteps([from])
+        return Number.isFinite(steps[u]) && Number.isFinite(steps[v]) && Math.abs(steps[u] - steps[v]) > 1
+      }
+      return shorter(skeleton.goal) || (SHORTCUT_TO === 'both' && shorter(skeleton.start))
+    }
+
+    /** Steps from a to b over live links, looking no farther than loopMin. Infinity past that. @param {number} a @param {number} b */
+    const stepsBetween = (a, b) => {
+      const seen = new Map([[a, 0]])
+      const queue = [a]
+      for (let q = 0; q < queue.length; q++) {
+        const i = queue[q]
+        const d = seen.get(i) ?? 0
+        if (i === b) return d
+        if (d >= loopMin) continue
+        for (const j of linksOf(i)) {
+          if (seen.has(j)) continue
+          seen.set(j, d + 1)
+          queue.push(j)
+        }
+      }
+      return Infinity
+    }
+
+    /** Link tip t to cell j, unless that is a shortcut. Both tips stop. @param {number} t @param {number} j */
+    const fuse = (t, j) => {
+      if (makesShortcut(t, j)) {
+        counts.blocked++
+        return false
+      }
+      addSimLink(t, j, 'fuse')
+      cell[t].tip = false
+      cell[j].tip = false
+      counts.fusions++
+      return true
+    }
+
+    /**
+     * Tip t's colony takes cell j: j drops its old links, then joins as a new tip off t. Cutting j
+     * loose first means the new link can never be a shortcut.
+     * @param {number} t @param {number} j
+     */
+    const take = (t, j) => {
+      for (const m of linksOf(j)) linkMap.delete(pairKey(j, m))
+      const k = cell[t]
+      cell[j] = { ...cell[j], owner: k.owner, depth: k.depth + 1, order: k.order + 1, tip: true, turn }
+      addSimLink(t, j, 'tendril')
+      k.tip = false
+      counts.takes++
+    }
+
+    /** Tip t touches cell j. Returns true when something happened, so t stops for this turn. @param {number} t @param {number} j */
+    const meet = (t, j) => {
+      const key = pairKey(t, j)
+      const ring = stepsBetween(t, j) + 1 // cells in the ring a link here would close
+      if (cell[j].owner === cell[t].owner) {
+        if (ring < loopMin) return false
+        rolled.add(key)
+        return chance(selfFuseChance) && fuse(t, j)
+      }
+      rolled.add(key)
+      const attacker = colonies[cell[t].owner]
+      const defender = colonies[cell[j].owner]
+      const canTake = !cell[j].frozen && j !== defender.mother
+      const lead = strength(attacker) - strength(defender) - closeBand
+      const outcome = pick(
+        [ring >= loopMin ? fuseWeight : 0, deadlockWeight, canTake ? replaceWeight * Math.max(0, lead) : 0],
+        ['fuse', 'deadlock', 'replace'],
+      )
+      if (outcome === 'fuse') return fuse(t, j)
+      if (outcome === 'replace') {
+        take(t, j)
+        return true
+      }
+      walls.push(key)
+      counts.deadlocks++
+      return true
+    }
+
+    /** @param {Colony[]} order */
+    const contact = (order) => {
+      for (const c of order) {
+        const tips = []
+        for (let i = 0; i < count; i++) if (cell[i].owner === c.id && cell[i].tip) tips.push(i)
+        for (const t of tips) {
+          if (!cell[t].tip || cell[t].owner !== c.id) continue
+          for (const j of shuffle(adj[t])) {
+            const m = cell[j]
+            if (m.owner < 0 || m.sealed) continue
+            const key = pairKey(t, j)
+            if (linkMap.has(key) || rolled.has(key)) continue
+            if (meet(t, j)) break
+          }
+        }
+      }
+    }
+
+    // ---- 4. starve ----
+    const starve = () => {
+      if (!starveTips) return
+      for (let i = 0; i < count; i++) {
+        const k = cell[i]
+        if (!k.tip || k.frozen || k.owner < 0 || k.nutrient > 0 || isMother(i)) continue
+        const up = linksOf(i)
+        if (up.length === 1 && cell[up[0]].nutrient === 0) kill(i)
+      }
+    }
+
+    // ---- 5. flow ----
+    /**
+     * The food each link carries this turn. Each cell sends what it took plus what reached it to
+     * every linked cell that is not farther from a mother, in equal shares. Of two cells the same
+     * steps out, the lower index counts as one step farther, so it sends to the higher one.
+     * Mothers keep what reaches them.
+     * @param {number[]} intake
+     */
+    const flowOf = (intake) => {
+      const steps = netSteps(colonies.map((c) => c.mother))
+      const order = []
+      for (let i = 0; i < count; i++) if (cell[i].owner >= 0 && Number.isFinite(steps[i])) order.push(i)
+      // Farthest first; of two the same steps out, the lower index first, since it sends to the higher.
+      order.sort((x, y) => steps[y] - steps[x] || x - y)
+      const inflow = new Array(count).fill(0)
+      /** @type {Map<string, number>} */
+      const flow = new Map()
+      for (const i of order) {
+        if (steps[i] === 0) continue
+        const nearer = linksOf(i).filter((j) => steps[j] < steps[i] || (steps[j] === steps[i] && j > i))
+        const share = (intake[i] + inflow[i]) / nearer.length
+        for (const j of nearer) {
+          inflow[j] += share
+          const key = pairKey(i, j)
+          flow.set(key, (flow.get(key) ?? 0) + share)
+        }
+      }
+      return flow
+    }
+
+    // ---- 6. rot ----
+    /** @param {Map<string, number>} flow */
+    const rot = (flow) => {
+      for (const [key, l] of linkMap) {
+        if (l.frozen) continue
+        if ((flow.get(key) ?? 0) <= flowMin) l.low++
+        else l.low = 0
+        if (l.low >= rotTurns) linkMap.delete(key)
+      }
+      // A cell that no mother and no frozen cell can reach is cut off, and dies.
+      const anchors = colonies.map((c) => c.mother)
+      cell.forEach((k, i) => {
+        if (k.frozen) anchors.push(i)
+      })
+      const reach = netSteps(anchors)
+      cell.forEach((k, i) => {
+        if (k.owner >= 0 && !Number.isFinite(reach[i])) kill(i)
+      })
+      // A cell left at the end of a branch becomes its tip again.
+      cell.forEach((k, i) => {
+        if (k.owner >= 0 && !k.tip && !k.sealed && !isMother(i) && linksOf(i).length === 1) k.tip = true
+      })
+    }
+
+    // ---- 7. story check ----
+    const longMin = routeMin + longExtra
+    /** An arc's kind by its rooms: 'long', 'short', or '' when it is too short for either. @param {number} rooms */
+    const kindOf = (rooms) => (rooms >= longMin ? 'long' : rooms >= routeMin ? 'short' : '')
+    /** Rooms are the mother and every 2nd cell out from her. @param {number} i */
+    const isRoom = (i) => cell[i].depth % 2 === 0
+
+    /**
+     * A loop that fits the combo, or null. Each link's smallest ring is a candidate. On a ring,
+     * every pair of rooms is a Start and Goal, and the two arcs between them must have the combo's
+     * kinds. A candidate passes when Goal has an empty cell beside it for the gym, nothing is
+     * shorter than the short arc, and nothing but the long arc is shorter than the long arc.
+     */
+    const findSkeleton = () => {
+      /** @type {Map<string, number[]>} */
+      const rings = new Map()
+      for (const l of linkMap.values()) {
+        // The shortest way from a to b without this link closes the smallest ring through it.
+        const prev = new Map([[l.a, -1]])
+        const queue = [l.a]
+        for (let q = 0; q < queue.length && !prev.has(l.b); q++) {
+          const i = queue[q]
+          for (const j of linksOf(i)) {
+            if (prev.has(j) || (i === l.a && j === l.b)) continue
+            prev.set(j, i)
+            queue.push(j)
+          }
+        }
+        if (!prev.has(l.b)) continue
+        /** @type {number[]} */
+        const ring = []
+        for (let i = l.b; i !== -1; i = prev.get(i) ?? -1) ring.push(i)
+        if (ring.length < 2 * routeMin + 2) continue
+        const key = [...ring].sort((x, y) => x - y).join(' ')
+        if (!rings.has(key)) rings.set(key, ring)
+      }
+
+      const candidates = []
+      for (const ring of rings.values()) {
+        // roomsBefore[k] is the rooms in ring[0] to ring[k - 1].
+        const roomsBefore = [0]
+        for (const i of ring) roomsBefore.push(roomsBefore[roomsBefore.length - 1] + (isRoom(i) ? 1 : 0))
+        const total = roomsBefore[ring.length]
+        for (let s = 0; s < ring.length; s++) {
+          if (!isRoom(ring[s])) continue
+          for (let g = s + 1; g < ring.length; g++) {
+            if (!isRoom(ring[g])) continue
+            const inner = roomsBefore[g] - roomsBefore[s + 1]
+            const outer = total - (roomsBefore[g + 1] - roomsBefore[s])
+            const k1 = kindOf(inner)
+            const k2 = kindOf(outer)
+            if ((k1 === combo.a && k2 === combo.b) || (k1 === combo.b && k2 === combo.a))
+              candidates.push({ ring, s, g })
+          }
+        }
+      }
+
+      for (const { ring, s, g } of shuffle(candidates).slice(0, skeletonTries)) {
+        const one = ring.slice(s + 1, g)
+        const two = [...ring.slice(g + 1), ...ring.slice(0, s)].reverse()
+        // Either end of the pair may be Goal.
+        for (const [start, goal, toGoalOne, toGoalTwo] of /** @type {[number, number, number[], number[]][]} */ ([
+          [ring[s], ring[g], one, two],
+          [ring[g], ring[s], [...one].reverse(), [...two].reverse()],
+        ])) {
+          const gym = shuffle(adj[goal].filter((j) => cell[j].owner < 0 && !cell[j].sealed))[0]
+          if (gym === undefined) continue
+          const short = toGoalOne.length <= toGoalTwo.length ? toGoalOne : toGoalTwo
+          const long = short === toGoalOne ? toGoalTwo : toGoalOne
+          if (netSteps([start])[goal] < short.length + 1) continue
+          if (netSteps([start], new Set(short))[goal] < long.length + 1) continue
+          const roomsOne = toGoalOne.filter(isRoom).length
+          const roomsTwo = toGoalTwo.filter(isRoom).length
+          // A takes the arc of combo.a's kind; when both arcs are the same kind, a coin decides.
+          const oneIsA = kindOf(roomsOne) !== kindOf(roomsTwo) ? kindOf(roomsOne) === combo.a : chance(0.5)
+          const a = oneIsA ? toGoalOne : toGoalTwo
+          const b = oneIsA ? toGoalTwo : toGoalOne
+          return { start, goal, gym, a, b, aRooms: a.filter(isRoom).length, bRooms: b.filter(isRoom).length }
+        }
+      }
+      return null
+    }
+
+    /** Freeze the loop and place the gym off Goal. @param {Skeleton} sk */
+    const freeze = (sk) => {
+      for (const [arc, side] of /** @type {[number[], string][]} */ ([
+        [sk.a, 'A'],
+        [sk.b, 'B'],
+      ])) {
+        const route = [sk.start, ...arc, sk.goal]
+        route.forEach((i, k) => {
+          cell[i].frozen = true
+          if (SPROUT_FROM === 'any' && i !== sk.goal) {
+            cell[i].tip = true
+            cell[i].order = Math.max(cell[i].order, 1)
+          }
+          if (k === route.length - 1) return
+          const l = linkMap.get(pairKey(i, route[k + 1]))
+          if (!l) throw new Error(`freeze: no link between cells ${i} and ${route[k + 1]}`)
+          l.frozen = true
+          l.label = `route${side}`
+        })
+      }
+      const g = cell[sk.goal]
+      cell[sk.gym] = {
+        ...cell[sk.gym],
+        owner: g.owner,
+        depth: g.depth + 1,
+        order: 0,
+        tip: false,
+        frozen: true,
+        sealed: true,
+        turn,
+      }
+      addSimLink(sk.goal, sk.gym, 'Gym')
+      const gymLink = linkMap.get(pairKey(sk.goal, sk.gym))
+      if (gymLink) gymLink.frozen = true
+    }
+
+    // ---- turns ----
+    while (turn < turnMax) {
+      turn++
+      const order = turnOrder()
+      const intake = feed()
+      for (const c of order) grow(c)
+      contact(order)
+      starve()
+      rot(flowOf(intake))
+      if (!skeleton) {
+        skeleton = findSkeleton()
+        if (skeleton) {
+          freeze(skeleton)
+          frozenAt = turn
+        }
+      } else if (turn - frozenAt >= bufferTurns) break
+      if (growSteps > 0 && turn >= growSteps) break
+    }
+    return { cell, linkMap, colonies, skeleton, walls, counts, turn, frozenAt }
   }
 
   // =======================================================================
@@ -496,51 +1133,173 @@ export function generate({ graph, rng, helpers, showLayer }) {
     width,
   })
 
+  /** Each site as a dot, coloured by its gap. Sites are a layer, not nodes. @param {Site[]} sites */
+  const sitesLayer = (sites) => ({
+    kind: 'heat',
+    points: sites.map((s) => ({ gx: s.gx, gy: s.gy, value: round(s.gap, 2) })),
+  })
+
+  /**
+   * Cells coloured by a number each. A cell whose value is null is left out.
+   * @param {Cell[]} cellList
+   * @param {(i: number) => number | null} valueOf
+   */
+  const cellValuesLayer = (cellList, valueOf) => ({
+    kind: 'polygons',
+    shapes: cellList.flatMap((c, i) => {
+      const value = valueOf(i)
+      return value === null ? [] : [{ points: c.points, value }]
+    }),
+  })
+
+  /** Colony colours, by colony number. */
+  const COLONY_COLORS = ['#ff8787', '#74c0fc', '#8ce99a', '#ffd43b', '#da77f2', '#ffa94d', '#63e6be', '#adb5bd']
+
+  /** Each live cell in its colony's colour. @param {Cell[]} cellList @param {SimCell[]} simCells */
+  const coloniesLayer = (cellList, simCells) => ({
+    kind: 'polygons',
+    shapes: cellList.flatMap((c, i) => {
+      const owner = simCells[i].owner
+      return owner < 0 ? [] : [{ points: c.points, color: COLONY_COLORS[owner % COLONY_COLORS.length] }]
+    }),
+    stroke: 'rgba(0,0,0,0.25)',
+  })
+
+  /**
+   * The borders where two colonies deadlocked.
+   * @param {NeighbourPair[]} borderList
+   * @param {string[]} walls pair keys
+   */
+  const wallsLayer = (borderList, walls) => {
+    const byKey = new Map(borderList.map((p) => [cellKey(p.a, p.b), p]))
+    const lines = []
+    for (const key of walls) {
+      const p = byKey.get(key)
+      if (p) lines.push({ from: p.from, to: p.to })
+    }
+    return { kind: 'lines', lines, color: '#fa5252', width: 3 }
+  }
+
   // =======================================================================
   // ============================== actions ================================
   // =======================================================================
 
-  // 1. Sites: the gap field, then the Poisson disc. Each kept point becomes a 'site' node.
-  const gapField = makeGapField()
+  // 1. Sites: the gap field, then the Poisson disc.
+  const gapField = makeNoiseField(gapNoiseScale, gapNoiseOctaves)
   /** @param {number} gx @param {number} gy */
   const gapAt = (gx, gy) => gapMin + (gapMax - gapMin) * gapField(gx, gy)
   const { sites, buckets } = placeSites(gapAt)
-  const siteNodes = sites.map((s) => addNode('site', { gx: round(s.gx, 3), gy: round(s.gy, 3), gap: round(s.gap, 2) }))
 
-  // 2. Cells: each site's cell and the neighbour pairs. The pairs stay in this script as a list
-  //    (and a layer to look at), so the graph has no links until rooms and halls are placed.
-  const { cellList, pairs } = makeCells(sites, buckets)
-  cellList.forEach((c, i) => {
-    siteNodes[i].props.area = round(c.area, 2)
-    siteNodes[i].props.exits = c.neighbours.length
-    siteNodes[i].props.edge = c.edge
+  // 2. Cells: each site's cell and the neighbour pairs. adj lists each cell's neighbour cells.
+  const { cellList, pairs, thinPairs, borders } = makeCells(sites, buckets)
+  const adj = cellList.map((c) => c.neighbours.map((n) => n.site))
+  const inside = cellList.filter((c) => !c.edge)
+
+  // 3. Story roll, before growth: the combo sets the two arcs the loop needs.
+  const combo = pick(
+    LENGTH_COMBOS.map((c) => c.weight),
+    LENGTH_COMBOS,
+  )
+  const storyOptions = STORIES[combo.name]
+  const story = pick(
+    storyOptions.map((st) => st.weight),
+    storyOptions,
+  )
+
+  // 4. Fungal sim. A try with no loop by turnMax is thrown away, up to redoMax tries. With
+  //    growSteps set, the first try stays, to watch it.
+  const nutrients = makeNutrients(sites)
+  const insideCells = inside.map((c) => c.site)
+  let sim = runSim(adj, nutrients, insideCells, combo)
+  let tries = 1
+  // With growSteps set, the first try stays, so there are no redos.
+  if (growSteps === 0) {
+    while (!sim.skeleton && tries < redoMax) {
+      tries++
+      sim = runSim(adj, nutrients, insideCells, combo)
+    }
+  }
+  if (!sim.skeleton && growSteps === 0)
+    console.warn(`No try out of ${redoMax} grew a loop for ${combo.name}: keeping the last one`)
+
+  // 5. Graph: each live cell is a node, each live link a link. Rooms are the mothers and every 2nd
+  //    cell out; the cells between are corridors.
+  const sk = sim.skeleton
+  /** @type {Map<number, string>} */
+  const sideOf = new Map()
+  if (sk) {
+    for (const i of sk.a) sideOf.set(i, 'A')
+    for (const i of sk.b) sideOf.set(i, 'B')
+  }
+  const mothers = new Set(sim.colonies.map((c) => c.mother))
+  /** @type {Map<number, Node>} */
+  const nodeOf = new Map()
+  let rooms = 0
+  sim.cell.forEach((k, i) => {
+    if (k.owner < 0) return
+    const room = k.depth % 2 === 0
+    const side = sideOf.get(i)
+    let label = room ? 'room' : 'corridor'
+    if (side) label = room ? 'loop' : 'loopCorridor'
+    if (sk && i === sk.start) label = 'start'
+    if (sk && i === sk.goal) label = 'goal'
+    if (sk && i === sk.gym) label = 'gym'
+    else if (room) rooms++
+    /** @type {Record<string, any>} */
+    const props = { gx: round(sites[i].gx, 3), gy: round(sites[i].gy, 3), room, colony: k.owner, turn: k.turn }
+    props.depth = k.depth
+    props.order = k.order
+    props.nutrient = k.nutrient
+    if (side) props.side = side
+    if (mothers.has(i)) props.mother = true
+    nodeOf.set(i, addNode(label, props))
   })
+  for (const l of sim.linkMap.values()) {
+    const a = nodeOf.get(l.a)
+    const b = nodeOf.get(l.b)
+    if (a && b) addLink(a, b, l.label, l.label === 'Gym')
+  }
+  const startNode = sk ? nodeOf.get(sk.start) : undefined
+  if (startNode) startNode.props.story = story.name
 
+  showLayer('sites', sitesLayer(sites))
   showLayer('gap field', gapFieldLayer(gapAt))
   showLayer('cells', cellsLayer(cellList))
-  showLayer('cell borders', bordersLayer(pairs))
+  showLayer('cell borders', bordersLayer(borders))
   showLayer('gap circles', gapCirclesLayer(sites))
   showLayer('neighbours', neighboursLayer(sites, pairs, 'rgba(233,236,239,0.45)', 1))
+  showLayer('thin neighbours', neighboursLayer(sites, thinPairs, '#4dabf7', 2))
   showLayer(
-    'thin neighbours',
-    neighboursLayer(
-      sites,
-      pairs.filter((p) => p.border < thinBorder),
-      '#4dabf7',
-      2,
-    ),
+    'nutrient',
+    cellValuesLayer(cellList, (i) => nutrients[i]),
   )
+  showLayer(
+    'nutrient left',
+    cellValuesLayer(cellList, (i) => sim.cell[i].nutrient),
+  )
+  showLayer(
+    'growth order',
+    cellValuesLayer(cellList, (i) => (sim.cell[i].owner < 0 ? null : sim.cell[i].turn)),
+  )
+  showLayer('colonies', coloniesLayer(cellList, sim.cell))
+  showLayer('deadlocks', wallsLayer(borders, sim.walls))
   showLayer('box', boxLayer())
 
-  const inside = cellList.filter((c) => !c.edge)
   const areas = inside.map((c) => c.area)
   const exitCounts = inside.map((c) => c.neighbours.length)
-  const thinCount = pairs.filter((p) => p.border < thinBorder).length
+  const thinNote = trimThin
+    ? `${thinPairs.length} thin pairs under ${thinBorder} trimmed`
+    : `${thinPairs.length} of them thin (under ${thinBorder})`
   console.log(
     `${sites.length} sites from ${siteTries} tries | gap ${gapMin} to ${gapMax}, rule '${GAP_RULE}' | closest pair: ${closestPair(sites, buckets).toFixed(3)} | box ${boxHalfWidth * 2} x ${boxHalfHeight * 2}`,
   )
   console.log(
-    `${cellList.length} cells, ${cellList.length - inside.length} on the box edge | inside cells: area ${Math.min(...areas).toFixed(2)} to ${Math.max(...areas).toFixed(2)}, exits ${Math.min(...exitCounts)} to ${Math.max(...exitCounts)} | ${pairs.length} neighbour pairs, ${thinCount} with a border under ${thinBorder}`,
+    `${cellList.length} cells, ${cellList.length - inside.length} on the box edge | inside cells: area ${Math.min(...areas).toFixed(2)} to ${Math.max(...areas).toFixed(2)}, exits ${Math.min(...exitCounts)} to ${Math.max(...exitCounts)} | ${pairs.length} neighbour pairs, ${thinNote}`,
+  )
+  const loopNote = sk ? `loop at turn ${sim.frozenAt}: A ${sk.aRooms} rooms, B ${sk.bRooms} rooms` : 'no loop fit'
+  const { fusions, deadlocks, takes, blocked } = sim.counts
+  console.log(
+    `${combo.name} ${story.name} | try ${tries} | ${loopNote} | ${sim.turn} turns | rooms ${rooms} (target ${roomTarget}), routeMin ${routeMin} | ${sim.colonies.length} colonies | fusions ${fusions}, deadlocks ${deadlocks}, takes ${takes}, shortcuts blocked ${blocked}`,
   )
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
