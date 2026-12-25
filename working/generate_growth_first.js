@@ -30,6 +30,9 @@
 //      until a loop fits the story. The loop freezes, then bufferTurns more turns grow
 //      the rest of the map around it.
 //   5. Graph: each live cell becomes a node and each live link a link.
+//   6. Prune: a corridor at the end of a branch leads nowhere, so it goes.
+//   7. Dead ends: a branch off a loop keeps at most deadEndRooms rooms, then step 6 runs
+//      again for the corridors the cut leaves at the ends.
 
 /**
  * @typedef {{ id: string, label: string, props: Record<string, any>, x?: number, y?: number }} Node
@@ -54,8 +57,8 @@
 
 // Box: the map spans -boxHalfWidth to boxHalfWidth across and -boxHalfHeight to boxHalfHeight
 // up. A stand-in until map size from gym and loop is settled.
-const boxHalfWidth = 10
-const boxHalfHeight = 10
+const boxHalfWidth = 14
+const boxHalfHeight = 14
 
 // Gap field: smooth noise from 0 to 1 over the box. A spot's gap is how close another site may
 // come to a site placed there: gapMin where the field is 0, gapMax where it is 1.
@@ -190,9 +193,12 @@ const SHORTCUT_TO = 'goal'
 
 const turnMax = 80 // a try that has no loop by this turn is thrown away
 const redoMax = 5 // tries per map; the last one stays either way
-const skeletonTries = 200 // loops checked for shortcuts each turn, at most
+const skeletonTries = 200 // Start and Goal pairs checked each turn, at most
 // Stop after this many turns, to watch growth on the canvas. 0 runs the full sim.
 const growSteps = 0
+// The most rooms a dead end may hold, counted out from the loop it hangs off. The gym counts as
+// a room, so it always stays.
+const deadEndRooms = 2
 
 /**
  * @param {object} input
@@ -921,75 +927,72 @@ export function generate({ graph, rng, helpers, showLayer }) {
     const isRoom = (i) => cell[i].depth % 2 === 0
 
     /**
-     * A loop that fits the combo, or null. Each link's smallest ring is a candidate. On a ring,
-     * every pair of rooms is a Start and Goal, and the two arcs between them must have the combo's
-     * kinds. A candidate passes when Goal has an empty cell beside it for the gym, nothing is
-     * shorter than the short arc, and nothing but the long arc is shorter than the long arc.
+     * A loop that fits the combo, or null. Each pair of rooms far enough apart is a candidate
+     * Start and Goal. The short arc is the shortest way between them. The long arc is the shortest
+     * way that touches no cell of the short arc and no cell linked to one, so no link joins the two
+     * arcs. A candidate passes when the arcs have the combo's kinds, nothing but the long arc is
+     * shorter than the long arc, and Goal has an empty cell beside it for the gym.
      */
     const findSkeleton = () => {
-      /** @type {Map<string, number[]>} */
-      const rings = new Map()
-      for (const l of linkMap.values()) {
-        // The shortest way from a to b without this link closes the smallest ring through it.
-        const prev = new Map([[l.a, -1]])
-        const queue = [l.a]
-        for (let q = 0; q < queue.length && !prev.has(l.b); q++) {
-          const i = queue[q]
-          for (const j of linksOf(i)) {
-            if (prev.has(j) || (i === l.a && j === l.b)) continue
-            prev.set(j, i)
+      /** @type {number[]} */
+      const roomList = []
+      for (let i = 0; i < count; i++) if (cell[i].owner >= 0 && !cell[i].sealed && isRoom(i)) roomList.push(i)
+      // A short arc of routeMin rooms needs at least 2 * routeMin - 1 cells between its ends.
+      /** @type {[number, number][]} */
+      const pairList = []
+      for (const s of roomList) {
+        const steps = netSteps([s])
+        for (const g of roomList)
+          if (g > s && Number.isFinite(steps[g]) && steps[g] >= 2 * routeMin) pairList.push([s, g])
+      }
+
+      /**
+       * The cells on the shortest way from a to b over live links, a and b left out, or null when
+       * there is none. The way never steps on a cell in `blocked`.
+       * @param {number} a @param {number} b @param {Set<number>} blocked
+       */
+      const between = (a, b, blocked) => {
+        const prev = new Map([[a, -1]])
+        const queue = [a]
+        for (let q = 0; q < queue.length && !prev.has(b); q++) {
+          for (const j of linksOf(queue[q])) {
+            if (prev.has(j) || (blocked.has(j) && j !== b)) continue
+            prev.set(j, queue[q])
             queue.push(j)
           }
         }
-        if (!prev.has(l.b)) continue
+        if (!prev.has(b)) return null
         /** @type {number[]} */
-        const ring = []
-        for (let i = l.b; i !== -1; i = prev.get(i) ?? -1) ring.push(i)
-        if (ring.length < 2 * routeMin + 2) continue
-        const key = [...ring].sort((x, y) => x - y).join(' ')
-        if (!rings.has(key)) rings.set(key, ring)
+        const out = []
+        for (let i = prev.get(b) ?? -1; i !== a; i = prev.get(i) ?? -1) out.unshift(i)
+        return out
       }
 
-      const candidates = []
-      for (const ring of rings.values()) {
-        // roomsBefore[k] is the rooms in ring[0] to ring[k - 1].
-        const roomsBefore = [0]
-        for (const i of ring) roomsBefore.push(roomsBefore[roomsBefore.length - 1] + (isRoom(i) ? 1 : 0))
-        const total = roomsBefore[ring.length]
-        for (let s = 0; s < ring.length; s++) {
-          if (!isRoom(ring[s])) continue
-          for (let g = s + 1; g < ring.length; g++) {
-            if (!isRoom(ring[g])) continue
-            const inner = roomsBefore[g] - roomsBefore[s + 1]
-            const outer = total - (roomsBefore[g + 1] - roomsBefore[s])
-            const k1 = kindOf(inner)
-            const k2 = kindOf(outer)
-            if ((k1 === combo.a && k2 === combo.b) || (k1 === combo.b && k2 === combo.a))
-              candidates.push({ ring, s, g })
-          }
-        }
-      }
-
-      for (const { ring, s, g } of shuffle(candidates).slice(0, skeletonTries)) {
-        const one = ring.slice(s + 1, g)
-        const two = [...ring.slice(g + 1), ...ring.slice(0, s)].reverse()
+      for (const [s, g] of shuffle(pairList).slice(0, skeletonTries)) {
+        const short = between(s, g, new Set())
+        if (!short || kindOf(short.filter(isRoom).length) === '') continue
+        const near = new Set(short)
+        for (const i of short) for (const j of linksOf(i)) if (j !== s && j !== g) near.add(j)
+        const long = between(s, g, near)
+        if (!long) continue
+        if (netSteps([s], new Set(short))[g] < long.length + 1) continue
+        const shortKind = kindOf(short.filter(isRoom).length)
+        const longKind = kindOf(long.filter(isRoom).length)
+        if (!((shortKind === combo.a && longKind === combo.b) || (shortKind === combo.b && longKind === combo.a)))
+          continue
         // Either end of the pair may be Goal.
-        for (const [start, goal, toGoalOne, toGoalTwo] of /** @type {[number, number, number[], number[]][]} */ ([
-          [ring[s], ring[g], one, two],
-          [ring[g], ring[s], [...one].reverse(), [...two].reverse()],
+        for (const [start, goal, one, two] of /** @type {[number, number, number[], number[]][]} */ ([
+          [s, g, short, long],
+          [g, s, [...short].reverse(), [...long].reverse()],
         ])) {
           const gym = shuffle(adj[goal].filter((j) => cell[j].owner < 0 && !cell[j].sealed))[0]
           if (gym === undefined) continue
-          const short = toGoalOne.length <= toGoalTwo.length ? toGoalOne : toGoalTwo
-          const long = short === toGoalOne ? toGoalTwo : toGoalOne
-          if (netSteps([start])[goal] < short.length + 1) continue
-          if (netSteps([start], new Set(short))[goal] < long.length + 1) continue
-          const roomsOne = toGoalOne.filter(isRoom).length
-          const roomsTwo = toGoalTwo.filter(isRoom).length
           // A takes the arc of combo.a's kind; when both arcs are the same kind, a coin decides.
-          const oneIsA = kindOf(roomsOne) !== kindOf(roomsTwo) ? kindOf(roomsOne) === combo.a : chance(0.5)
-          const a = oneIsA ? toGoalOne : toGoalTwo
-          const b = oneIsA ? toGoalTwo : toGoalOne
+          const kindOne = kindOf(one.filter(isRoom).length)
+          const kindTwo = kindOf(two.filter(isRoom).length)
+          const oneIsA = kindOne !== kindTwo ? kindOne === combo.a : chance(0.5)
+          const a = oneIsA ? one : two
+          const b = oneIsA ? two : one
           return { start, goal, gym, a, b, aRooms: a.filter(isRoom).length, bRooms: b.filter(isRoom).length }
         }
       }
@@ -1262,6 +1265,61 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const startNode = sk ? nodeOf.get(sk.start) : undefined
   if (startNode) startNode.props.story = story.name
 
+  // 6. Prune: a corridor at the end of a branch leads nowhere, so it goes. Repeat until none is
+  //    left, since two corridors can sit in a row where two colonies met. loopCorridor cells are on
+  //    the frozen loop and never sit at an end.
+  let pruned = 0
+  const pruneCorridorEnds = () => {
+    for (;;) {
+      const ends = cells((n) => n.label === 'corridor' && links(n).length <= 1)
+      if (ends.length === 0) break
+      for (const n of ends) removeNode(n)
+      pruned += ends.length
+    }
+  }
+  pruneCorridorEnds()
+
+  // 7. Dead ends. First find the loop cells: peel off every cell with one link or none, over and
+  //    over, and what is left sits on a loop. Then walk out from the loop cells and count the
+  //    rooms on the way. A cell past deadEndRooms rooms goes.
+  /** @type {Map<Node, number>} */
+  const linkCount = new Map(graph.nodes.map((n) => [n, links(n).length]))
+  const onLoop = new Set(graph.nodes)
+  let peel = graph.nodes.filter((n) => (linkCount.get(n) ?? 0) <= 1)
+  while (peel.length > 0) {
+    /** @type {Node[]} */
+    const next = []
+    for (const n of peel) {
+      if (!onLoop.has(n)) continue
+      onLoop.delete(n)
+      for (const m of neighbours(n)) {
+        if (!onLoop.has(m)) continue
+        const left = (linkCount.get(m) ?? 0) - 1
+        linkCount.set(m, left)
+        if (left <= 1) next.push(m)
+      }
+    }
+    peel = next
+  }
+  /** Rooms from the loop out to each cell off it, that cell included. @type {Map<Node, number>} */
+  const roomsOut = new Map()
+  const queue = [...onLoop]
+  for (const n of queue) roomsOut.set(n, 0)
+  for (let q = 0; q < queue.length; q++) {
+    const n = queue[q]
+    for (const m of neighbours(n)) {
+      if (roomsOut.has(m)) continue
+      roomsOut.set(m, (roomsOut.get(n) ?? 0) + (m.label === 'corridor' ? 0 : 1))
+      queue.push(m)
+    }
+  }
+  const tooFar = cells((n) => n.label !== 'gym' && (roomsOut.get(n) ?? 0) > deadEndRooms)
+  for (const n of tooFar) removeNode(n)
+  pruneCorridorEnds()
+  // A cell no loop reaches sits in a colony that never joined one. Step 7 leaves it alone.
+  const offMap = cells((n) => !roomsOut.has(n)).length
+  if (offMap > 0) console.warn(`${offMap} cells sit in a part of the map with no loop`)
+
   showLayer('sites', sitesLayer(sites))
   showLayer('gap field', gapFieldLayer(gapAt))
   showLayer('cells', cellsLayer(cellList))
@@ -1299,7 +1357,7 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const loopNote = sk ? `loop at turn ${sim.frozenAt}: A ${sk.aRooms} rooms, B ${sk.bRooms} rooms` : 'no loop fit'
   const { fusions, deadlocks, takes, blocked } = sim.counts
   console.log(
-    `${combo.name} ${story.name} | try ${tries} | ${loopNote} | ${sim.turn} turns | rooms ${rooms} (target ${roomTarget}), routeMin ${routeMin} | ${sim.colonies.length} colonies | fusions ${fusions}, deadlocks ${deadlocks}, takes ${takes}, shortcuts blocked ${blocked}`,
+    `${combo.name} ${story.name} | try ${tries} | ${loopNote} | ${sim.turn} turns | rooms ${cells((n) => n.label !== 'corridor' && n.label !== 'loopCorridor' && n.label !== 'gym').length} (target ${roomTarget}, ${rooms} before pruning), routeMin ${routeMin} | ${sim.colonies.length} colonies | fusions ${fusions}, deadlocks ${deadlocks}, takes ${takes}, shortcuts blocked ${blocked} | pruned ${pruned} corridor ends, ${tooFar.length} dead-end cells`,
   )
   console.log('nodes:', graph.nodes.length, '| links:', graph.edges.length)
 }
