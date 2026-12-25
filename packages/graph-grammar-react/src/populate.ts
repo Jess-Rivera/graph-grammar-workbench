@@ -1,13 +1,17 @@
 import type { GNode, Graph, Props } from 'graph-grammar'
 import { RNG, cloneGraph } from 'graph-grammar'
+import { makeScriptHelpers, type IdPrefix } from './scriptHelpers.ts'
+import { toLayer, type MapLayer } from './mapLayers.ts'
 
 // ============================================================================
 // Populate: run a user's JavaScript over a copy of a generated graph.
 //
-// The script is a module that exports `populate({ graph, globals, rng })`. It
-// gets a fresh copy of the imported base graph on every Run, the base run's
-// global values (read-only globals stay read-only), and a RNG seeded with the
-// grammar's seed. Everything else, the helpers included, lives in the script.
+// The script is a module that exports `populate({ graph, globals, rng, helpers })`.
+// It gets a fresh copy of the imported base graph on every Run, the base run's
+// global values (read-only globals stay read-only), a RNG seeded with the
+// grammar's seed, and the shared helpers (scriptHelpers.ts) made around that
+// graph and RNG. A generate script also gets showLayer and showHeat
+// (mapLayers.ts) to draw extra layers under its map.
 //
 // This file holds the parts with no React in them: loading and running the
 // script, catching its console output and errors, and the run summary.
@@ -21,10 +25,12 @@ export interface PopulateSource {
 
 /** How the Populate or Generate tab reads its script and where it sends a finished run. */
 export interface PopulateIO {
-  /** Read the script. Null when there is none. */
-  load(): Promise<PopulateSource | null>
+  /** Read the script. `file` names one of files() when there is a choice. Null when there is none. */
+  load(file?: string): Promise<PopulateSource | null>
+  /** The script files the tab can pick from, when it has a choice (the Generate tab). */
+  files?(): Promise<string[]>
   /** Called with the result of each run that finished without an error. */
-  save?(result: Graph & { globals: Props; seed?: number }): void
+  save?(result: Graph & { globals: Props; seed?: number; file?: string }): void
 }
 
 /** One stack frame inside the script. */
@@ -71,8 +77,8 @@ export interface PopulateResult {
   /** The populated graph, or null when the run failed. */
   graph: Graph | null
   globals: Props
-  /** The last values the script passed to showHeat(), keyed 'gx,gy'. Generate only. */
-  heat?: Map<string, number>
+  /** The layers the script sent with showLayer() or showHeat(), in the order sent. Generate only. */
+  layers?: MapLayer[]
 }
 
 /** Longest text a logged value prints before it is cut. */
@@ -259,19 +265,6 @@ function errorEntry(e: unknown, url: string, lines: string[]): ConsoleEntry {
 const LEVELS = ['log', 'info', 'warn', 'error'] as const
 
 /**
- * A showHeat() argument as a Map of 'gx,gy' to number. Takes a Map or a plain
- * object. Entries whose value is not a number are dropped. The copy means a
- * later change to the script's Map does not show.
- */
-function heatValues(values: unknown): Map<string, number> {
-  if (!values || typeof values !== 'object') throw new TypeError('showHeat needs a Map of "gx,gy" keys to numbers')
-  const pairs = values instanceof Map ? [...values] : Object.entries(values)
-  const out = new Map<string, number>()
-  for (const [key, v] of pairs) if (typeof v === 'number' && Number.isFinite(v)) out.set(String(key), v)
-  return out
-}
-
-/**
  * While a run is going, copy the script's console calls into `entries` (they
  * still reach the browser console). Calls that do not come from the script
  * pass through untouched. Returns the function that puts the console back.
@@ -295,8 +288,10 @@ interface ScriptRun extends PopulateInput {
   file: string
   /** The function the script must export. */
   fn: string
-  /** Hand the script a showHeat(values) helper that colours the grid dots. */
-  heat?: boolean
+  /** The id prefixes for the nodes and links the script adds. */
+  idPrefix: IdPrefix
+  /** Hand the script showLayer(name, data) and showHeat(values) to draw map layers. */
+  layers?: boolean
 }
 
 /**
@@ -315,18 +310,26 @@ async function runScript(input: ScriptRun): Promise<PopulateResult> {
     return { entries, graph: null, globals: input.globals }
   }
   const restoreConsole = captureConsole(url, entries)
-  let heat: Map<string, number> | undefined
-  const showHeat = (field: unknown) => {
-    heat = heatValues(field)
+  const rng = new RNG(input.seed)
+  const helpers = makeScriptHelpers(graph, rng, input.idPrefix)
+  // A layer sent again under the same name replaces the earlier one in its place.
+  const layers: MapLayer[] = []
+  const showLayer = (name: unknown, data: unknown) => {
+    const layer = toLayer(name, data)
+    const i = layers.findIndex((l) => l.name === layer.name)
+    if (i >= 0) layers[i] = layer
+    else layers.push(layer)
   }
-  const extras = input.heat ? { showHeat } : {}
+  /** The older one-field form: a Map or object of 'gx,gy' to number, shown as the layer 'heat'. */
+  const showHeat = (values: unknown) => showLayer('heat', { kind: 'heat', points: values })
+  const extras = input.layers ? { showLayer, showHeat } : {}
   const t0 = performance.now()
   try {
     const mod = await import(/* @vite-ignore */ url)
     if (typeof mod[input.fn] !== 'function') {
       throw new Error(`${input.file} must export a function named ${input.fn}`)
     }
-    await mod[input.fn]({ graph, globals: globalsView(values, input.writable), rng: new RNG(input.seed), ...extras })
+    await mod[input.fn]({ graph, globals: globalsView(values, input.writable), rng, helpers, ...extras })
   } catch (e) {
     return failed(e)
   } finally {
@@ -340,16 +343,16 @@ async function runScript(input: ScriptRun): Promise<PopulateResult> {
     ms: performance.now() - t0,
     diff: diffGraphs(input.base, graph, input.globals, values),
   })
-  return { entries, graph, globals: values, heat }
+  return { entries, graph, globals: values, layers: input.layers ? layers : undefined }
 }
 
 /** Run populate.js over a copy of an imported graph. */
 export function runPopulate(input: PopulateInput): Promise<PopulateResult> {
-  return runScript({ ...input, file: 'populate.js', fn: 'populate' })
+  return runScript({ ...input, file: 'populate.js', fn: 'populate', idPrefix: { node: 'pn', link: 'pe' } })
 }
 
-/** Run generate.js on an empty graph. It has no globals: its settings live in the script. */
-export function runGenerate(source: PopulateSource, seed: number): Promise<PopulateResult> {
+/** Run a generate script on an empty graph. It has no globals: its settings live in the script. */
+export function runGenerate(source: PopulateSource, seed: number, file = 'generate.js'): Promise<PopulateResult> {
   const base: Graph = { nodes: [], edges: [] }
   return runScript({
     source,
@@ -357,8 +360,9 @@ export function runGenerate(source: PopulateSource, seed: number): Promise<Popul
     globals: {},
     writable: new Set(),
     seed,
-    file: 'generate.js',
+    file,
     fn: 'generate',
-    heat: true,
+    idPrefix: { node: 'gn', link: 'ge' },
+    layers: true,
   })
 }

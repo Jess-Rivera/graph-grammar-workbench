@@ -117,7 +117,7 @@ export function Workbench({
         {generate && (
           <button
             className={'tab' + (tab === 'generate' ? ' active' : '')}
-            title="Build a map from nothing with generate.js"
+            title="Build a map from nothing with a working/generate_*.js script"
             onClick={() => setTab('generate')}
           >
             <Grid3x3 size={15} /> Generate

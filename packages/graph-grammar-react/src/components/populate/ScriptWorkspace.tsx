@@ -1,11 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { AppState } from '../../state.ts'
 import { AppProvider } from '../../AppContext.tsx'
-import type { GraphRenderer } from '../../graphRenderer.ts'
 import type { NodeStyleResolver } from '../../nodeStyle.ts'
 import { labelColor } from '../../colors.ts'
 import type { ConsoleEntry } from '../../populate.ts'
+import type { MapLayer } from '../../mapLayers.ts'
 import { GraphCanvas } from '../graph/GraphCanvas.tsx'
+import { MapCanvas, type NodeSelector } from './MapCanvas.tsx'
 import { ResizeHandle } from '../ResizeHandle.tsx'
 import { PopulateConsole } from './PopulateConsole.tsx'
 
@@ -31,6 +32,8 @@ interface ScriptWorkspaceProps {
   empty?: ReactNode
   /** The script's file name, for the console. */
   file: string
+  /** With layers (even none), the map shows on MapCanvas with these drawn under it; without, on GraphCanvas. */
+  layers?: MapLayer[]
   entries: ConsoleEntry[]
   onClear: () => void
   /** The run buttons, at the top of the pane. */
@@ -48,6 +51,7 @@ export function ScriptWorkspace({
   appKey,
   empty,
   file,
+  layers,
   entries,
   onClear,
   children,
@@ -59,7 +63,7 @@ export function ScriptWorkspace({
   const [bodyH, setBodyH] = useState(0)
   const bodyRef = useRef<HTMLDivElement>(null)
   const [inspectorHost, setInspectorHost] = useState<HTMLDivElement | null>(null)
-  const rendererRef = useRef<GraphRenderer | null>(null)
+  const rendererRef = useRef<NodeSelector | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [, redraw] = useReducer((x: number) => x + 1, 0)
 
@@ -101,7 +105,16 @@ export function ScriptWorkspace({
   return (
     <div className="populate" ref={rootRef} style={{ display: active ? 'flex' : 'none' }}>
       <div className="populate-canvas">
-        {app ? (
+        {app && layers ? (
+          <MapCanvas
+            app={app}
+            active={active}
+            layers={layers}
+            nodeStyle={nodeStyle}
+            inspectorHost={inspectorHost}
+            onSelector={(s) => (rendererRef.current = s)}
+          />
+        ) : app ? (
           <AppProvider key={appKey} app={app}>
             <GraphCanvas
               readOnly

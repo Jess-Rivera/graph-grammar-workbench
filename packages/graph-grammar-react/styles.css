@@ -3006,6 +3006,16 @@
   border-left: 1px solid var(--border);
   background: var(--panel);
 }
+/* MapCanvas (Generate tab): the Fit button over the map, and the Layers checkboxes. */
+.gg-root .map-fit {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+.gg-root .map-layer {
+  align-items: center;
+  gap: 6px;
+}
 .gg-root .pp-controls {
   display: flex;
   flex-direction: column;
