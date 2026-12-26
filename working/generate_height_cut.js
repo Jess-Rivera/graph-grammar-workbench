@@ -27,7 +27,8 @@
 //      stay in this script as a list and a layer; no links yet.
 //   3. Height: a second noise field, sampled at each site. A pair whose slope is over slopeCut
 //      is cut (a cliff), over slopeLedge is a ledge (one way, high to low), and the rest are open.
-//      Each ledge is a directed graph link from its high site to its low site.
+//      Every pair is a graph link: 'open' (undirected), 'ledge' (directed, high to low) or
+//      'cliff' (undirected, not walkable).
 
 /**
  * @typedef {{ id: string, label: string, props: Record<string, any>, x?: number, y?: number }} Node
@@ -686,11 +687,20 @@ export function generate({ graph, rng, helpers, showLayer }) {
   siteNodes.forEach((n, i) => {
     n.props.height = round(heights[i], 2)
   })
-  // Each ledge becomes a directed link from its high site down to its low site.
+  // Every neighbour pair becomes a link, so the graph holds the whole board:
+  //   open:  walkable both ways, undirected, label 'open'
+  //   ledge: walkable one way, directed from the high site down to the low site, label 'ledge'
+  //   cut:   not walkable, undirected, label 'cliff'. It stays in the graph so a later step can
+  //          still see the two sites are neighbours. Anything that walks links must skip 'cliff'.
   for (const p of terrainPairs) {
-    if (p.terrain !== 'ledge') continue
-    const high = p.down === p.a ? p.b : p.a
-    const link = addLink(siteNodes[high], siteNodes[p.down], 'ledge', true)
+    /** @type {Link} */
+    let link
+    if (p.terrain === 'ledge') {
+      const high = p.down === p.a ? p.b : p.a
+      link = addLink(siteNodes[high], siteNodes[p.down], 'ledge', true)
+    } else {
+      link = addLink(siteNodes[p.a], siteNodes[p.b], p.terrain === 'cut' ? 'cliff' : 'open', false)
+    }
     link.props.slope = round(p.slope, 2)
   }
 
