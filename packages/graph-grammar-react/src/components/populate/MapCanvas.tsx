@@ -43,9 +43,8 @@ const GRID_DOT_MIN_GAP = 8
 const HEAT_DOT_PX = 3
 const HEAT_TEXT_MIN_GAP = 36
 const HEAT_FONT_PX = 11
-/** How see-through heat squares and filled polygons are, so the map stays readable on top. */
+/** How see-through heat squares are, so the map stays readable on top. Polygon layers set their own alpha. */
 const HEAT_CELL_ALPHA = 0.55
-const POLYGON_ALPHA = 0.45
 const LINE_COLOR = '#e9ecef'
 const LINE_WIDTH_PX = 1.5
 const POLYGON_STROKE_PX = 1
@@ -314,7 +313,7 @@ export function MapCanvas({
       path.closePath()
       const fill = s.color ?? (s.value === undefined ? null : heatColor(s.value, lo, hi))
       if (fill) {
-        ctx.globalAlpha = POLYGON_ALPHA
+        ctx.globalAlpha = layer.alpha ?? 1
         ctx.fillStyle = fill
         ctx.fill(path)
         ctx.globalAlpha = 1

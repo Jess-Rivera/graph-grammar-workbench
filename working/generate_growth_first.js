@@ -487,6 +487,7 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const cellsLayer = (cellList) => ({
     kind: 'polygons',
     shapes: cellList.map((c) => ({ points: c.points, value: round(c.area, 2) })),
+    alpha: 0.45,
   })
 
   /** The edge each neighbour pair shares. @param {NeighbourPair[]} pairs */

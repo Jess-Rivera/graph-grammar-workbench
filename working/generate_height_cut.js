@@ -108,6 +108,13 @@ const slopeCut = 2.2
 // heightLinkSteps pieces, each coloured by the height at its spot between the two sites.
 const heightLinkWidth = 0.1
 const heightLinkSteps = 8
+// The band's colour: one hue, dark and dull at the lowest site height, light and strong at the
+// highest. Hue is 0 to 360 (210 is blue); saturation and lightness are 0 to 100.
+const heightLinkHue = 210
+const heightLinkLow = { saturation: 50, lightness: 15 }
+const heightLinkHigh = { saturation: 100, lightness: 75 }
+// How opaque the bands are, from 0 (see-through) to 1 (solid).
+const heightLinkAlpha = 0.8
 
 /**
  * @param {object} input
@@ -549,12 +556,14 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const cellsLayer = (cellList) => ({
     kind: 'polygons',
     shapes: cellList.map((c) => ({ points: c.points, value: round(c.area, 2) })),
+    alpha: 0.45,
   })
 
   /** Each cell as a polygon, coloured by its site's height. @param {Cell[]} cellList @param {number[]} heights */
   const heightCellsLayer = (cellList, heights) => ({
     kind: 'polygons',
     shapes: cellList.map((c) => ({ points: c.points, value: round(heights[c.site], 2) })),
+    alpha: 0.45,
   })
 
   /**
@@ -572,8 +581,8 @@ export function generate({ graph, rng, helpers, showLayer }) {
 
   /**
    * Each open link as a thin band from site to site, cut into heightLinkSteps pieces. A piece's
-   * height is the blend of its two sites' heights at its middle, coloured on the same green to red
-   * scale as 'height cells' (lowest site height green, highest red), so the two layers match.
+   * height is the blend of its two sites' heights at its middle, coloured in one hue: dark and dull
+   * at the lowest site height, light and strong at the highest.
    * @param {Site[]} sites
    * @param {number[]} heights
    * @param {TerrainPair[]} terrainPairs
@@ -581,8 +590,13 @@ export function generate({ graph, rng, helpers, showLayer }) {
   const heightLinksLayer = (sites, heights, terrainPairs) => {
     const lo = Math.min(...heights)
     const hi = Math.max(...heights)
-    /** The heat colour for a height, the same formula as mapLayers.ts heatColor. @param {number} h */
-    const colorOf = (h) => `hsl(${Math.round(120 * (1 - (hi > lo ? (h - lo) / (hi - lo) : 0)))}, 70%, 55%)`
+    /** One hue, from heightLinkLow at the lowest site height to heightLinkHigh at the highest. @param {number} h */
+    const colorOf = (h) => {
+      const f = hi > lo ? (h - lo) / (hi - lo) : 0
+      const s = heightLinkLow.saturation + f * (heightLinkHigh.saturation - heightLinkLow.saturation)
+      const l = heightLinkLow.lightness + f * (heightLinkHigh.lightness - heightLinkLow.lightness)
+      return `hsl(${heightLinkHue}, ${Math.round(s)}%, ${Math.round(l)}%)`
+    }
     const half = heightLinkWidth / 2
     /** @type {{ points: Point[], color: string }[]} */
     const shapes = []
@@ -614,7 +628,7 @@ export function generate({ graph, rng, helpers, showLayer }) {
         })
       }
     }
-    return { kind: 'polygons', shapes }
+    return { kind: 'polygons', shapes, alpha: heightLinkAlpha }
   }
 
   /** The edge each neighbour pair shares. @param {NeighbourPair[]} pairs */

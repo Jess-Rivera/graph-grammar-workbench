@@ -4,7 +4,7 @@
 //
 //   showLayer('gap field', { kind: 'heat', points: [{ gx, gy, value }], cell: 0.5 })
 //   showLayer('cell borders', { kind: 'lines', lines: [{ from: { gx, gy }, to: { gx, gy } }] })
-//   showLayer('cells', { kind: 'polygons', shapes: [{ points: [{ gx, gy }, …], value }] })
+//   showLayer('cells', { kind: 'polygons', shapes: [{ points: [{ gx, gy }, …], value }], alpha: 0.45 })
 //
 // Positions are map units (gx right, gy up), any number, not just whole ones.
 // This file checks what a script sends and holds the colour scale. No React.
@@ -40,6 +40,8 @@ export interface PolygonsLayer {
   shapes: Array<{ points: MapPoint[]; value?: number; color?: string }>
   /** Outline colour. No outline when left out. */
   stroke?: string
+  /** How opaque the fills are, from 0 (see-through) to 1 (solid). 1 when left out. Outlines stay solid. */
+  alpha?: number
 }
 
 export type MapLayer = HeatLayer | LinesLayer | PolygonsLayer
@@ -133,7 +135,9 @@ export function toLayer(name: unknown, data: unknown): MapLayer {
           throw new TypeError(`${where} shapes[${i}].value must be a number`)
         return { points, value: s.value, color: colour(s.color, `shapes[${i}].color`) }
       })
-      return { name, kind: 'polygons', shapes, stroke: colour(data.stroke, 'stroke') }
+      if (data.alpha !== undefined && !(isNum(data.alpha) && data.alpha >= 0 && data.alpha <= 1))
+        throw new TypeError(`${where}: alpha must be a number from 0 to 1`)
+      return { name, kind: 'polygons', shapes, stroke: colour(data.stroke, 'stroke'), alpha: data.alpha }
     }
     default:
       throw new TypeError(`${where}: kind must be 'heat', 'lines' or 'polygons'`)
