@@ -104,6 +104,10 @@ const heightNoiseOctaves = 3 // each octave is half the size and half the streng
 // PLACEHOLDER: from a rough test on 60 seeds, about 30% of pairs are over 1.6 and 15% over 2.2.
 const slopeLedge = 1.6
 const slopeCut = 2.2
+// The 'open links by height' layer: each open link is a band this many map units wide, cut into
+// heightLinkSteps pieces, each coloured by the height at its spot between the two sites.
+const heightLinkWidth = 0.1
+const heightLinkSteps = 8
 
 /**
  * @param {object} input
@@ -566,6 +570,53 @@ export function generate({ graph, rng, helpers, showLayer }) {
     width: 3,
   })
 
+  /**
+   * Each open link as a thin band from site to site, cut into heightLinkSteps pieces. A piece's
+   * height is the blend of its two sites' heights at its middle, coloured on the same green to red
+   * scale as 'height cells' (lowest site height green, highest red), so the two layers match.
+   * @param {Site[]} sites
+   * @param {number[]} heights
+   * @param {TerrainPair[]} terrainPairs
+   */
+  const heightLinksLayer = (sites, heights, terrainPairs) => {
+    const lo = Math.min(...heights)
+    const hi = Math.max(...heights)
+    /** The heat colour for a height, the same formula as mapLayers.ts heatColor. @param {number} h */
+    const colorOf = (h) => `hsl(${Math.round(120 * (1 - (hi > lo ? (h - lo) / (hi - lo) : 0)))}, 70%, 55%)`
+    const half = heightLinkWidth / 2
+    /** @type {{ points: Point[], color: string }[]} */
+    const shapes = []
+    for (const p of terrainPairs) {
+      if (p.terrain !== 'open') continue
+      const a = sites[p.a]
+      const b = sites[p.b]
+      const length = Math.hypot(b.gx - a.gx, b.gy - a.gy) || 1
+      // A step across the band, square to the link.
+      const sx = (-(b.gy - a.gy) / length) * half
+      const sy = ((b.gx - a.gx) / length) * half
+      for (let k = 0; k < heightLinkSteps; k++) {
+        const t0 = k / heightLinkSteps
+        const t1 = (k + 1) / heightLinkSteps
+        const x0 = a.gx + t0 * (b.gx - a.gx)
+        const y0 = a.gy + t0 * (b.gy - a.gy)
+        const x1 = a.gx + t1 * (b.gx - a.gx)
+        const y1 = a.gy + t1 * (b.gy - a.gy)
+        const tMid = (t0 + t1) / 2
+        const h = heights[p.a] + tMid * (heights[p.b] - heights[p.a])
+        shapes.push({
+          points: [
+            { gx: x0 + sx, gy: y0 + sy },
+            { gx: x1 + sx, gy: y1 + sy },
+            { gx: x1 - sx, gy: y1 - sy },
+            { gx: x0 - sx, gy: y0 - sy },
+          ],
+          color: colorOf(h),
+        })
+      }
+    }
+    return { kind: 'polygons', shapes }
+  }
+
   /** The edge each neighbour pair shares. @param {NeighbourPair[]} pairs */
   const bordersLayer = (pairs) => ({
     kind: 'lines',
@@ -646,6 +697,7 @@ export function generate({ graph, rng, helpers, showLayer }) {
       1.5,
     ),
   )
+  showLayer('open links by height', heightLinksLayer(sites, heights, terrainPairs))
   showLayer('ledges', terrainBordersLayer(terrainPairs, 'ledge', ledgeColor))
   showLayer('cliffs', terrainBordersLayer(terrainPairs, 'cut', cliffColor))
   showLayer('box', boxLayer())
